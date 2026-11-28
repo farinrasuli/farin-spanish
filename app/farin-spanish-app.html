@@ -11021,6 +11021,23 @@ const TTS_CAST_BASE = TTS_LANG.slice(0, 2) === 'es' ? 'audio/es/' : 'https://far
 let ttsCastClips = {}, ttsCastWait = null;
 // a character's line asked for before these arrive waits for them, 4 s at most (then the same gender's other accent plays)
 try{ ttsCastWait = Promise.race([Promise.all(TTS_CAST_NEW.map(c=>fetch(TTS_CAST_BASE + c + '/manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ if(m) ttsCastClips[c] = m; }).catch(()=>{}))), new Promise(r=>setTimeout(r, 4000))]).then(()=>{ ttsCastWait = null; }); }catch(e){}
+/* FEtown characters' own voices (2026-11-29, Farin: each character their own voice, with more intonation): acted recordings per
+   character, TTS_FE_BASE<who>/<key>.mp3, listed in TTS_FE_BASE manifest.json as "<who>/<key>". A game line whose character has one
+   plays it (whatever the accent setting); every other line plays as before. Recordings: Claude/specs/voices-2026-11-29/. */
+const TTS_FE_BASE = TTS_LANG.slice(0, 2) === 'es' ? 'audio/es/fe/' : 'https://farinrasuli.github.io/farin-english-voice/audio/en/fe/';
+let ttsFeClips = null, ttsFeWait = null;
+try{ ttsFeWait = Promise.race([fetch(TTS_FE_BASE + 'manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ ttsFeClips = m; }).catch(()=>{}), new Promise(r=>setTimeout(r, 4000))]).then(()=>{ ttsFeWait = null; }); }catch(e){}
+// a character's own recording; if it cannot play, the line plays as before
+function ttsPlayFe(fe, key, text, rate, cb, opt){
+  ttsLast = {text, rate, cb, opt};
+  const a = new Audio(TTS_FE_BASE + fe + '/' + key + '.mp3');
+  a.playbackRate = ttsClipRate(rate, opt); a.preservesPitch = true;
+  ttsAudio = a; ttsBadge('fe');
+  const fail = ()=>{ if(ttsAudio !== a) return; ttsAudio = null; ttsSpeak(text, rate, cb, Object.assign({}, opt, {fe:''})); };
+  a.onended = ()=>{ if(ttsAudio !== a) return; ttsAudio = null; ttsBadge(null); if(cb.end) cb.end(); };
+  a.onerror = fail;
+  try{ const p = a.play(); if(p && p.catch) p.catch(fail); }catch(e){ fail(); }
+}
 function ttsSexOf(opt){ const s = opt && (opt.sex || (opt.voice && opt.voice.sex)); return s === 'f' || s === 'm' ? s : ''; }   // {voice:{sex}} too (deskVoice)
 // the voice a character of this sex speaks with in the learner's accent (mixed narrators: Bella / Daniela for a woman, George / Dave for a man)
 function ttsCastVoice(sex){ const acc = ttsAccent() || TTS_ACCENTS[sex === 'm' ? 1 : 0]; return TTS_CAST[acc][sex]; }
@@ -11062,7 +11079,7 @@ function ttsBadge(code){
   // with the switch the pill stays a moment after the line ends, so there is time to tap it
   if(!code){ document.body.removeAttribute('data-speaking'); if(el) ttsBadgeTimer = setTimeout(()=>el.classList.remove('on'), ttsAccentReady() ? 2500 : 500); return; }
   document.body.setAttribute('data-speaking', code);
-  const v = TTS_AUDIO_VOICES[code]; if(!v) return;
+  const v = TTS_AUDIO_VOICES[code]; if(!v){ if(el) el.classList.remove('on'); return; }
   if(!el){
     el = document.createElement('button'); el.id = 'tts-badge'; el.type = 'button'; document.body.appendChild(el);
     el.addEventListener('click', ()=>{
@@ -11120,6 +11137,9 @@ function ttsSpeak(text, rate, cb, opt){
   ttsStop();
   if(!text) return;
   if(!ttsClips && ttsClipsWait){ const my = ttsSeqTok; ttsClipsWait.then(()=>{ if(ttsSeqTok === my) ttsSpeak(text, rate, cb, opt); }); return; }
+  const fe = (opt && opt.fe) || '';
+  if(fe && ttsFeWait){ const my = ttsSeqTok; ttsFeWait.then(()=>{ if(ttsSeqTok === my) ttsSpeak(text, rate, cb, opt); }); return; }
+  if(fe && ttsFeClips && ttsFeClips[fe + '/' + ttsKey(text)]){ ttsPlayFe(fe, ttsKey(text), text, rate, cb, opt); return; }
   const sx = ttsSexOf(opt);
   if(sx && ttsCastWait){ const my = ttsSeqTok; ttsCastWait.then(()=>{ if(ttsSeqTok === my) ttsSpeak(text, rate, cb, opt); }); return; }
   const key = ttsKey(text), pick = sx ? ttsCastPick(text, key, sx) : null, main = (pick && pick.whole) ? pick.code : (ttsClips && ttsClips[key]);
@@ -33280,8 +33300,10 @@ function g2LoadFiles(dir, files){
 }
 // narr: Mini Radio's story readings (the host reads a story: narration, in the accent's voice as before)
 function g2Voice(kind, who, narr){
+  // own recordings: the radio hosts are Bella (a) and George (b); Open House's Mr Dunn is not Harbour Files' Mrs Dunn
+  const fe = (narr || !who) ? '' : kind === 'radio' ? (who === 'b' ? 'george' : 'bella') : (kind === 'chores' && who === 'dunn') ? 'mrdunn' : (kind === 'chores' || kind === 'mystery') ? who : '';
   const sx = !narr && (((G2_SEX_LANG[TTS_LANG.slice(0, 2)] || {})[kind] || {})[who] || (G2_SEX[kind] || {})[who]);
-  if(sx) return {sex:sx};
+  if(sx) return fe ? {sex:sx, fe} : {sex:sx};
   const i = G2_VOICE[who]; return i == null ? null : {voice:TTS_ACCENTS[i]};
 }
 // chapter flow (UI0ejg05, Farin 2026-11-09: "the user cant go to the next chapter in each game, because chapters are splitted in cards

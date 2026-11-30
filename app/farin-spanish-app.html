@@ -13901,10 +13901,15 @@ function roadmapPlayAfterMerge(){ if(state.roadmap && state.roadmap.length && st
 /* ======== Story steps: one chapter or one episode per roadmap card (2026-11-12) ========
    Farin 2026-11-09, again 2026-11-12: each Your Call chapter is its own roadmap card; Harbour Files (code kind 'mystery', the old name
    Case Closed) is on the roadmap too, one episode per card. A level holds 6 Your Call cards (the album has 6 chapters): 3 on page 1
-   (the opener + 2) and 3 on page 2 (the opener, one in the middle, the closer). It holds 2 Harbour Files cards, both on page 2
-   (rotation positions 3 and 5). The engines decide what a card plays: Your Call the learner's next unplayed chapter; Harbour Files with
-   games v2 the Nth step of the level opens episode N (caseEpisodeForStep), the old game a case seeded by the refId (another case on each
-   step). roadmapStorySteps() tops a page up to these counts:
+   (the opener + 2) and 3 on page 2 (the opener, one in the middle, the closer). Since 2026-11-30 (Farin: "red suitcase, harbour files
+   and open house are my top games, in each roadmap put 2 of each", then "keep harbour 1 card per roadmap but others ok") a page also
+   holds 2 Open House cards (4 a level, each its own project: COZY_STEPS) and 1 Harbour Files card (page 1 episode 1, page 2 episode 2;
+   a page 2 whose level never played episode 1 holds both: caseStepEps). Before that a level held 2 Harbour Files cards, both on page 2
+   (rotation positions 3 and 5), and 1 Open House card (the rotation's). The engines decide what a card plays: Your Call the learner's
+   next unplayed chapter; Harbour Files the episode its refId names (mystery-<L>-s<N>-e<k>; an older mystery-<L>-s<N>-p<d> card: the Nth
+   of those on the page opens episode N, caseEpisodeForStep), the old game a case seeded by the refId; Open House the project its refId
+   names (chores-<L>-s<N>-<project>; an older chores-<L>-s<N>-p<d> card: the level's own project, cozyProjectFor).
+   roadmapStorySteps() tops a page up to these counts:
    - a new page: partner games (rot:5, fill) become story steps, so the half-games share and the learn-play rhythm stay as they were;
    - a saved page: only after the learner's current step, on a partner game not done yet or in a gap between two lessons. No saved card
      moves, a done card is never touched, no spot left = no card (never two games side by side). What page 1 could not hold goes to
@@ -13913,6 +13918,50 @@ function roadmapPlayAfterMerge(){ if(state.roadmap && state.roadmap.length && st
    kind across a hidden Vocab Box; a partner kind the page holds only once (or the page's Story Hunt) is replaced last. Card faces are
    ordinary game cards: no labels, counters or XP (Farin 2026-09-30). Both apps, byte-identical. */
 const STORY_BIG = ['path', 'mystery', 'chores', 'radio'];
+// never two cards of these games one after the other (no other game between them), 2026-11-30
+const STORY_APART = ['chores', 'mystery'];
+/* Open House on the roadmap (2026-11-30): 2 cards a page, 4 a level, 4 different projects a level in this order: the level's own project
+   first (G2_COZY), never the next level's own one (a story does not come back as the very next level's main project). A card's project is
+   in its refId (chores-<L>-s<N>-<project>, + -<n> when that refId was played before), so a card always opens the same project; the
+   rotation's older chores-<L>-s<N>-p<d> cards open the level's own project, as they always did. */
+const COZY_STEPS = {A1:['movein', 'laundry', 'party', 'bouquet'], A2:['cake', 'party', 'laundry', 'movein'], B1:['bouquet', 'movein', 'cake', 'party'],
+  B2:['laundry', 'cake', 'bouquet', 'movein'], C1:['party', 'bouquet', 'cake', 'laundry']};
+const COZY_ALL = ['movein', 'cake', 'bouquet', 'laundry', 'party'];   // every project with content (games/cozy-chores/content)
+const COZY_PER_PAGE = 2;
+const COZY_REF = /^chores-(A1|A2|B1|B2|C1)-s\d-(movein|cake|bouquet|laundry|party)(?:-\d)?$/;
+const CASE_EP_REF = /^mystery-(A1|A2|B1|B2|C1)-s\d-e(\d)(?:-\d)?$/;
+// the project an Open House card opens (level: the learner's, for a refId with no level stamp)
+function cozyProjectFor(refId, level){
+  const r = String(refId || ''), m = COZY_REF.exec(r);
+  if(m) return m[2];
+  const lv = (/^chores-(A1|A2|B1|B2|C1)-/.exec(r) || [])[1] || level;
+  return (COZY_STEPS[lv] || COZY_STEPS.A2)[0];
+}
+// the projects a level's next Open House cards take, best first: COZY_STEPS without the page's own (onPage), the ones no roadmap card of
+// this level played yet (done = progress.completedGames) first, then the played ones (a level played again)
+function cozyStepProjects(lvl, onPage, done){
+  const played = new Set();
+  (done || []).forEach(r=>{ const m = /^chores-(A1|A2|B1|B2|C1)-/.exec(String(r)); if(m && m[1] === lvl) played.add(cozyProjectFor(r, lvl)); });
+  const free = (COZY_STEPS[lvl] || COZY_STEPS.A2).filter(x=>!onPage.includes(x));
+  return free.filter(x=>!played.has(x)).concat(free.filter(x=>played.has(x)));
+}
+// a Harbour Files card's level and episode (1, 2) on a page rm (the learner's roadmap, or a page being built)
+function caseStepEpOn(rm, refId){
+  const r = String(refId || ''), e = CASE_EP_REF.exec(r);
+  if(e) return {level:e[1], ep:+e[2]};
+  const m = /^mystery-(A1|A2|B1|B2|C1)-s(\d)-p(\d)$/.exec(r); if(!m) return null;
+  const i = rm.findIndex(n=>n && n.refId === r);
+  const k = rm.filter((n, j)=>j < i && n && n.type === 'game' && n.gameKind === 'mystery' && String(n.refId).indexOf('mystery-' + m[1] + '-') === 0 && !CASE_EP_REF.test(String(n.refId))).length;
+  return {level:m[1], ep:k + 1};
+}
+// did a roadmap card of this level (or a solved case) play Harbour Files episode ep already?
+function caseEpPlayed(lvl, ep){
+  const pr = state.progress || {}, id = (CASE_SEASONS[lvl] || [])[ep - 1];
+  if(id && pr.cases && pr.cases[id]) return true;
+  return (pr.completedGames || []).some(r=>{ const x = CASE_EP_REF.exec(String(r)); return !!x && x[1] === lvl && +x[2] === ep; });
+}
+// the Harbour Files episodes a page holds: page 1 episode 1; page 2 episode 2, and episode 1 before it while the level never played it
+function caseStepEps(p, st){ return st !== 2 ? [1] : (caseEpPlayed(p.level, 1) ? [2] : [1, 2]); }
 // The Your Call cards page 1 of this level held: progress.ycPage1 ('B1:3'); no record = 3 on a page this build made (one chapter per
 // card), else 1 (rotation v3 to rot:5 put chapters 1-2 on page 1's one card).
 function ycPage1Count(p, items){
@@ -13921,9 +13970,11 @@ function ycPage1Count(p, items){
   const yc = items.filter(n=>n.type === 'game' && n.gameKind === 'path');
   return (yc.length >= 3 || yc.some(n=>n.rot === 5 && Array.isArray(n.pathEps) && n.pathEps.length === 1)) ? PATH_STEPS.s1.length : 1;
 }
-// How many cards of a story game a page holds: Your Call 3 on page 1, page 2 the rest of the level's 6 (3, at most 5); Harbour Files 2 on page 2.
+// How many cards of a story game a page holds: Your Call 3 on page 1, page 2 the rest of the level's 6 (3, at most 5); Open House 2;
+// Harbour Files 1 (2 on a page 2 whose level never played episode 1).
 function storyStepTarget(kind, p, st, items){
-  if(kind === 'mystery') return st === 2 ? 2 : 0;
+  if(kind === 'mystery') return caseStepEps(p, st).length;
+  if(kind === 'chores') return (CHORES_LIVE && CHORES_OPEN.length) ? COZY_PER_PAGE : 0;
   if(kind !== 'path' || !pathLevelLive(p.level)) return 0;
   for(let c = 1; c <= PATH_CH; c++) if(!pathChapter(p.level, c)) return 0;
   if(st !== 2) return PATH_STEPS.s1.length;
@@ -13960,39 +14011,48 @@ function roadmapStorySteps(items, o){
     const ids = new Set((o.gramBefore || []).concat(items.slice(0, at).filter(n=>n.type === 'grammar').map(n=>GRAMMAR_ITEMS.find(x=>x.id === n.refId)).filter(Boolean)).map(x=>x.id));
     return caseTypeCount(lvl, orderLang(), ids) >= 3;
   };
-  const best = kind => {
+  // lo / hi: the spots a card may take (a Harbour Files episode after the page's card of an earlier episode, before a later one)
+  // wide (when no partner game or gap is left): a rotation quick game not played yet may give its place too (never a story game, the
+  // Story Hunt, a review game, a done card or the golden one); a new page's Harbour Files card, and Open House on any page (an old rot:3 /
+  // rot:4 page has few partner games after the current step, and a page's Open House cards do not come back on the next page)
+  const best = (kind, lo, hi, wide) => {
     const same = items.map((n, j)=>isG(n) && n.gameKind === kind ? j : -1).filter(j=>j >= 0);
     const marks = same.length ? same : [from - 1];
     let pick = null, top = -Infinity;
-    for(let i = from; i <= items.length; i++){
+    for(let i = Math.max(from, lo || 0), end = Math.min(items.length, hi == null ? items.length : hi); i <= end; i++){
       const it = items[i];
-      const rep = !!(it && isG(it) && it.fill && !isRoadmapNodeDone(it) && roadmapNodeId(it) !== goldId);
+      const rep = !!(it && isG(it) && (it.fill || (wide && !it.story && !it.review && !STORY_BIG.includes(it.gameKind) && it.gameKind !== 'hunt')) && !isRoadmapNodeDone(it) && roadmapNodeId(it) !== goldId);
       if(!rep && !(i >= 1 && !isG(items[i - 1]) && !isG(it))) continue;   // a partner game not done yet, or a gap between two lessons
       const after = rep ? i + 1 : i, prevG = near(i - 1, -1), nextG = near(after, 1);
       // R4: never the same kind across a Vocab Box (an empty box hides and the two games touch)
       if(items[i - 1] && items[i - 1].type === 'box' && isG(items[i - 2]) && items[i - 2].gameKind === kind) continue;
       if(items[after] && items[after].type === 'box' && isG(items[after + 1]) && items[after + 1].gameKind === kind) continue;
+      if(STORY_APART.includes(kind) && ((prevG && prevG.gameKind === kind) || (nextG && nextG.gameKind === kind))) continue;
       let s = Math.min(...marks.map(j=>Math.abs(j - i))) * 10;
+      // 2026-11-30: two Open House / Harbour Files cards stay 6 cards apart or more when the page has room
+      const close = STORY_APART.includes(kind) && same.length > 0 && Math.min(...same.map(j=>Math.abs(j - i))) < 6;
+      if(close) s -= 120;
+      if(wide && rep && !it.fill) s -= 40;   // a rotation quick game gives its place only when that spot is clearly better
       if((prevG && prevG.gameKind === kind) || (nextG && nextG.gameKind === kind)) s -= 40;
       if((prevG && STORY_BIG.includes(prevG.gameKind)) || (nextG && STORY_BIG.includes(nextG.gameKind))) s -= 50;
       if(rep){ const k = it.gameKind; s -= k === 'hunt' ? 100 : (cnt(k) < 2 ? 60 : (k === 'match' ? -5 : 0)); }
       if(kind === 'mystery' && !gamesV2On() && !taughtOk(i)) s -= 200;
-      if(s >= top){ top = s; pick = {i, rep}; }   // a tie goes to the later spot
+      if(s >= top){ top = s; pick = {i, rep, s, close}; }   // a tie goes to the later spot
     }
     return pick;
   };
+  // Open House / Harbour Files: a partner game's place (or a gap); a rotation quick game's only when no such spot is left, or when the
+  // spot found sits close to the page's other card of that game and the rotation spot scores better (2026-11-30)
+  const bestApart = (kind, lo, hi) => { const a = best(kind, lo, hi); if(a && !a.close) return a; const w = best(kind, lo, hi, true); return (!a || (w && w.s > a.s)) ? w : a; };
   let added = 0;
   const pos = () => 10 + items.filter(it=>isG(it) && it.story).length;   // story steps: positions 10, 11, ... (slot = stage*100 + pos)
-  // Harbour Files: mystery-<L>-s<N>-p<d> (one digit, as caseEpisodeForStep reads it); 5 = the rot:5 Episode 2 step
-  while(cnt('mystery') < storyStepTarget('mystery', p, st, items)){
-    const refs = new Set(items.filter(isG).map(n=>n.refId)), d = [5, 3, 9, 8, 7, 4, 2, 0].find(x=>!refs.has('mystery-' + lvl + '-s' + st + '-p' + x) && !avoid.has('mystery-' + lvl + '-s' + st + '-p' + x));
-    const at = d != null && best('mystery'); if(!at) break;
-    items.splice(at.i, at.rep ? 1 : 0, {type:'game', gameKind:'mystery', slot:st * 100 + d, pos:d, rot:5, story:true, refId:'mystery-' + lvl + '-s' + st + '-p' + d, setId:null, goal,
-      title:L('Game','Oyun','بازی','Juego') + ': ' + gameDisplayName('mystery')});
-    added++;
-  }
+  const card = (kind, refId) => { const ps = pos(); return {type:'game', gameKind:kind, slot:st * 100 + ps, pos:ps, rot:5, story:true, refId, setId:null, goal,
+    title:L('Game','Oyun','بازی','Juego') + ': ' + gameDisplayName(kind)}; };
+  // a refId no card on the page holds and none played (avoid): base, else base-2 ... base-9 (a level played again)
+  const freeRef = base => { const used = new Set(items.filter(isG).map(n=>n.refId)); for(let k = 1; k < 10; k++){ const r = k === 1 ? base : base + '-' + k; if(!used.has(r) && !avoid.has(r)) return r; } return base; };
+  const only = o.only || null, doKind = k => !only || only.includes(k);
   // Your Call: placed first, then labelled in page order. A new page labels every card (PATH_STEPS: 1-3 / 4-6); a saved page only its new ones.
-  const tgt = storyStepTarget('path', p, st, items);
+  const tgt = doKind('path') ? storyStepTarget('path', p, st, items) : 0;
   if(cnt('path') < tgt){
     // page 1 held fewer cards: page 1's refIds are the played ones (done), and a new page 2 goes on from the chapter after them
     const short = st === 2 && ycPage1Count(p, items) < PATH_STEPS.s1.length;
@@ -14010,6 +14070,44 @@ function roadmapStorySteps(items, o){
     label.forEach((n, k)=>{ const r = refs[k]; if(!r) return; const pc = pathChapter(lvl, r.e[0]);
       Object.assign(n, {refId:r.ref, pathEps:r.e.slice(), title:L('Game','Oyun','بازی','Juego') + ': ' + gameDisplayName('path') + (pc ? ' — ' + svText(pc.title) : '')}); });
   }
+  // Harbour Files and Open House after Your Call (2026-11-30): the Your Call cards keep the spots they had, the new cards go around them
+  // Harbour Files (2026-11-30, "keep harbour 1 card per roadmap"): one card a page, its episode in the refId (mystery-<L>-s<N>-e<k>).
+  // A new page names its cards in page order (caseStepEps; the rotation's s2 position 3 card too); a saved page gets the episodes it lacks,
+  // each after the page's card of an earlier episode and before a later one, and its older -p<d> cards keep theirs.
+  if(doKind('mystery')){
+    const want = caseStepEps(p, st), isM = it => isG(it) && it.gameKind === 'mystery';
+    if(!o.saved){
+      while(cnt('mystery') < want.length){ const at = bestApart('mystery'); if(!at) break; items.splice(at.i, at.rep ? 1 : 0, card('mystery', '')); added++; }
+      const ms = items.filter(isM); ms.forEach(n=>{ n.refId = ''; });
+      ms.forEach((n, k)=>{ n.refId = freeRef('mystery-' + lvl + '-s' + st + '-e' + want[Math.min(k, want.length - 1)]); });
+    } else {
+      // a card with a refId from an older build names no episode (it opens the first unsolved one): it counts as the first missing episode
+      const odd = items.filter(n=>isM(n) && !caseStepEpOn(items, n.refId)).length;
+      const on = []; items.forEach((n, j)=>{ const x = isM(n) && caseStepEpOn(items, n.refId); if(x && x.level === lvl) on.push([j, x.ep]); });
+      const miss = want.filter(ep=>!on.some(x=>x[1] === ep)).slice(odd);
+      // the new cards go after the page's card of an earlier episode and before a later one, then take the missing episodes in page order
+      let loC = null, hiC = null;   // the page's own cards that bound the new ones (kept as cards: an insert moves the indices)
+      on.forEach(([j, e])=>{ if(miss.length && e < miss[0] && (!loC || j > items.indexOf(loC))) loC = items[j]; if(miss.length && e > miss[miss.length - 1] && (!hiC || j < items.indexOf(hiC))) hiC = items[j]; });
+      const mine = [];
+      for(let k = 0; k < miss.length; k++){
+        const at = best('mystery', loC ? items.indexOf(loC) + 1 : 0, hiC ? items.indexOf(hiC) : null); if(!at) break;
+        const n = card('mystery', ''); items.splice(at.i, at.rep ? 1 : 0, n); mine.push(n); added++;
+      }
+      mine.sort((a, b)=>items.indexOf(a) - items.indexOf(b)).forEach((n, k)=>{ n.refId = freeRef('mystery-' + lvl + '-s' + st + '-e' + miss[k]); });
+    }
+  }
+  // Open House (2026-11-30): two cards a page, each its own project in the refId (chores-<L>-s<N>-<project>): cozyStepProjects past the
+  // page's own and the level's played ones. A new page names all its cards in page order (the rotation's card too, so the level's own
+  // project comes first); a saved page only its new ones (a saved card keeps the project it opens).
+  if(doKind('chores')){
+    const tgtC = storyStepTarget('chores', p, st, items), isC = it => isG(it) && it.gameKind === 'chores';
+    const keep = o.saved ? items.filter(isC) : [], mine = [];
+    while(cnt('chores') < tgtC){ const at = bestApart('chores'); if(!at) break; const n = card('chores', ''); items.splice(at.i, at.rep ? 1 : 0, n); mine.push(n); added++; }
+    const label = (o.saved ? mine.slice().sort((a, b)=>items.indexOf(a) - items.indexOf(b)) : items.filter(isC));
+    label.forEach(n=>{ n.refId = ''; });
+    const picks = cozyStepProjects(lvl, keep.map(n=>cozyProjectFor(n.refId, lvl)), done);
+    label.forEach((n, k)=>{ n.refId = freeRef('chores-' + lvl + '-s' + st + '-' + (picks[k] || picks[0] || COZY_STEPS.A2[0])); });
+  }
   return added;
 }
 /* Saved pages get their story steps once (progress.storySteps = level.stage of the last page a pass completed on, written only after a
@@ -14017,20 +14115,23 @@ function roadmapStorySteps(items, o){
    Harbour Files step). Runs before the partner-game pass, so the gaps it leaves get their partner games. Works on a copy: an error leaves
    the page as it was, is reported in the console and marks nothing, so the next open tries again. A finished page gets nothing (the
    next page is built with its story steps). The golden node is re-pointed (like ensureRoadmapBox). */
+// 2026-11-30: ':2' = the pass that brings 2 Open House cards and 1 Harbour Files card a page. A page the first pass finished (storySteps
+// = its level.stage) gets only those two games this time: its Your Call cards stay as they are.
+const STORY_PASS = ':2';
 function ensureRoadmapStory(){
   const p = state.profile;
   if(!state.roadmap || !state.roadmap.length || !p || !p.completedDiagnostic || !p.level || !state.progress) return false;
-  const key = p.level + '.' + (p.levelStage === 2 ? 2 : 1);
+  const base = p.level + '.' + (p.levelStage === 2 ? 2 : 1), key = base + STORY_PASS;
   if(state.progress.storySteps === key) return false;
-  return roadmapStoryTail(p, key);
+  return roadmapStoryTail(p, key, state.progress.storySteps === base ? ['mystery', 'chores'] : null);
 }
-function roadmapStoryTail(p, key){
+function roadmapStoryTail(p, key, only){
   try{
     // the current step: a Vocab Box is skipped (one added on this open sits at the current step and hides itself once it is empty)
     const rm = state.roadmap.slice(), open = rm.findIndex(n=>rmRequired(n) && !isRoadmapNodeDone(n) && n.type !== 'box');
     if(open < 0) return false;
     const done = new Set(state.progress.completedGames || []);
-    const n = roadmapStorySteps(rm, {profile:p, stage:p.levelStage === 2 ? 2 : 1, from:open + 1, saved:true, avoid:done, done, gramBefore:completedGrammarItems(p.level)});
+    const n = roadmapStorySteps(rm, {profile:p, stage:p.levelStage === 2 ? 2 : 1, from:open + 1, saved:true, avoid:done, done, gramBefore:completedGrammarItems(p.level), only:only || null});
     if(key) state.progress.storySteps = key;
     if(!n) return false;
     rm.forEach((x, i)=>{ x.n = i + 1; });
@@ -14444,15 +14545,17 @@ function roadmapNodeId(item){ return item.type+':'+item.refId+(item.occ?('#'+ite
    (null = no node: no page opens on content it has not taught). Word Rush stays the runtime fallback and
    Trap Dash stays off roadmaps (Games shelf only, listed from the start). New roadmaps only: game nodes
    already saved keep their kind and refId (rot:3 marks this scheme). */
-/* rot:5 (Claude/specs/roadmap-half-games-2026-11-11, Farin 2026-11-11 "half of the roadmap be games"): s2 position 5 = Case Closed
-   at every level, so page 2 holds Episode 1 (position 3) and Episode 2 (position 5; Trello n1qUypxI). The kinds it replaced (Magic
-   Words, Say It Back, Mini Cross) come back as partner games (roadmapPlayFill). */
+/* rot:5 (Claude/specs/roadmap-half-games-2026-11-11, Farin 2026-11-11 "half of the roadmap be games"): s2 position 5 was Case Closed
+   at every level (2026-11-12 to 2026-11-30), so page 2 held Episode 1 (position 3) and Episode 2 (position 5; Trello n1qUypxI).
+   2026-11-30 (Farin: "keep harbour 1 card per roadmap"): one Harbour Files card a page, so s2 position 5 is the quick game it was in
+   rot:4 again (Magic Words, Say It Back, Mini Cross); page 1's card and page 2's second one (episode 1 never played) are story steps
+   (roadmapStorySteps). Saved pages keep their position 5 card. */
 const GAME_ROTATION = {
-  A1:{ s1:['path','bingo','order','desk',  'hunt','cross',    'build' ], s2:['path','dictation','chores',   'mystery','echo', 'mystery','path'] },
-  A2:{ s1:['path','bingo','order','chores','hunt','cross',    'build' ], s2:['path','dictation','desk',     'mystery','spell','mystery','path'] },
-  B1:{ s1:['path','bingo','order','chores','hunt','dictation','desk'  ], s2:['path','build',    'echo',     'mystery','spell','mystery','path'] },
-  B2:{ s1:['path','bingo','order','chores','hunt','cross',    'desk'  ], s2:['path','build',    'dictation','mystery','echo', 'mystery','path'] },
-  C1:{ s1:['path','bingo','desk', 'order', 'hunt','dictation','chores'], s2:['path','build',    'echo',     'mystery','spell','mystery','path'] }
+  A1:{ s1:['path','bingo','order','desk',  'hunt','cross',    'build' ], s2:['path','dictation','chores',   'mystery','echo', 'spell','path'] },
+  A2:{ s1:['path','bingo','order','chores','hunt','cross',    'build' ], s2:['path','dictation','desk',     'mystery','spell','echo', 'path'] },
+  B1:{ s1:['path','bingo','order','chores','hunt','dictation','desk'  ], s2:['path','build',    'echo',     'mystery','spell','cross','path'] },
+  B2:{ s1:['path','bingo','order','chores','hunt','cross',    'desk'  ], s2:['path','build',    'dictation','mystery','echo', 'spell','path'] },
+  C1:{ s1:['path','bingo','desk', 'order', 'hunt','dictation','chores'], s2:['path','build',    'echo',     'mystery','spell','cross','path'] }
 };
 // Your Call: one chapter per card (2026-11-12, was PATH_PAIR: chapters 1-2 / 3-4 / 5-6 on three cards). The rotation keeps s1 pos 0 and
 // s2 pos 0 + 6; roadmapStorySteps() adds the rest of the level's 6 cards and labels a new page's cards with these chapters in page order.
@@ -15502,7 +15605,7 @@ function mergeRoadmapForGoalChange(){
   // drop, and roadmapPlayAfterMerge() below puts fresh ones between the lessons that stay (a done one always stays)
   // story steps (Your Call, Harbour Files) follow no goal: the rotation's stay where they are; an added one (story) not done yet goes like a
   // partner game, and roadmapStoryAfterMerge() puts the page's missing ones back between the lessons that stay, after the current step
-  const story = it => it.type==='game' && (it.gameKind==='path' || it.gameKind==='mystery');
+  const story = it => it.type==='game' && (it.gameKind==='path' || it.gameKind==='mystery' || it.gameKind==='chores');   // Open House too since 2026-11-30 (2 a page, each its own project)
   const kept = existing.filter(it=>(it.type==='game' && (it.fill || it.story)) ? isRoadmapNodeDone(it) : story(it) ? true :
     (isRoadmapNodeDone(it) || currentGoals.includes(it.goal) || !GOAL_ORDER.includes(it.goal) || (legacyGames && it.type==='game'))
   );
@@ -33316,12 +33419,11 @@ function moreLater(kind, refId, free){
 }
 // Case Closed v2: a copy of the engine's SEASONS (the engine is lazy); tests compare the two
 const CASE_SEASONS = {A1:['a1-where-is-captain','a1-wrong-coat'], A2:['a2-regatta-cup','a2-postcard-1970'], B1:['b1-lamp-pier','b1-missing-oar'], B2:['b2-boats-at-dawn','b2-fake-review'], C1:['c1-sea-swallow','c1-missing-logbook']};
-// the Nth Case Closed step of a level opens episode N of that level's season (a solved step tapped again replays the same one)
+// a Harbour Files card opens the episode its refId names (mystery-<L>-s<N>-e<k>, 2026-11-30); an older mystery-<L>-s<N>-p<d> step: the Nth
+// of those on the page opens episode N of the level's season (caseStepEpOn). A solved card tapped again replays the same one.
 function caseEpisodeForStep(refId){
-  const m = /^mystery-(A1|A2|B1|B2|C1)-s(\d)-p(\d)$/.exec(refId || ''); if(!m) return null;
-  const rm = currentRoadmap(), i = rm.findIndex(n=>n.refId === refId);
-  const k = rm.filter((n, j)=>j < i && n.type === 'game' && n.gameKind === 'mystery' && String(n.refId).indexOf('mystery-' + m[1] + '-') === 0).length;
-  return (CASE_SEASONS[m[1]] || [])[k] || null;
+  const x = caseStepEpOn(currentRoadmap(), refId);
+  return x ? ((CASE_SEASONS[x.level] || [])[x.ep - 1] || null) : null;
 }
 // the shelf replays a solved episode only (none solved: Case Closed v2 stays off the shelf)
 function caseShelfEpisode(){
@@ -33329,9 +33431,10 @@ function caseShelfEpisode(){
   const solved = Object.keys((state.progress && state.progress.cases) || {}).filter(id=>all.includes(id));
   return solved.length ? solved[Math.floor(Math.random() * solved.length)] : null;
 }
-// Cozy v2 shelf: a project already delivered (none: off the shelf)
+// Cozy v2 shelf: a project already delivered, any of them (2026-11-30: 4 projects a level; none: off the shelf)
 function cozyShelfProject(){
-  const mine = Object.keys(((state.progress && state.progress.house) || {}).projects || {}).filter(id=>Object.values(G2_COZY).includes(id));
+  const pj = ((state.progress && state.progress.house) || {}).projects || {};
+  const mine = Object.keys(pj).filter(id=>COZY_ALL.includes(id) && pj[id] && Object.keys(pj[id]).length);
   return mine.length ? mine[Math.floor(Math.random() * mine.length)] : null;
 }
 // Cozy Chores v2 key art (Trello 2V8pPKGK, 2026-11-11): the Open House poster (games/posters/chores.webp) shows before the project,
@@ -33443,7 +33546,7 @@ function g2Start(ds){
   };
   let prep;
   if(kind === 'chores'){
-    const project = free ? cozyShelfProject() : (G2_COZY[level] || 'cake'), host = g2Host('chores');
+    const project = free ? cozyShelfProject() : cozyProjectFor(ds.refId, level), host = g2Host('chores');   // the card's own project (2026-11-30)
     prep = !project ? Promise.reject(new Error('no delivered cozy project')) : g2LoadFiles('cozy-chores', ['chores.css', 'engine.js']).then(()=>CozyChores.load({appRoot:'', project}))
       .then(data=>box=>CozyChores.start({root:box, data, lang, ui, band:level, name, host, resume:!!CozyChores.savedRound(host, project), moreLater:tbcLater,
         onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit}));

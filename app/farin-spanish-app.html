@@ -2168,6 +2168,28 @@
   .ins-bv{font-size:13.5px; font-weight:800; font-variant-numeric:tabular-nums; text-align:end; min-width:42px; line-height:1.15;}
   .ins-bv small{display:block; font-size:10.5px; font-weight:700; color:var(--ink-faint);}
   .ins-gridwrap{overflow-x:auto; margin:4px -4px 0;}
+  /* Where learners come from (2026-12-01, Claude/tools/sources/src.css): the source chip on Users rows and profiles, the Insights tables */
+  .ap-tag.src{background:color-mix(in srgb, var(--c) 16%, var(--bg-elevated)); color:var(--ink);}
+  .ap-tag.src i{flex:none; width:7px; height:7px; border-radius:50%; background:var(--c);}
+  .ap-tag.src-old{background:transparent; box-shadow:inset 0 0 0 1px var(--border); color:var(--ink-faint);}
+  .src-tbl{border-collapse:collapse; width:100%; min-width:300px; font-size:13px;}
+  .src-tbl th, .src-tbl td{padding:8px 6px; text-align:end; vertical-align:middle; font-variant-numeric:tabular-nums; border-bottom:1px solid var(--border-soft); white-space:nowrap;}
+  .src-tbl thead th{font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint); white-space:normal; line-height:1.25;}
+  .src-tbl th[scope="row"], .src-tbl thead th:first-child{text-align:start; white-space:normal; min-width:118px;}
+  .src-tbl tfoot th, .src-tbl tfoot td{font-weight:900; border-bottom:0; color:var(--ink);}
+  .src-tbl td small{display:block; font-size:10.5px; font-weight:700; color:var(--ink-faint);}
+  .src-ch{all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:var(--ink); line-height:1.25;}
+  button.src-ch{cursor:pointer;}
+  .src-ch i{flex:none; width:10px; height:10px; border-radius:50%; background:var(--c);}
+  .src-ch.on{text-decoration:underline; text-underline-offset:3px;}
+  .src-ch:focus-visible{outline:2px solid var(--fs-purple); outline-offset:2px; border-radius:6px;}
+  .src-fun th, .src-fun td{padding:7px 3px;}
+  .src-fun thead th{font-size:9.5px; letter-spacing:.03em;}
+  .src-fun th[scope="row"], .src-fun thead th:first-child{min-width:88px;}
+  .src-fun .src-ch{font-size:12.5px; gap:6px;}
+  .src-wk td{text-align:center; padding:3px; min-width:44px;}
+  .src-wk thead th:not(:first-child){text-align:center;}
+  .src-wk .ins-cell{min-height:34px; cursor:default; font-size:13px;}
   .ins-grid{border-collapse:separate; border-spacing:4px; width:100%; min-width:330px; table-layout:fixed;}
   .ins-grid th{font-size:11px; font-weight:800; color:var(--ink-soft); text-align:center; padding:2px 0; overflow:hidden; text-overflow:ellipsis;}
   .ins-grid th[scope="row"]{text-align:start; font-size:13px; color:var(--ink); width:34px;}
@@ -10748,6 +10770,150 @@ function freshState(){
 }
 let state = load();
 LANG = state.lang || 'tr';
+/* SIGN-UP-SOURCE-BEGIN (learner side; source Claude/tools/sources/src-learner.js, put in by patch-sources.mjs, byte-identical in both apps) */
+/* ============================= WHERE LEARNERS COME FROM (Farin 2026-12-01) =============================
+   "add to the admin that where users are coming from and analyze it too in analyze section".
+   - First touch, on this device: the first open of either app keeps where it came from in localStorage. Both apps live on the
+     farinrasuli.github.io origin, so SRC_KEY is shared (the very first open of FEschool here) and SRC_KEY + '.<app>' is this app's own
+     first open (a Spanish sign-up from the English app's tile shows that). A first open that says nothing (no utm, no referrer) gives way
+     to the first one that does, until the account exists.
+   - What one open keeps (srcNow): utm_source/medium/campaign/content/term, which click ids were there (never their values), the
+     referrer's host (+ its path only for our own sites; an android-app:// referrer whole), the landing path with only its utm_*, lang and
+     course keys, the platform (browser / installed = home screen / android-app = the Play app, a TWA) and the OS.
+   - The redirect stubs (app/index.html in English, the root farin-spanish-app.html in Spanish) keep the real referrer in sessionStorage
+     (SRC_REF_KEY), because a location.replace() makes the stub the page's referrer.
+   - Nothing leaves the device before the account exists. At a FIRST sign-up only, unlock-submit copies it into profile.source with the
+     answer to the optional "How did you find FEschool?" question (step 5, between the five questions and the account step; a redo of the
+     questions never asks it), and the normal backup writes it to progress/<recovery code>. Existing accounts get nothing.
+   - profile.source = {v:1, at, app, own:{...}, first:{...} (only when the shared first open is another one), said:'instagram' | 'google' |
+     'friend' | 'telegram' | 'linkedin' | 'video' | 'store' | 'other' | 'skip', saidAt, ch, page, place, via}. ch/page/place are the reading
+     at sign-up; the admin reads the raw values again with srcChOf(), so a better mapping reaches old records too.
+   - Admin: a chip on Users rows and the profile, a "Where they came from" section on the profile, and Insights › Where learners come from
+     (admin side: Claude/tools/sources/src-admin.js). */
+const SRC_KEY = 'feschool.src.v1';
+const SRC_REF_KEY = 'feschool.srcRef';
+const SRC_SINCE = Date.UTC(2026, 10, 30, 21, 0);   // 1 Dec 2026 00:00 Turkey time: sources are recorded from then
+const SRC_TWA = 'io.github.farinrasuli';           // the Android (Play) app: android-app://io.github.farinrasuli.twa
+if(!ICONS.instagram) ICONS.instagram = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg>';
+if(!ICONS.linkedin) ICONS.linkedin = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.6a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zM3.1 9.7h3.8v10.9H3.1zM9.4 9.7H13v1.5h.05c.5-.95 1.75-1.95 3.6-1.95 3.85 0 4.55 2.5 4.55 5.8v5.55h-3.8v-4.9c0-1.15-.02-2.65-1.6-2.65-1.62 0-1.86 1.25-1.86 2.55v5H9.4z"/></svg>';
+if(!ICONS.store) ICONS.store = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.8v16.4L19.6 12z"/><path d="M5.5 3.8l9.3 9.4M5.5 20.2l9.3-9.4"/></svg>';
+if(!ICONS.dots) ICONS.dots = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg>';
+function srcClip(v, n){ return String(v == null ? '' : v).slice(0, n || 80); }
+function srcHostOf(u){ try{ return new URL(u).host; }catch(e){ return ''; } }
+function srcRead(key){ try{ const o = JSON.parse(localStorage.getItem(key) || 'null'); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; }catch(e){ return null; } }
+// One open: where it came from.
+function srcNow(){
+  const o = {at:Date.now(), app:ONB_APP.self};
+  try{
+    const q = new URLSearchParams(location.search), utm = {}, keep = new URLSearchParams();
+    ['source', 'medium', 'campaign', 'content', 'term'].forEach(k=>{ const v = q.get('utm_' + k); if(v) utm[k] = srcClip(v); });
+    if(Object.keys(utm).length) o.utm = utm;
+    const ids = ['gclid', 'fbclid', 'igshid', 'ttclid'].filter(k=>q.get(k)); if(ids.length) o.ids = ids;
+    q.forEach((v, k)=>{ if(/^utm_/.test(k) || k === 'lang' || k === 'course') keep.set(k, srcClip(v)); });
+    const qs = keep.toString();
+    o.land = srcClip(location.pathname + (qs ? '?' + qs : ''), 240);
+    let r = String(document.referrer || '');
+    try{ const kept = sessionStorage.getItem(SRC_REF_KEY); if(kept !== null){ sessionStorage.removeItem(SRC_REF_KEY); if(!r || srcHostOf(r) === location.host) r = kept; } }catch(e){}
+    if(r.indexOf('android-app://') === 0) o.ref = srcClip(r.replace(/\/+$/, ''), 120);
+    else if(r){ const u = new URL(r); o.ref = srcClip(u.host.toLowerCase()); if(u.host === location.host || /(^|\.)thefeschool\.com$/i.test(u.host)) o.refPath = srcClip(u.pathname, 120); }
+    const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+    o.plat = o.ref && o.ref.indexOf('android-app://' + SRC_TWA) === 0 ? 'android-app' : standalone ? 'installed' : 'browser';
+    o.os = deviceInfo().os;
+  }catch(e){}
+  return o;
+}
+// The channel of one record: {ch, page, place, raw}. Also used by the admin on stored records.
+const SRC_UTM = [[/feschool|website|^site$|^web$/, 'website'], [/^ig$|insta/, 'instagram'], [/^tg$|telegram/, 'telegram'], [/^wa$|whatsapp/, 'whatsapp'],
+  [/linkedin|^li$/, 'linkedin'], [/youtube|^yt$|tiktok|^tt$/, 'video'], [/google/, 'google'], [/bing|yandex|duckduckgo|yahoo|ecosia|brave/, 'search'],
+  [/play|android|apk|app.?store/, 'play'], [/facebook|^fb$|meta/, 'facebook'], [/mail|newsletter/, 'email']];
+const SRC_HOSTS = [[/(^|\.)thefeschool\.com$/, 'website'], [/(^|\.)google\.[a-z.]+$/, 'google'], [/(^|\.)(bing\.com|yandex\.[a-z.]+|duckduckgo\.com|yahoo\.com|ecosia\.org|search\.brave\.com)$/, 'search'],
+  [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)(t\.me|telegram\.org|telegram\.me)$/, 'telegram'], [/(^|\.)(whatsapp\.com|wa\.me)$/, 'whatsapp'],
+  [/(^|\.)(linkedin\.com|lnkd\.in)$/, 'linkedin'], [/(^|\.)(youtube\.com|youtu\.be|tiktok\.com)$/, 'video'], [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'facebook'],
+  [/(^|\.)(mail\.google\.com|outlook\.[a-z.]+|mail\.yahoo\.com)$/, 'email'], [/(^|\.)play\.google\.com$/, 'play']];
+const SRC_PKGS = [[/^io\.github\.farinrasuli|^com\.android\.vending/, 'play'], [/^com\.google\.android\.googlequicksearchbox/, 'google'], [/^com\.instagram\./, 'instagram'],
+  [/telegram|challegram/, 'telegram'], [/^com\.whatsapp/, 'whatsapp'], [/^com\.linkedin\./, 'linkedin'], [/^com\.google\.android\.youtube|musically|^com\.ss\.android/, 'video'],
+  [/^com\.facebook\./, 'facebook'], [/^com\.google\.android\.gm|mail|outlook/, 'email']];
+function srcChOf(s){
+  if(!s || typeof s !== 'object') return {ch:'direct'};
+  const pick = (list, v)=>{ const m = list.find(x=>x[0].test(v)); return m ? m[1] : ''; };
+  const u = s.utm || {}, us = String(u.source || '').toLowerCase().trim();
+  if(us){ const ch = pick(SRC_UTM, us) || 'other'; return {ch, page:ch === 'website' ? srcClip(u.campaign || s.refPath || '') : '', place:ch === 'website' ? srcClip(u.content || '') : '', raw:us}; }
+  const r = String(s.ref || '').toLowerCase();
+  if(r.indexOf('android-app://') === 0){ const pkg = r.slice(14).split('/')[0]; return {ch:pick(SRC_PKGS, pkg) || 'other', raw:pkg}; }
+  if(r){
+    if(/^farinrasuli\.github\.io$/.test(r)){   // one of our apps: the other one (its tile), or this app's own page (a reload, the privacy page)
+      const from = /farin-spanish/.test(s.refPath || '') ? 'es' : /farin-english/.test(s.refPath || '') ? 'en' : '';
+      if(from && from !== s.app) return {ch:'from-' + from};
+      return {ch:s.plat === 'android-app' ? 'play' : 'direct'};
+    }
+    const ch = pick(SRC_HOSTS, r) || 'other';
+    return {ch, page:ch === 'website' ? srcClip(s.refPath || '') : '', raw:r};
+  }
+  const ids = Array.isArray(s.ids) ? s.ids : [];
+  if(ids.indexOf('gclid') >= 0) return {ch:'google'};
+  // Meta adds fbclid to links opened from Instagram and from Facebook; FEschool has no Facebook page, so it counts as Instagram
+  if(ids.indexOf('igshid') >= 0 || ids.indexOf('fbclid') >= 0) return {ch:'instagram'};
+  if(ids.indexOf('ttclid') >= 0) return {ch:'video'};
+  if(s.plat === 'android-app') return {ch:'play'};
+  return {ch:'direct'};
+}
+function srcSays(s){ const c = srcChOf(s).ch; return c !== 'direct' && c.indexOf('from-') !== 0; }
+// The account's channel: this app's first open; when that says nothing (or only "from the other app"), the shared first open.
+function srcDetect(rec){
+  const own = srcChOf(rec && rec.own), first = rec && rec.first ? srcChOf(rec.first) : null;
+  if((own.ch === 'direct' || own.ch.indexOf('from-') === 0) && first && srcSays(rec.first)) return Object.assign({}, first, {via:own.ch === 'direct' ? '' : own.ch});
+  return own;
+}
+function srcKeep(key, now){
+  try{
+    const old = srcRead(key);
+    if(!old){ localStorage.setItem(key, JSON.stringify(now)); return; }
+    if(!srcSays(old) && srcSays(now) && !(state.profile && state.profile.joinedAt)) localStorage.setItem(key, JSON.stringify(Object.assign({}, now, {firstAt:old.firstAt || old.at})));
+  }catch(e){}
+}
+function srcCapture(){
+  if(location.hash === '#admin') return;
+  const now = srcNow();
+  srcKeep(SRC_KEY, now);
+  srcKeep(SRC_KEY + '.' + ONB_APP.self, now);
+}
+srcCapture();
+// At a first sign-up (unlock-submit): what goes into profile.source.
+function srcForProfile(){
+  const own = srcRead(SRC_KEY + '.' + ONB_APP.self) || Object.assign(srcNow(), {late:1}), first = srcRead(SRC_KEY), d = state.diag || {};
+  const o = {v:1, at:Date.now(), app:ONB_APP.self, own};
+  if(first && Number(first.at) !== Number(own.at)) o.first = first;
+  if(d.src){ o.said = srcClip(d.src, 20); if(d.srcAt) o.saidAt = Number(d.srcAt) || 0; }
+  const c = srcDetect(o);
+  o.ch = c.ch; if(c.page) o.page = c.page; if(c.place) o.place = c.place; if(c.via) o.via = c.via;
+  return JSON.parse(JSON.stringify(o));
+}
+// The onboarding question: only on a first sign-up, between the five questions and the account step (Go!). One tap, or Skip.
+function srcAskNow(){ const p = state.profile || {}; return !(p.joinedAt || p.completedDiagnostic || p.recoveryCode); }
+const SRC_OPTIONS = [
+  {v:'instagram', icon:'instagram', c:'#F25F7A', t:['Instagram', 'Instagram', 'اینستاگرام', 'Instagram']},
+  {v:'google', icon:'search', c:'#4C6C82', t:['Google search', 'Google araması', 'جست‌وجو در گوگل', 'Búsqueda en Google']},
+  {v:'friend', icon:'users', c:'#FFA53D', t:['A friend', 'Bir arkadaş', 'یه دوست', 'Un amigo o una amiga']},
+  {v:'telegram', icon:'telegram', c:'#4FC3E8', t:['Telegram', 'Telegram', 'تلگرام', 'Telegram']},
+  {v:'linkedin', icon:'linkedin', c:'#48796B', t:['LinkedIn', 'LinkedIn', 'لینکدین', 'LinkedIn']},
+  {v:'video', icon:'play', c:'#FF7A59', t:['YouTube or TikTok', 'YouTube veya TikTok', 'یوتیوب یا تیک‌تاک', 'YouTube o TikTok']},
+  {v:'store', icon:'store', c:'#5CC8A8', t:['App store / Google Play', 'Uygulama mağazası / Google Play', 'اپ‌استور / گوگل‌پلی', 'Tienda de apps / Google Play']},
+  {v:'other', icon:'dots', c:'#8B7273', t:['Other', 'Başka bir yer', 'جای دیگه', 'Otro']}
+];
+function renderDiagSource(){
+  const sel = state.diag.src || '';
+  return `<div class="fade-in fs-scr onb-q-scr onb-pinned onb-src">
+    ${diagQHead(6, L('How did you find FEschool?', 'FEschool\'u nasıl buldun?', 'FEschool رو از کجا پیدا کردی؟', '¿Cómo encontraste FEschool?'),
+      L('Optional. One tap is enough.', 'İsteğe bağlı. Tek dokunuş yeter.', 'اختیاریه؛ یکی رو بزنی کافیه.', 'Opcional. Con un toque basta.'))}
+      <div class="fs-opts onb-rows" role="group">
+        ${SRC_OPTIONS.map(o=>onbRowHtml('diag-src', o.v, `<span class="fs-gic" style="--c:${o.c};">${ICONS[o.icon] || ''}</span>`, L(o.t[0], o.t[1], o.t[2], o.t[3]), '', sel === o.v, false, false)).join('')}
+      </div>
+    </div>
+    <div class="onb-foot"><button class="onb-login" data-action="diag-src-skip">${L('Skip', 'Geç', 'رد شدن', 'Saltar')}</button></div>
+  </div>`;
+}
+function srcAnswer(v){ state.diag.src = v; state.diag.srcAt = Date.now(); state.diag.step = 6; save(); render(); pushHistoryEntry(); }
+/* SIGN-UP-SOURCE-END */
 try{
   const incomingLang = new URLSearchParams(location.search).get('lang');
   if(incomingLang !== null){
@@ -11422,6 +11588,7 @@ function goBack(){
   rlMicStop();
   if(state.view === 'diagnostic-step' && state.diag.step > 0){
     state.diag.step -= 1;
+    if(state.diag.step === 5 && !srcAskNow()) state.diag.step = 4;   // a redo of the questions has no source question (2026-12-01)
     save(); render(); window.scrollTo(0,0);
     return;
   }
@@ -16769,7 +16936,7 @@ function sectionHeadNoBack(title, sub){
 }
 
 /* ============================= RENDER: DIAGNOSTIC ============================= */
-const DIAG_TOTAL_STEPS = 6;
+const DIAG_TOTAL_STEPS = 7;   // 7 since 2026-12-01: "How did you find FEschool?" (step 5) before the account step (step 6)
 function renderDiagIntro(){
   if(state.viewParams && state.viewParams.recovering){
     // looking for the saved progress (a recovery cookie survived a wiped phone): the clay companion says so (2026-11-14)
@@ -17072,7 +17239,8 @@ function renderDiagStep(){
   if(step===2) return renderDiagTopics();
   if(step===3) return renderDiagLearner();
   if(step===4) return renderDiagPriority();
-  if(step===5) return renderDiagUnlock();
+  if(step===5) return srcAskNow() ? renderDiagSource() : renderDiagUnlock();   // where they found FEschool (2026-12-01), first sign-up only
+  if(step===6) return renderDiagUnlock();
   return renderDashboard();
 }
 function diagQHead(n, title, sub){
@@ -17258,7 +17426,7 @@ function renderDiagUnlock(){
   const pwErr = state.viewParams && state.viewParams.pwError;
   const keepsPassword = !!state.profile.loginId; // redoing the diagnostic: the existing password stays
   return `<div class="fade-in fs-scr onb-q-scr onb-acct">
-    ${diagProgressBar(6, DIAG_TOTAL_STEPS)}
+    ${diagProgressBar(DIAG_TOTAL_STEPS, DIAG_TOTAL_STEPS)}
     <div class="screen">
       <div class="onb-nav"><button class="back" data-action="back">${ICONS.back} ${L('Back','Geri','برگشت','Volver')}</button>${langToggle()}</div>
       <div class="onb-eb">${L('Last step','Son adım','قدم آخر','Último paso')}</div>
@@ -17297,7 +17465,7 @@ function renderPrivacyPolicy(){
   const MAIL = `<a href="mailto:farinrasuli@gmail.com" dir="ltr" style="color:inherit;">farinrasuli@gmail.com</a>`;
   const ielts = LOGIN_APP === 'en';
   return `<div class="fade-in">
-    ${sectionHead(L('Privacy Policy','Gizlilik Politikası','حریم خصوصی','Política de Privacidad'), CL('Last updated: November 25, 2026','Son güncelleme: 25 Kasım 2026','آخرین به‌روزرسانی: ۲۵ نوامبر ۲۰۲۶','Última actualización: 25 de noviembre de 2026'))}
+    ${sectionHead(L('Privacy Policy','Gizlilik Politikası','حریم خصوصی','Política de Privacidad'), CL('Last updated: December 1, 2026','Son güncelleme: 1 Aralık 2026','آخرین به‌روزرسانی: ۱ دسامبر ۲۰۲۶','Última actualización: 1 de diciembre de 2026'))}
     <div class="screen" style="padding-top:0;">
       <div class="card-flat" style="line-height:1.7; font-size:14px;">
         ${P(L("A short summary of what Farin English and Farin Spanish keep about you, and why. The full policy is on our website.",
@@ -17333,7 +17501,11 @@ function renderPrivacyPolicy(){
           L("Basic usage data: when you joined, when you last opened the app, on how many days and how many times you've opened it, your device type (for example Android or Windows, installed app or browser) and the app's language.",
             "Temel kullanım verileri: ne zaman katıldığın, uygulamayı en son ne zaman açtığın, kaç gün ve kaç kez açtığın, cihaz türün (örneğin Android ya da Windows, yüklü uygulama ya da tarayıcı) ve uygulama dili.",
             "داده‌های پایه‌ای استفاده: کِی عضو شدی، آخرین بار کِی اپ را باز کردی، در چند روز و چند بار بازش کرده‌ای، نوع دستگاهت (مثلاً اندروید یا ویندوز، اپ نصب‌شده یا مرورگر) و زبان اپ.",
-            "Datos básicos de uso: cuándo te uniste, cuándo abriste la app por última vez, cuántos días y cuántas veces la has abierto, tu tipo de dispositivo (por ejemplo Android o Windows, app instalada o navegador) y el idioma de la app.")
+            "Datos básicos de uso: cuándo te uniste, cuándo abriste la app por última vez, cuántos días y cuántas veces la has abierto, tu tipo de dispositivo (por ejemplo Android o Windows, app instalada o navegador) y el idioma de la app."),
+          L("How you found FEschool: your answer to the optional “How did you find FEschool?” question, and where you first opened the app from (for example a link on our website, Instagram or Telegram, a Google search or the Android app), with that link's campaign tags. It is saved with your account when you sign up, and we use it only to see which ways bring people to FEschool.",
+            "FEschool'u nasıl bulduğun: isteğe bağlı «FEschool'u nasıl buldun?» sorusuna verdiğin cevap ve uygulamayı ilk nereden açtığın (örneğin web sitemizdeki, Instagram'daki ya da Telegram'daki bir bağlantı, bir Google araması veya Android uygulaması), o bağlantının kampanya etiketleriyle birlikte. Kayıt olduğunda hesabınla birlikte saklanır; bunu yalnızca insanların FEschool'a hangi yollardan geldiğini görmek için kullanırız.",
+            "اینکه FEschool را از کجا پیدا کردی: جوابت به سؤال اختیاری «FEschool رو از کجا پیدا کردی؟» و اینکه اپ را اولین بار از کجا باز کردی (مثلاً لینکی در سایت ما، اینستاگرام یا تلگرام، جست‌وجو در گوگل یا اپ اندروید)، همراه با برچسب‌های کمپین آن لینک. موقع ثبت‌نام همراه حسابت ذخیره می‌شود و فقط برای این از آن استفاده می‌کنیم که ببینیم آدم‌ها از چه راه‌هایی به FEschool می‌رسند.",
+            "Cómo encontraste FEschool: tu respuesta a la pregunta opcional «¿Cómo encontraste FEschool?» y desde dónde abriste la app por primera vez (por ejemplo, un enlace de nuestra web, de Instagram o de Telegram, una búsqueda en Google o la app de Android), con las etiquetas de campaña de ese enlace. Se guarda con tu cuenta cuando te registras, y solo lo usamos para ver por qué caminos llega la gente a FEschool.")
         ])}
         ${P(L("All of this is saved on your device. Once you finish the first setup, a copy of your profile, progress and roadmap is also backed up to Google Firebase (Firestore) under a private recovery code. Your name and password (or your recovery code) bring the whole account back on another device, and you stay logged in there until you tap “Log out” in Settings. We use this to choose your lessons and practice, show your progress, streak and badges, and bring your account back.",
               "Bunların hepsi cihazında saklanır. İlk kurulumu tamamladığında profilin, ilerlemen ve yol haritan, özel bir kurtarma koduyla Google Firebase (Firestore) veritabanına da yedeklenir. Başka bir cihazda adın ve şifrenle (ya da kurtarma kodunla) hesabının tamamı geri gelir ve Ayarlar'dan «Çıkış yap» diyene kadar o cihazda giriş yapmış kalırsın. Bunları derslerini ve alıştırmalarını seçmek, ilerlemeni, serini ve rozetlerini göstermek ve hesabını geri getirmek için kullanırız.",
@@ -34073,7 +34245,10 @@ const HANDLERS = {
     state.diag.step = state.diag.priorityArea ? 5 : 4;
     save(); render(); pushHistoryEntry();
   },
-  'diag-priority'(el){ state.diag.priorityArea = el.dataset.value; state.diag.step = 5; save(); render(); pushHistoryEntry(); },
+  'diag-priority'(el){ state.diag.priorityArea = el.dataset.value; state.diag.step = srcAskNow() ? 5 : 6; save(); render(); pushHistoryEntry(); },
+  // "How did you find FEschool?" (2026-12-01): one tap moves on, Skip too (the answer goes into profile.source at Go!)
+  'diag-src'(el){ srcAnswer(el.dataset.value); },
+  'diag-src-skip'(){ srcAnswer('skip'); },
   'unlock-submit'(){
     if(farinPwBusy) return;
     const nameEl = document.getElementById('unlock-name');
@@ -34124,6 +34299,8 @@ const HANDLERS = {
         clubAskAt: prev.clubAskAt || null,
         notif: prev.notif || null   // phone notifications (2026-11-15)
       };
+      // where they found FEschool (2026-12-01): only a first sign-up gets a source; a redo keeps the one it had, an older account stays without
+      { const src = prev.source || (!prev.completedDiagnostic && !prev.joinedAt && !prev.recoveryCode ? srcForProfile() : null); if(src) state.profile.source = src; }
       if(d.level === STARTER_VAL){ state.profile.level = 'A1'; state.profile.starter = 1; }   // the Starter level (2026-11-22)
       // Generate-once-then-mutate: this is the moment the roadmap is born, so it's
       // the one point where a fresh buildRoadmap() call is correct — from here on,
@@ -45490,6 +45667,153 @@ function renderAdminClassesTab(){
     <div class="lx-stats fs-stats">${stats}</div>
     <div class="ins cls-page">${adminClassesClashNote ? `<p class="acc-err" role="status">${esc(adminClassesClashNote)}</p>` : ''}${adminInsNote ? `<p class="acc-ok" role="status">${esc(adminInsNote)}</p>` : ''}${adminInsClassesHtml(c.id)}</div>`;
 }
+/* SIGN-UP-SOURCE-ADMIN-BEGIN (source Claude/tools/sources/src-admin.js, put in by patch-sources.mjs, byte-identical in both apps) */
+/* Admin: where learners come from (Farin 2026-12-01). Reads profile.source on each learner's records (the learner side is at
+   SIGN-UP-SOURCE-BEGIN): a chip on Users rows and the profile tags, a "Where they came from" section on the profile, the CSV columns,
+   and the Insights box "Where learners come from". Learners who joined before 1 Dec 2026 show as "Before 1 Dec"; a learner who joined
+   later on an older copy of the app shows as "Not recorded". Read-only: nothing here writes. */
+const SRC_CH = {website:['Website', '#7C5CFC'], google:['Google search', '#4C6C82'], search:['Other search engine', '#7C93FF'], instagram:['Instagram', '#F25F7A'],
+  telegram:['Telegram', '#4FC3E8'], whatsapp:['WhatsApp', '#3DBE79'], linkedin:['LinkedIn', '#48796B'], video:['YouTube / TikTok', '#FF7A59'],
+  play:['Play Store / Android app', '#8FAE85'], facebook:['Facebook', '#6C7FD8'], email:['Email', '#C9978A'], 'from-en':['From the English app', '#FFA53D'],
+  'from-es':['From the Spanish app', '#FFA53D'], other:['Another site or app', '#8B7273'], direct:['Direct / unknown', '#B9AEA3'], unrec:['Not recorded', '#D9D2CA']};
+const SRC_SAID = {instagram:'Instagram', google:'Google search', friend:'A friend', telegram:'Telegram', linkedin:'LinkedIn', video:'YouTube or TikTok', store:'App store / Google Play', other:'Other', skip:'Skipped'};
+const SRC_SAID_CH = {instagram:'instagram', google:'google', telegram:'telegram', linkedin:'linkedin', video:'video', store:'play'};
+const SRC_PLAT = {'android-app':'Android app (Play)', installed:'Installed on the home screen', browser:'Browser'};
+function adminSrcLabel(ch){ return (SRC_CH[ch] || SRC_CH.other)[0]; }
+function adminSrcColor(ch){ return (SRC_CH[ch] || SRC_CH.other)[1]; }
+function adminSrcSaid(v){ return SRC_SAID[v] || (v ? String(v) : ''); }
+// {st:'rec' | 'before' | 'none', s, ch, page, place, via, raw, said}: the oldest record of this learner that has a source
+function adminSrcOf(p){
+  if(p._src) return p._src;
+  const recs = (p.accounts || []).filter(u=>u.profile && u.profile.source && typeof u.profile.source === 'object')
+    .sort((a, b)=>(Number(a.profile.source.at) || 0) - (Number(b.profile.source.at) || 0));
+  if(!recs.length) return (p._src = {st:p.joined && p.joined >= SRC_SINCE ? 'none' : 'before'});
+  const s = recs[0].profile.source, d = srcDetect(s);
+  return (p._src = {st:'rec', s, ch:d.ch, page:d.page || '', place:d.place || '', via:d.via || '', raw:d.raw || '', said:s.said || ''});
+}
+function adminSrcPlat(r){ return r ? (SRC_PLAT[r.plat] || 'Browser') + (r.os ? ' · ' + r.os : '') : '—'; }
+function adminSrcDetText(x){ return adminSrcLabel(x.ch) + (x.ch === 'website' && x.page ? ': ' + x.page : x.ch === 'other' && x.raw ? ': ' + x.raw : ''); }
+// The chip on a Users row and in the profile's tags: what we detected, and what they said when it is something.
+function adminSrcChip(p){
+  const x = adminSrcOf(p);
+  if(x.st === 'before') return '<span class="ap-tag src-old" title="Joined before 1 Dec 2026: sources are recorded from then">Before 1 Dec</span>';
+  if(x.st === 'none') return '<span class="ap-tag src-old" title="Joined after 1 Dec on an older copy of the app, so no source was saved">Source not recorded</span>';
+  const said = x.said && x.said !== 'skip' ? adminSrcSaid(x.said) : '', det = adminSrcDetText(x);
+  const title = 'Detected: ' + det + (x.via ? ' (opened through the ' + (x.via === 'from-es' ? 'Spanish' : 'English') + ' app)' : '') + (said ? ' · They said: ' + said : x.said === 'skip' ? ' · Skipped the question' : ' · Not asked');
+  return `<span class="ap-tag src" style="--c:${adminSrcColor(x.ch)};" title="${esc(title)}"><i aria-hidden="true"></i><span><bdi>${esc(det)}</bdi>${said ? ' · said ' + esc(said) : ''}</span></span>`;
+}
+// The profile section.
+function adminSrcProfileHtml(p){
+  const x = adminSrcOf(p);
+  const kv = (k, v)=>`<div class="ap-kv"><span>${k}</span><b>${v}</b></div>`, faint = s=>`<span style="color:var(--ink-faint); font-weight:600;">${esc(s)}</span>`;
+  const sec = body=>`<section class="ap-sec"><div class="ap-sh"><span class="ap-eb">Source</span><h2 class="display">Where they came from<span class="dot">.</span></h2></div><div class="ap-card">${body}</div></section>`;
+  if(x.st === 'before') return sec(kv('Source', faint('Joined before 1 Dec 2026. Sources are recorded from then.')));
+  if(x.st === 'none') return sec(kv('Source', faint('Not recorded: they signed up after 1 Dec on an older copy of the app.')));
+  const s = x.s, o = s.own || {}, f = s.first, u = o.utm || {};
+  const dt = ms=>ms ? esc(adminDate(Number(ms)) + ' ' + new Date(Number(ms)).toTimeString().slice(0, 5)) : '—';
+  const utm = ['source', 'medium', 'campaign', 'content', 'term'].filter(k=>u[k]).map(k=>k + '=' + u[k]).join(' · ');
+  return sec(kv('They said', x.said ? (x.said === 'skip' ? faint('Skipped the question') : esc(adminSrcSaid(x.said))) : faint('Not asked'))
+    + kv('Detected', `<span class="ap-tag src" style="--c:${adminSrcColor(x.ch)};"><i aria-hidden="true"></i><span>${esc(adminSrcLabel(x.ch))}</span></span>${x.via ? ' ' + faint('through the ' + (x.via === 'from-es' ? 'Spanish' : 'English') + ' app') : ''}`)
+    + (x.ch === 'website' ? kv('Website page', esc(x.page || '—') + (x.place ? ' ' + faint('· ' + x.place) : '')) : '')
+    + kv('First opened', dt(o.firstAt || o.at) + ' ' + faint('· ' + adminSrcPlat(o)))
+    + kv('Landing', o.land ? `<code dir="ltr">${esc(o.land)}</code>` : '—')
+    + kv('Referrer', o.ref ? `<code dir="ltr">${esc(o.ref + (o.refPath && o.refPath !== '/' ? o.refPath : ''))}</code>` : faint('none (typed, a bookmark, the home screen or an app that hides it)'))
+    + (utm ? kv('UTM', `<code dir="ltr">${esc(utm)}</code>`) : '')
+    + (o.ids && o.ids.length ? kv('Click ids', esc(o.ids.join(', '))) : '')
+    + (f ? kv('First FEschool open here', dt(f.firstAt || f.at) + ' ' + faint('· ' + (f.app === 'es' ? 'Spanish' : 'English') + ' app · ' + adminSrcLabel(srcChOf(f).ch))) : '')
+    + kv('Signed up', dt(s.at)));
+}
+// CSV columns: detected, said, website page, utm, referrer, platform
+function adminSrcCsv(p){
+  const x = adminSrcOf(p);
+  if(x.st !== 'rec') return [x.st === 'before' ? 'before 1 Dec' : 'not recorded', '', '', '', '', ''];
+  const o = x.s.own || {}, u = o.utm || {};
+  return [adminSrcLabel(x.ch), x.said ? adminSrcSaid(x.said) : 'not asked', x.ch === 'website' ? x.page + (x.place ? ' / ' + x.place : '') : '',
+    ['source', 'medium', 'campaign', 'content', 'term'].filter(k=>u[k]).map(k=>k + '=' + u[k]).join('&'), o.ref || '', adminSrcPlat(o)];
+}
+// Insights › Where learners come from: [key, eyebrow, title, headline, sub, icon, colour, badge, page()]
+function adminSrcBox(all){
+  const now = Date.now(), news = all.filter(p=>p.joined && p.joined >= SRC_SINCE), rec = news.filter(p=>adminSrcOf(p).st === 'rec');
+  const n = {}; rec.forEach(p=>{ const c = adminSrcOf(p).ch; n[c] = (n[c] || 0) + 1; });
+  const top = Object.keys(n).sort((a, b)=>n[b] - n[a])[0];
+  const week = news.filter(p=>now - p.joined < 7 * DAY_MS).length;
+  return ['sources', 'Where learners come from', 'Where learners come from', top ? adminSrcLabel(top) : '—',
+    news.length ? news.length + ' new since 1 Dec · ' + week + ' this week' : 'recorded from 1 Dec · nobody new yet', 'users', '#F25F7A', 0, ()=>adminSrcPage(all)];
+}
+function adminSrcPage(all){
+  const now = Date.now(), news = all.filter(p=>p.joined && p.joined >= SRC_SINCE), before = all.length - news.length;
+  const app = adminInsAppNow(), appWord = app === 'all' ? 'both apps' : app === 'es' ? 'the Spanish app' : 'the English app';
+  const chOf = p=>{ const x = adminSrcOf(p); return x.st === 'rec' ? x.ch : 'unrec'; };
+  const card = (eb, title, body, note)=>adminInsCard(eb, title, body, note);
+  const pct = (a, b)=>b ? Math.round(a / b * 100) + '%' : '—';
+  const chs = Object.keys(SRC_CH).filter(c=>news.some(p=>chOf(p) === c));
+  const order = chs.slice().sort((a, b)=>news.filter(p=>chOf(p) === b).length - news.filter(p=>chOf(p) === a).length || Object.keys(SRC_CH).indexOf(a) - Object.keys(SRC_CH).indexOf(b));
+  const chHtml = (c, btn)=>{ const on = adminInsList === 'src-' + c;
+    return btn ? `<button class="src-ch${on ? ' on' : ''}" style="--c:${adminSrcColor(c)};" data-admin-action="ins-list" data-v="src-${c}" aria-expanded="${on}" title="Tap for the names"><i aria-hidden="true"></i>${esc(adminSrcLabel(c))}</button>`
+      : `<span class="src-ch" style="--c:${adminSrcColor(c)};"><i aria-hidden="true"></i>${esc(adminSrcLabel(c))}</span>`; };
+  const answered = news.filter(p=>{ const x = adminSrcOf(p); return x.st === 'rec' && x.said && x.said !== 'skip'; });
+  const tiles = `<div class="ap-tiles ins-tiles">
+      <div class="ap-tile"><span>New since 1 Dec</span><b>${news.length}</b></div>
+      <div class="ap-tile"><span>Last 7 days</span><b>${news.filter(p=>now - p.joined < 7 * DAY_MS).length}</b></div>
+      <div class="ap-tile" title="Answered How did you find FEschool?"><span>Answered</span><b>${answered.length}<small> ${pct(answered.length, news.length)}</small></b></div>
+      <div class="ap-tile"><span>Before 1 Dec</span><b>${before}<small> not counted</small></b></div>
+    </div>`;
+  if(!news.length) return tiles + card('Sources', 'Where learners come from', `<p class="ap-empty">Sources are recorded from 1 Dec 2026, and nobody has joined ${esc(appWord)} since then yet, so there is nothing to count. The ${before} learner${before === 1 ? '' : 's'} who joined before then show${before === 1 ? 's' : ''} as “Before 1 Dec” on Users.</p>`,
+    'Each new learner keeps the link they first opened the app with (the website’s tagged buttons, Instagram, Telegram, a Google search, the Android app…) and their answer to “How did you find FEschool?” at the end of the questions.');
+  // 1. new learners by channel: 7 days, 30 days, since 1 Dec
+  const cnt = (c, ms)=>news.filter(p=>chOf(p) === c && (!ms || now - p.joined < ms)).length;
+  const listOpen = adminInsList && adminInsList.indexOf('src-') === 0 ? adminInsList.slice(4) : '';
+  const byCh = `<div class="ins-gridwrap"><table class="src-tbl"><thead><tr><th scope="col">Channel</th><th scope="col">7 days</th><th scope="col">30 days</th><th scope="col">Since 1 Dec</th></tr></thead><tbody>
+      ${order.map(c=>`<tr><th scope="row">${chHtml(c, true)}</th><td>${cnt(c, 7 * DAY_MS)}</td><td>${cnt(c, 30 * DAY_MS)}</td><td><b>${cnt(c)}</b><small>${pct(cnt(c), news.length)}</small></td></tr>`).join('')}
+    </tbody><tfoot><tr><th scope="row">All new learners</th><td>${news.filter(p=>now - p.joined < 7 * DAY_MS).length}</td><td>${news.filter(p=>now - p.joined < 30 * DAY_MS).length}</td><td>${news.length}</td></tr></tfoot></table></div>
+    ${listOpen && chs.indexOf(listOpen) >= 0 ? `<div class="ins-cellopen"><b>${esc(adminSrcLabel(listOpen))}: ${cnt(listOpen)}</b>${adminInsPeopleList(news.filter(p=>chOf(p) === listOpen).sort((a, b)=>b.joined - a.joined), p=>({tags:[adminSrcChip(p)]}))}</div>` : ''}`;
+  // 2. week by week (weeks start on Monday)
+  const wkStart = t=>{ const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  const weeks = []; for(let s = wkStart(SRC_SINCE); s <= now; s = wkStart(s + 8 * DAY_MS)) weeks.push(s);
+  const shown = weeks.slice(-8), wn = (c, s)=>news.filter(p=>chOf(p) === c && p.joined >= s && p.joined < wkStart(s + 8 * DAY_MS)).length;
+  let wmax = 1; order.forEach(c=>shown.forEach(s=>{ wmax = Math.max(wmax, wn(c, s)); }));
+  const shade = v=>v ? Math.min(5, 1 + Math.floor(v / wmax * 4.999)) : 0;
+  const trend = `<div class="ins-gridwrap"><table class="src-tbl src-wk"><thead><tr><th scope="col">Channel</th>${shown.map((s, i)=>`<th scope="col">${i === shown.length - 1 ? 'This wk' : esc(new Date(s).toLocaleDateString('en-GB', {day:'numeric', month:'short'}))}</th>`).join('')}</tr></thead><tbody>
+      ${order.map(c=>`<tr><th scope="row">${chHtml(c)}</th>${shown.map(s=>{ const v = wn(c, s); return `<td><span class="ins-cell s${shade(v)}" title="${esc(adminSrcLabel(c) + ', week of ' + adminDate(s) + ': ' + v)}">${v || '·'}</span></td>`; }).join('')}</tr>`).join('')}
+    </tbody></table></div>`;
+  // 3. what they did next
+  const mbOn = typeof adminMbMembers !== 'undefined' && Array.isArray(adminMbMembers);
+  const paid = p=>mbOn && p.accounts.some(u=>u.hash && adminMbMembers.some(m=>m.acct === u.hash && (m.plan === 'plus' || m.plan === 'guided')));
+  const asked = p=>{ const l = adminInsLinks(p); return !!(l.wait.length || l.chats.some(d=>d.type !== 'offer' && d.topic && d.topic.t === 'course')); };
+  const did = p=>(p.totals.sessionsExplored || 0) > 0, active = p=>now - (p.lastSeen || 0) < 7 * DAY_MS;
+  const cell = (list, f)=>{ const k = list.filter(f).length; return `<td>${k}<small>${pct(k, list.length)}</small></td>`; };
+  const fun = `<div class="ins-gridwrap"><table class="src-tbl src-fun"><thead><tr><th scope="col">Channel</th><th scope="col">Joined</th><th scope="col">Did a lesson</th><th scope="col">Active 7 d</th><th scope="col">Asked for a course</th><th scope="col">Plus / Guided</th></tr></thead><tbody>
+      ${order.map(c=>{ const l = news.filter(p=>chOf(p) === c); return `<tr><th scope="row">${chHtml(c)}</th><td><b>${l.length}</b></td>${cell(l, did)}${cell(l, active)}${cell(l, asked)}${mbOn ? cell(l, paid) : '<td>…</td>'}</tr>`; }).join('')}
+    </tbody><tfoot><tr><th scope="row">All</th><td>${news.length}</td>${cell(news, did)}${cell(news, active)}${cell(news, asked)}${mbOn ? cell(news, paid) : '<td>…</td>'}</tr></tfoot></table></div>`;
+  // 4. the website pages that sent learners (utm_campaign = the page; utm_content = the button)
+  const web = news.filter(p=>chOf(p) === 'website'), pages = {};
+  web.forEach(p=>{ const x = adminSrcOf(p), k = x.page || '(page not tagged)'; (pages[k] = pages[k] || {n:0, at:{}}).n++; if(x.place) pages[k].at[x.place] = (pages[k].at[x.place] || 0) + 1; });
+  const pageRows = Object.keys(pages).sort((a, b)=>pages[b].n - pages[a].n).map(k=>({label:k, n:pages[k].n,
+    sub:Object.keys(pages[k].at).sort((a, b)=>pages[k].at[b] - pages[k].at[a]).slice(0, 3).map(b=>b + ' ' + pages[k].at[b]).join(' · ')}));
+  const webHtml = pageRows.length ? adminInsBars(pageRows, {total:web.length})
+    : '<p class="ap-empty">No new learner has come from a website button yet. The site tags every app link with the page (utm_campaign) and the button (utm_content) from 1 Dec.</p>';
+  // 5. what they said vs what we detected
+  const rec = news.filter(p=>adminSrcOf(p).st === 'rec');
+  const mix = (list, key)=>{ const m = {}; list.forEach(p=>{ const k = key(p); m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort((a, b)=>m[b] - m[a]); };
+  const saidKey = p=>adminSrcOf(p).said || 'none', saidName = k=>k === 'none' ? 'Not asked' : adminSrcSaid(k);
+  const saidRows = mix(rec, saidKey).map(k=>{ const l = rec.filter(p=>saidKey(p) === k), d = mix(l, chOf);
+    return {label:saidName(k), n:l.length, sub:'detected: ' + d.map(c=>adminSrcLabel(c) + ' ' + l.filter(p=>chOf(p) === c).length).join(' · ')}; });
+  const detRows = mix(rec, chOf).map(c=>{ const l = rec.filter(p=>chOf(p) === c), d = mix(l, saidKey);
+    return {label:adminSrcLabel(c), n:l.length, sub:'said: ' + d.map(k=>saidName(k) + ' ' + l.filter(p=>saidKey(p) === k).length).join(' · ')}; });
+  const both = rec.filter(p=>{ const x = adminSrcOf(p); return SRC_SAID_CH[x.said] && x.ch !== 'direct'; });
+  const agree = both.filter(p=>{ const x = adminSrcOf(p); return SRC_SAID_CH[x.said] === x.ch; }).length;
+  const vs = answered.length ? `<p class="ins-note">${both.length ? `<b>${agree} of ${both.length}</b> agree, counting the learners who named a place we can also detect (Instagram, Google, Telegram, LinkedIn, YouTube / TikTok, the app store) and whose link said where it came from.` : 'Nobody who answered has a detected channel to compare with yet.'} “A friend” can’t be detected: a friend’s link shows as WhatsApp, Telegram or Direct.</p>
+      <div class="ins-two"><div><p class="ins-sub">What they said</p>${adminInsBars(saidRows, {total:rec.length})}</div><div><p class="ins-sub">What we detected</p>${adminInsBars(detRows, {total:rec.length})}</div></div>`
+    : '<p class="ap-empty">Nobody has answered “How did you find FEschool?” yet. It is asked at the end of the questions, from 1 Dec, and it can be skipped.</p>';
+  const unrec = news.filter(p=>adminSrcOf(p).st === 'none').length;
+  return tiles
+    + card('By channel', 'New learners by channel', byCh, esc(news.length + ' learner' + (news.length === 1 ? '' : 's') + ' joined ' + appWord + ' since 1 Dec 2026 (the "Seen in" filter does not apply here). The channel comes from the link they first opened the app with.') + (unrec ? ' ' + unrec + ' joined on an older copy of the app, so their source was not saved (Not recorded).' : '') + ' Tap a channel for the names.')
+    + card('Trend', 'Week by week', trend, 'New learners per channel in each week (Monday to Sunday) since 1 Dec. The darker the box, the more learners.')
+    + card('After joining', 'What each channel brings', fun, 'Everyone here finished the onboarding questions (an account is only saved at Go!). Did a lesson = at least one activity done; Active 7 d = opened the app in the last 7 days; Asked for a course = waiting list or a course request in Messages; Plus / Guided = has or had a membership.')
+    + card('Website', 'Pages that sent learners', webHtml, 'The page is the link’s utm_campaign, and the small line is the button (utm_content). Learners who came from the site without a tagged link show the page they came from, when the browser shared it.')
+    + card('Self-reported', 'What they said vs what we detected', vs, '');
+}
+/* SIGN-UP-SOURCE-ADMIN-END */
 // ---------- the page: boxes, or one box's page ----------
 function renderAdminInsightsTab(){
   if(adminUsersLoading && !adminPeople) return `<p class="ap-empty">Loading learners…</p>`;
@@ -45539,6 +45863,7 @@ function renderAdminInsightsTab(){
   const best = (rows)=>rows.slice().sort((a,b)=>b.n - a.n)[0] || {label:'—', n:0};
   // one entry per box: [key, eyebrow, title, headline, sub, icon, colour, badge, page()]; Group classes have their own section since 2026-11-16
   const boxes = [
+    adminSrcBox(all),   // Where learners come from (2026-12-01)
     ['levels', 'Levels', 'Learners by level', best(levelRows).n ? best(levelRows).label : '—', best(levelRows).n ? best(levelRows).n + ' of ' + seen.length + ' are here, the most' : 'no levels yet', 'mountain', '#5FC9B8', 0,
       ()=>{ const noLevel = seen.filter(p=>!adminInsLevel(p)).length; return adminInsCard('Levels', 'Learners by level', adminInsBars(levelRows, {total:seen.length}) + (noLevel ? `<p class="ins-note">${noLevel} without a level (placement test not finished).</p>` : ''), esc(seen.length + ' learners ' + seenWord + '.')); }],
     ['goals', 'Goals', 'What they learn for', best(goalRows).n ? best(goalRows).label : '—', best(goalRows).n ? best(goalRows).n + ' learners have this goal' : 'no goals yet', 'star', '#FFA53D', 0,
@@ -45690,7 +46015,7 @@ const ADMIN_SECTIONS = [
   {key:'members', title:'Members', eb:'Memberships', icon:'crown', c:'#7C5CFC', sub:'Everyone with Plus or Guided and when it ends. Guided: the coaching sessions this month, their homework and your feedback.'},
   {key:'notify', title:'Notifications', eb:'Phones', icon:'bell', c:'#FF7A59', sub:'Send news to learners\' phones, and the automatic reminders that bring them back.'},
   {key:'users', title:'Users', eb:'Learners', icon:'users', c:'#7C93FF', sub:'Everyone who uses the app, one row per learner. Tap a name to open the profile.'},
-  {key:'insights', title:'Insights', eb:'Analysis', icon:'chart', c:'#F07A5A', sub:'Your learners in boxes: levels, goals, who comes most, course leads and more.'},
+  {key:'insights', title:'Insights', eb:'Analysis', icon:'chart', c:'#F07A5A', sub:'Your learners in boxes: where they come from, levels, goals, who comes most, course leads and more.'},
   {key:'speaking', title:'Speaking clubs', eb:'Thursdays · Iran time', icon:'chat', c:'#FFA53D', sub:'Six groups every Thursday (English and Spanish), one hour each, 8 seats each. Who has a seat on which Thursday, put a learner in, and who is active now.'},
   {key:'waitlist', title:'Waiting list', eb:'Course sign-ups', icon:'star', c:'#FFA53D', sub:'People who tapped “I want this course” and left their number, in both apps and on the website. Newest first.'},
   {key:'reviews', title:'Writing reviews', eb:'Feedback', icon:'pen', c:'#FF8FB3', sub:'Course writing sent to you for review. The learner was promised feedback within 2–3 days.'},
@@ -45869,7 +46194,7 @@ function adminBoxSub(key){
   if(key === 'access'){ if(adminAccessError && !adminAccessList) return 'Could not load'; if(!adminAccessList) return wait(null); const n = adminAccessList.filter(d=>adminAccessStatus(d) === 'active').length; return n + ' active password' + (n === 1 ? '' : 's'); }
   if(key === 'students'){ if(!adminStudents) return wait(null); return adminStudents.length + ' student' + (adminStudents.length === 1 ? '' : 's'); }
   if(key === 'notify') return adminNtBoxSub();
-  if(key === 'insights') return adminPeople ? 'Levels, goals, who comes most' : adminUsersError ? 'Could not load' : wait(null);
+  if(key === 'insights') return adminPeople ? 'Where they come from, levels, goals' : adminUsersError ? 'Could not load' : wait(null);
   if(key === 'speaking') return adminSpkBoxSub();
   if(key === 'contacts'){ if(!adminContacts) return adminError ? 'Could not load' : wait(null); return adminContacts.length + ' contact' + (adminContacts.length === 1 ? '' : 's'); }
   return '';
@@ -47541,7 +47866,8 @@ function renderAdminUsersList(){
     const pf = p.profile, rs = p.roadmapStats;
     const tags = (adminSeen && p.joined && p.joined > before ? '<span class="ap-tag new">New</span>' : '')
       + (adminPersonContacted(p) ? '<span class="ap-tag ok">Contacted</span>' : adminPersonAsked(p) ? '<span class="ap-tag new">Contact me · ' + esc(adminContactSourceLabel(adminPersonFrom(p))) + '</span>' : '')
-      + (p.hasLogin ? '<span class="ap-tag" title="name + password login">🔑</span>' : '');
+      + (p.hasLogin ? '<span class="ap-tag" title="name + password login">🔑</span>' : '')
+      + adminSrcChip(p);   // where they came from (2026-12-01)
     return `<div class="ap-ucard">
       <button class="ap-person" data-admin-action="toggle-user" data-id="${esc(p.key)}" title="Open the full profile">
       ${adminAvatarHtml(pf.name, adminGoalKey(pf.goals && pf.goals.length ? pf.goals : pf.motivationTag), now - p.lastSeen)}
@@ -47594,7 +47920,8 @@ function renderAdminUserProfile(p){
     + (contacted ? '<span class="ap-tag ok">Contacted</span>' : asked ? '<span class="ap-tag new">Asked you to contact them</span>' : '')
     + (many ? `<span class="ap-tag">${p.accounts.length} records</span>` : '')
     + (pf.notif && pf.notif.on ? '<span class="ap-tag">🔔 Notifications on</span>' : '')
-    + (p.hidden ? '<span class="ap-tag">🙈 Hidden</span>' : '');
+    + (p.hidden ? '<span class="ap-tag">🙈 Hidden</span>' : '')
+    + adminSrcChip(p);   // where they came from (2026-12-01)
   const contact = L.phone ? sec(asked && !contacted ? 'To do' : 'Contact', 'Get in touch', `<div class="ap-card">
       ${kv('Phone', `<bdi dir="ltr">${esc(L.phone)}</bdi>`)}
       ${p.contact ? kv('Number from', esc(adminContactSourceLabel(adminPersonFrom(p)))) : ''}
@@ -47651,6 +47978,7 @@ function renderAdminUserProfile(p){
       ${kv('Device', a.os ? esc(a.os + ' · ' + (a.mode || 'browser')) : '—')}
       ${kv('App language', a.ui ? esc(uiName[a.ui] || a.ui) : '—')}
     </div>`)}
+    ${adminSrcProfileHtml(p)}
     ${sec('Account', 'Login and records', `<div class="ap-card">
       ${kv('Password login', p.loginNames.length ? '✓ as ' + p.loginNames.map(n=>'“' + esc(n) + '”').join(', ') : pf.passwordPending ? 'pending (offline when set)' : '—')}
       ${kv('Password', adminPasswordHtml(p))}
@@ -47675,13 +48003,13 @@ function refreshAdminUsersList(){
   bindAdminActions(el);
 }
 function downloadAdminUsersCsv(){
-  const cols = ['name','app','level','goals','recovery_code','records','all_recovery_codes','password_login','joined','last_seen','last_active_day','days_active','app_opens','streak','xp','roadmap_done','roadmap_total','activities','stories','word_sets','games','reviews','device','app_language','wants_contact','phone','number_from','club_pass'];
+  const cols = ['name','app','level','goals','recovery_code','records','all_recovery_codes','password_login','joined','last_seen','last_active_day','days_active','app_opens','streak','xp','roadmap_done','roadmap_total','activities','stories','word_sets','games','reviews','device','app_language','wants_contact','phone','number_from','club_pass','source_detected','source_said','source_web_page','source_utm','source_referrer','source_platform'];
   const iso = ms=>ms ? new Date(Number(ms)).toISOString() : '';
   const rows = adminUsersFiltered().map(p=>{
     const pf = p.profile, a = pf.activity || {}, rs = p.roadmapStats || {}, t = p.totals;
     return [pf.name, p.app, pf.level, (pf.goals||[]).join(' / '), p.id, p.accounts.length, p.accounts.map(o=>o.id).join(' '), p.loginNames.join(' / ') || (p.hasLogin ? 'yes' : ''), iso(p.joined), iso(p.lastSeen), p.progress.lastActiveDate, p.activity.days, p.activity.opens,
       p.progress.streak, t.xp, rs.done, rs.total, t.sessionsExplored, t.completedStories, t.completedVocabSets,
-      t.completedGames, t.reviewsCompleted, a.os ? a.os + ' ' + (a.mode||'') : '', a.ui, adminPersonAsked(p) ? 'yes' : '', p.contact ? p.contact.profile.contactPhone : '', p.contact ? adminContactSourceLabel(adminPersonFrom(p)) : '', pf.clubCode];
+      t.completedGames, t.reviewsCompleted, a.os ? a.os + ' ' + (a.mode||'') : '', a.ui, adminPersonAsked(p) ? 'yes' : '', p.contact ? p.contact.profile.contactPhone : '', p.contact ? adminContactSourceLabel(adminPersonFrom(p)) : '', pf.clubCode].concat(adminSrcCsv(p));
   });
   const cell = v=>{ const s = v === undefined || v === null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const csv = '﻿' + [cols].concat(rows).map(r=>r.map(cell).join(',')).join('\n');

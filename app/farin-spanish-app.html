@@ -37116,7 +37116,10 @@ if(location.hash !== '#admin'){
      A2 11, B1 4; Spanish 16 = A1 13, A2 2, B2 1; nearly all Persian speakers on Iran time; main goals everyday and travel, then career):
      4 English hours, 2 Spanish, all A1–B1. admin › Speaking clubs shows the same analysis live, for every learner, with the fit per group.
    - Time zone: Iran Standard Time is UTC+3:30 all year (Iran dropped daylight saving in 2022): a session starts at its Iran date and time
-     minus 3 h 30 in UTC (spkStartMs). Every time shows in Iran time; a phone set to another zone also sees its own clock under it.
+     minus 3 h 30 in UTC (spkStartMs). Learners read the times in their own country's clock (Farin 2026-12-01: "in clubs for turkish
+     people you should write the turkish time not iran time"): Turkey time (UTC+3, 30 minutes behind Iran) for a +90 number or, with no
+     Turkish / Iranian number, the Turkish app language; Iran time for everyone else (spkZone). A phone set to yet another zone also sees
+     its own clock under it. The admin pages keep Iran time + Farin's clock; the Seat confirmed message uses the learner's zone.
    - Matching (spkMatchesFor): groups of the learner's app at their level (else the closest level, said so on the card). Main goal +3 (+4
      when it is the group's own focus), other goals +2, favourite topics +1. Up to 3 that share a goal or two topics; else the best one.
    - Seats: one doc, progress/spk-seats = {kind:'spkSeats', v:2, <group id>:{<key>:{f:'YYYY-MM-DD', n, at, chat, by}}}. Only admin pages
@@ -37134,11 +37137,12 @@ if(location.hash !== '#admin'){
 const SPK_APP = LOGIN_APP === 'es' ? 'es' : 'en';
 const SPK_ON = true;
 const SPK_IR_OFFSET_MIN = 210;                          // Iran Standard Time = UTC+3:30, all year
+const SPK_TR_OFFSET_MIN = 180;                          // Turkey time = UTC+3, all year (no daylight saving since 2016)
 const SPK_WEEKDAY = 4;                                  // Thursday
 const SPK_FROM_MIN = 13 * 60, SPK_TO_MIN = 19 * 60 + 30, SPK_LEN_MIN = 60;
 const SPK_CAP = 8, SPK_MAX_N = 4, SPK_LOOK_WEEKS = 12;
 // Price per session for Free and Plus learners. Guided members join free (Farin 2026-11-25, relayed by the membership session: "yes the
-// spesaking club is seperaated but guided package have those for free"). PLACEHOLDER until Farin sets it. The one place to change it.
+// spesaking club is seperaated but guided package have those for free"). Approved by Farin 2026-11-26 ("the price you chose in ok"). The one place to change it.
 const SPK_PRICE = {toman:500000, tl:300};
 const SPK_SEATS_DOC = 'spk-seats', SPK_CACHE_KEY = 'farinSpkSeats';
 const SPK_SLOTS = (()=>{ const s = []; for(let t = SPK_FROM_MIN; t + SPK_LEN_MIN <= SPK_TO_MIN; t += SPK_LEN_MIN) s.push(t); return s; })();
@@ -37172,11 +37176,24 @@ const SPK_GROUPS = [
 ];
 function spkGroup(id){ return SPK_GROUPS.find(g=>g.id === id) || null; }
 
-/* ---------- time (Iran) ---------- */
+/* ---------- time (Iran; Turkish learners read it in Turkey time) ---------- */
 function spkNum(s, lang){ return (lang || LANG) === 'fa' ? String(s).replace(/[0-9]/g, d=>'۰۱۲۳۴۵۶۷۸۹'[d]) : String(s); }
 function spkHm(min){ min = ((min % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); }
 function spkStartMin(g){ return SPK_SLOTS[g.slot]; }
-function spkTimeIr(g, side){ const t = spkStartMin(g), s = spkHm(t) + '–' + spkHm(t + SPK_LEN_MIN); return side === 'admin' ? s : spkNum(s); }
+// 'tr' (Turkey time) | 'ir' (Iran time): the number decides (+90 / +98), else the app language (Turkish = Turkey time).
+function spkZoneOf(phone, lang){
+  const d = String(phone || '').replace(/\D/g, '');
+  if(/^90\d{10}$/.test(d)) return 'tr';
+  if(/^98\d{10}$/.test(d)) return 'ir';
+  return lang === 'tr' ? 'tr' : 'ir';
+}
+function spkZone(){ return spkZoneOf(state.profile && state.profile.contactPhone, LANG); }
+function spkZoneOffset(z){ return z === 'tr' ? SPK_TR_OFFSET_MIN : SPK_IR_OFFSET_MIN; }
+// A session's start on that zone's clock (minutes after midnight): Turkey = Iran − 30 min.
+function spkStartIn(g, z){ return spkStartMin(g) + spkZoneOffset(z) - SPK_IR_OFFSET_MIN; }
+// "13:00–14:00" for the admin (Iran time), the learner's own zone everywhere else (or the zone given).
+function spkTime(g, side, zone){ const z = zone || (side === 'admin' ? 'ir' : spkZone()), t = spkStartIn(g, z), s = spkHm(t) + '–' + spkHm(t + SPK_LEN_MIN); return side === 'admin' ? s : spkNum(s); }
+function spkTimeIr(g, side){ return spkTime(g, side, 'ir'); }
 function spkDayMs(iso){ return Date.parse(iso + 'T00:00:00Z'); }
 function spkIso(ms){ return new Date(ms).toISOString().slice(0, 10); }
 function spkAddWeeks(iso, k){ return spkIso(spkDayMs(iso) + k * 7 * 86400000); }
@@ -37198,11 +37215,11 @@ function spkDateLabel(iso, long, side){
   try{ return new Date(spkDayMs(iso) + 12 * 3600000).toLocaleDateString(spkLocale(side), long ? {weekday:'long', day:'numeric', month:'long', timeZone:'UTC'} : {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'}); }catch(e){ return iso; }
 }
 function spkDayMonth(iso, side, lang){ try{ return new Date(spkDayMs(iso) + 12 * 3600000).toLocaleDateString(lang ? spkLocaleOf(lang) : spkLocale(side), {day:'numeric', month:'short', timeZone:'UTC'}); }catch(e){ return iso; } }
-// "12:30 your time" when the phone's clock is not Iran's (with the weekday when it is another day there).
+// "12:30 your time" when the phone's clock is not the zone the times are shown in (with the weekday when it is another day there).
 function spkLocalNote(g, iso){
   iso = iso || spkNextDate(g);
   const start = spkStartMs(iso, spkStartMin(g)), d = new Date(start);
-  if(-d.getTimezoneOffset() === SPK_IR_OFFSET_MIN) return '';
+  if(-d.getTimezoneOffset() === spkZoneOffset(spkZone())) return '';
   try{
     const t = d.toLocaleTimeString(spkLocale(), {hour:'2-digit', minute:'2-digit', hour12:false});
     const day = d.toLocaleDateString('en-CA') === iso ? '' : d.toLocaleDateString(spkLocale(), {weekday:'short'}) + ' ';
@@ -37210,7 +37227,7 @@ function spkLocalNote(g, iso){
   }catch(e){ return ''; }
 }
 function spkLvLabel(g){ return g.lv[0] + (g.lv.length > 1 ? '–' + g.lv[g.lv.length - 1] : ''); }
-function spkIranWord(){ return L('Iran time','İran saati','به وقت ایران','hora de Irán'); }
+function spkZoneWord(z){ return (z || spkZone()) === 'tr' ? L('Turkey time','Türkiye saati','به وقت ترکیه','hora de Turquía') : L('Iran time','İran saati','به وقت ایران','hora de Irán'); }
 function spkThursdays(){ return L('Thursdays','Perşembe günleri','پنجشنبه‌ها','Los jueves'); }
 
 /* ---------- money ---------- */
@@ -37346,7 +37363,7 @@ function spkCardHtml(m, best){
     <span class="spk-top"><span class="spk-lv" dir="ltr">${esc(spkLvLabel(g))}</span>${tag ? `<span class="spk-fit">${esc(tag)}</span>` : ''}</span>
     <span class="spk-name" dir="ltr">${esc(g.name)}</span>
     <span class="spk-topics">${g.topics.map(t=>`<span dir="auto">${esc(cl(t))}</span>`).join('')}</span>
-    <span class="spk-meta"><span>${esc(spkThursdays())}</span><b dir="ltr">${spkTimeIr(g)}</b><span>${esc(spkIranWord())}</span>${loc ? `<span class="spk-local">${esc(loc)}</span>` : ''}</span>
+    <span class="spk-meta"><span>${esc(spkThursdays())}</span><b dir="ltr">${spkTime(g)}</b><span>${esc(spkZoneWord())}</span>${loc ? `<span class="spk-local">${esc(loc)}</span>` : ''}</span>
     ${spkSeatsHtml(g)}
   </button>`;
 }
@@ -37354,7 +37371,7 @@ function spkBookedBoxHtml(b){
   const g = b.g, days = (b.ahead.length ? b.ahead : b.dates).map(d=>spkDayMonth(d));
   return `<div class="spk-status ok">
     <span class="spk-eb ok">${esc(L('Your seat is confirmed','Yerin onaylandı','جایت قطعی شد','Tu plaza está confirmada'))}</span>
-    <b><bdi>${esc(g.name)}</bdi> · <span dir="ltr">${spkTimeIr(g)}</span> ${esc(spkIranWord())}</b>
+    <b><bdi>${esc(g.name)}</bdi> · <span dir="ltr">${spkTime(g)}</span> ${esc(spkZoneWord())}</b>
     <span>${esc(days.join(LANG === 'fa' ? '، ' : ' · '))}</span>
     <small>${esc(L('Farin sends the session details in Messages.','Farin oturum bilgilerini Mesajlar\'a gönderir.','فرین جزئیات جلسه را در پیام‌ها برایت می‌فرستد.','Farin te envía los detalles de la sesión en Mensajes.'))}</small>
     ${b.chat ? `<button class="msg-link spk-link" data-action="msg-open" data-id="${esc(b.chat)}">${esc(L('Open the chat','Sohbeti aç','باز کردن گفتگو','Abrir el chat'))}</button>` : ''}
@@ -37379,7 +37396,7 @@ function renderMyGroups(){
     <div class="screen" style="padding-top:0;">
       ${mine.map(spkBookedBoxHtml).join('')}
       ${pend ? spkPendingBoxHtml(pend) : ''}
-      <div class="spk-eb">${esc(L('Every Thursday · Iran time','Her perşembe · İran saati','هر پنجشنبه · به وقت ایران','Cada jueves · hora de Irán'))}</div>
+      <div class="spk-eb">${esc(L('Every Thursday','Her perşembe','هر پنجشنبه','Cada jueves') + ' · ' + spkZoneWord())}</div>
       <h2 class="display spk-h">${esc(list.length === 1 ? L('Your group','Grubun','گروه تو','Tu grupo') : L('Your groups','Grupların','گروه‌های تو','Tus grupos'))}<span class="spk-dot">.</span></h2>
       <div class="spk-list">${list.map((m, i)=>spkCardHtml(m, i === 0 && !mine.length && list.length > 1)).join('')}</div>
       <p class="spk-note">${spkGuided() ? esc(L('Each group has 8 seats and meets for one hour. Your seats are free with Guided; Farin confirms them in Messages.','Her grupta 8 kişilik yer var ve her oturum bir saat sürer. Yerlerin Guided paketinle ücretsiz; Farin onları Mesajlar\'da onaylar.','هر گروه ۸ جا دارد و هر جلسه یک ساعت است. جاهایت با پکیج Guided رایگان است؛ فرین آن‌ها را در پیام‌ها قطعی می‌کند.','Cada grupo tiene 8 plazas y dura una hora. Tus plazas son gratis con Guided; Farin las confirma en Mensajes.')) : esc(L('Each group has 8 seats and meets for one hour. A seat is yours once Farin confirms your payment.','Her grupta 8 kişilik yer var ve her oturum bir saat sürer. Farin ödemeni onayladığında yer senindir.','هر گروه ۸ جا دارد و هر جلسه یک ساعت است. وقتی فرین پرداختت را تأیید کند، جا مال توست.','Cada grupo tiene 8 plazas y dura una hora. La plaza es tuya cuando Farin confirma tu pago.'))}</p>
@@ -37392,10 +37409,10 @@ function renderSpkGroup(){
   const m = spkMatches().find(x=>x.g.id === g.id), iso = spkNextDate(g), loc = spkLocalNote(g, iso);
   const booked = spkMine().find(b=>b.live && b.g.id === g.id), pend = spkPendingChat();
   const can = !spkUi.seats || !!spkFirstStart(g, 1, iso);
-  const left = spkUi.seats ? spkLeft(g.id, iso) : null, at = spkHm(spkStartMin(g)), per = spkPrice(1, spkPayOf());
+  const left = spkUi.seats ? spkLeft(g.id, iso) : null, at = spkHm(spkStartIn(g, spkZone())), per = spkPrice(1, spkPayOf());
   const lang = SPK_APP === 'es' ? L('Spanish','İspanyolca','اسپانیایی','español') : L('English','İngilizce','انگلیسی','inglés');
   const how = [
-    L('One hour, live online, every Thursday at ' + at + ' Iran time.', 'Her perşembe İran saatiyle ' + at + '\'de, bir saat, canlı ve online.', 'هر پنجشنبه ساعت ' + spkNum(at) + ' به وقت ایران، یک ساعت، زنده و آنلاین.', 'Una hora, en directo y en línea, cada jueves a las ' + at + ' (hora de Irán).'),
+    L('One hour, live online, every Thursday at ' + at + ' ' + spkZoneWord() + '.', 'Her perşembe saat ' + at + ' (' + spkZoneWord() + '), bir saat, canlı ve online.', 'هر پنجشنبه ساعت ' + spkNum(at) + ' ' + spkZoneWord() + '، یک ساعت، زنده و آنلاین.', 'Una hora, en directo y en línea, cada jueves a las ' + at + ' (' + spkZoneWord() + ').'),
     L('Up to 8 learners at your level, all speaking ' + lang + '. A FEschool teacher leads the talk, and everyone speaks.', 'Senin seviyende en fazla 8 kişi, hepsi ' + lang + ' konuşuyor. Sohbeti bir FEschool öğretmeni yönetir, herkes konuşur.', 'حداکثر ۸ نفر هم‌سطح تو که همه ' + lang + ' حرف می‌زنند. یک معلم FEschool گفتگو را پیش می‌برد و همه حرف می‌زنند.', 'Hasta 8 estudiantes de tu nivel, todos hablando ' + lang + '. Un profesor de FEschool guía la charla y todos hablan.'),
     spkGuided() ? L('Pick 1, 2, 3 or 4 Thursdays: free with your Guided package.', '1, 2, 3 ya da 4 perşembe seç: Guided paketinle ücretsiz.', '۱، ۲، ۳ یا ۴ پنجشنبه انتخاب کن: با پکیج Guided رایگان است.', 'Elige 1, 2, 3 o 4 jueves: gratis con tu paquete Guided.')
       : L('Buy 1, 2, 3 or 4 Thursdays. Price per session: ' + per + ' (free with the Guided package).', '1, 2, 3 ya da 4 perşembe al. Oturum başına fiyat: ' + per + ' (Guided paketinde ücretsiz).', '۱، ۲، ۳ یا ۴ پنجشنبه بخر. قیمت هر جلسه: ' + per + ' (با پکیج Guided رایگان).', 'Compra 1, 2, 3 o 4 jueves. Precio por sesión: ' + per + ' (gratis con el paquete Guided).'),
@@ -37414,7 +37431,7 @@ function renderSpkGroup(){
         <p class="fs-sub">${esc(cl(g.about))}</p></header>
       <div class="lx-stats fs-stats">
         <div class="lx-stat"><span>${esc(L('Day','Gün','روز','Día'))}</span><b class="display">${esc(L('Thu','Per','پنجشنبه','Jue'))}</b></div>
-        <div class="lx-stat"><span>${esc(spkIranWord())}</span><b class="display" dir="ltr">${spkNum(at)}</b></div>
+        <div class="lx-stat"><span>${esc(spkZone() === 'tr' ? L('Turkey','Türkiye','ترکیه','Turquía') : spkZoneWord())}</span><b class="display" dir="ltr">${spkNum(at)}</b></div>
         <div class="lx-stat"><span>${esc(L('Seats left','Boş yer','جای خالی','Plazas libres'))}</span><b class="display">${left === null ? spkNum(SPK_CAP) : spkNum(left) + '<small>/' + spkNum(SPK_CAP) + '</small>'}</b></div>
       </div>
       ${booked ? spkBookedBoxHtml(booked) : pend ? spkPendingBoxHtml(pend) : ''}
@@ -37423,8 +37440,8 @@ function renderSpkGroup(){
       ${m && m.why.length ? `<section class="spk-sec"><div class="spk-eb">${esc(L('Why this group','Neden bu grup','چرا این گروه','Por qué este grupo'))}</div><p class="spk-why">${esc(L('Picked for ', 'Seçilme nedeni: ', 'انتخاب‌شده بر اساس ', 'Elegido por ') + spkWhyText(m))}.</p></section>` : ''}
       <section class="spk-sec"><div class="spk-eb">${esc(L('The next Thursdays','Sıradaki perşembeler','پنجشنبه‌های پیش رو','Los próximos jueves'))}</div>
         <div class="spk-weeks">${spkDates(iso, 4).map(d=>{ const l = spkUi.seats ? spkLeft(g.id, d) : null;
-          return `<div class="spk-week"><span>${esc(spkDateLabel(d, true))}</span><b class="${l === 0 ? 'spk-full' : ''}">${l === null ? '<span dir="ltr">' + spkTimeIr(g) + '</span>' : l === 0 ? esc(L('Full','Dolu','پر','Lleno')) : esc(spkLeftText(l))}</b></div>`; }).join('')}</div>
-        <p class="spk-note"><span dir="ltr">${spkTimeIr(g)}</span> ${esc(spkIranWord())}${loc ? ' · ' + esc(loc) : ''}</p></section>
+          return `<div class="spk-week"><span>${esc(spkDateLabel(d, true))}</span><b class="${l === 0 ? 'spk-full' : ''}">${l === null ? '<span dir="ltr">' + spkTime(g) + '</span>' : l === 0 ? esc(L('Full','Dolu','پر','Lleno')) : esc(spkLeftText(l))}</b></div>`; }).join('')}</div>
+        <p class="spk-note"><span dir="ltr">${spkTime(g)}</span> ${esc(spkZoneWord())}${loc ? ' · ' + esc(loc) : ''}</p></section>
       <section class="spk-sec"><div class="spk-eb">${esc(L('How it works','Nasıl işler','چطور کار می‌کند','Cómo funciona'))}</div>
         <ul class="spk-how">${how.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></section>
       <div class="spk-cta">${cta}</div>
@@ -37469,11 +37486,11 @@ function renderSpkPay(){
       <div class="eyebrow">${L('Speaking club · seat','Konuşma kulübü · yer','باشگاه مکالمه · رزرو جا','Club de conversación · plaza')}</div>
       <h1 class="display msg-h" dir="ltr">${esc(g.name)}<span class="msg-dot">.</span></h1>
       <div class="msg-tiles">
-        <div class="msg-tile"><span>${esc(spkThursdays())}</span><b dir="ltr">${spkTimeIr(g)}</b></div>
+        <div class="msg-tile"><span>${esc(spkThursdays())}</span><b dir="ltr">${spkTime(g)}</b></div>
         <div class="msg-tile"><span>${L('Per session','Oturum başı','هر جلسه','Por sesión')}</span><b>${esc(spkPrice(1, r.pay))}</b></div>
         <div class="msg-tile"><span>${L('Seats left','Boş yer','جای خالی','Plazas libres')}</span><b>${spkUi.seats ? spkNum(spkLeft(g.id, iso)) + ' / ' + spkNum(SPK_CAP) : spkNum(SPK_CAP)}</b></div>
       </div>
-      <p class="spk-note" style="margin-top:8px;">${esc(spkIranWord())}${spkLocalNote(g, iso) ? ' · ' + esc(spkLocalNote(g, iso)) : ''}</p>
+      <p class="spk-note" style="margin-top:8px;">${esc(spkZoneWord())}${spkLocalNote(g, iso) ? ' · ' + esc(spkLocalNote(g, iso)) : ''}</p>
       <div class="card-flat msg-step"><div class="msg-step-h"><i class="msg-num">1</i><b>${L('How many sessions?','Kaç oturum?','چند جلسه؟','¿Cuántas sesiones?')}</b></div>
         <div class="fs-opts" role="group">${rows}</div>
         ${start ? `<div class="spk-total"><span>${L('Total','Toplam','جمع کل','Total')}</span><b>${esc(spkPrice(n, r.pay))}</b></div>` : ''}</div>
@@ -37504,7 +37521,7 @@ function spkPayGuidedHtml(g, r, iso, starts){
       <div class="eyebrow">${L('Speaking club · seat','Konuşma kulübü · yer','باشگاه مکالمه · رزرو جا','Club de conversación · plaza')}</div>
       <h1 class="display msg-h" dir="ltr">${esc(g.name)}<span class="msg-dot">.</span></h1>
       <div class="msg-tiles">
-        <div class="msg-tile"><span>${esc(spkThursdays())}</span><b dir="ltr">${spkTimeIr(g)}</b></div>
+        <div class="msg-tile"><span>${esc(spkThursdays())}</span><b dir="ltr">${spkTime(g)}</b></div>
         <div class="msg-tile"><span>${L('Price','Fiyat','قیمت','Precio')}</span><b>${L('Free','Ücretsiz','رایگان','Gratis')}</b></div>
         <div class="msg-tile"><span>${L('Seats left','Boş yer','جای خالی','Plazas libres')}</span><b>${spkUi.seats ? spkNum(spkLeft(g.id, iso)) + ' / ' + spkNum(SPK_CAP) : spkNum(SPK_CAP)}</b></div>
       </div>
@@ -37537,7 +37554,7 @@ function renderSpkInvite(){
         ${fact(lvWord, '<bdi>' + esc(spkLvLabel(g)) + '</bdi>', false, true)}
         ${fact(L('Day','Gün','روز','Día'), L('Every Thursday','Her perşembe','هر پنجشنبه','Cada jueves'))}
         ${fact(L('Speaking topics','Konuşma konuları','موضوع‌های گفتگو','Temas de conversación'), g.topics.map(t=>cl(t)).join(LANG === 'fa' ? '، ' : ' · '), true)}
-        ${fact(L('Time','Saat','ساعت','Hora'), '<span dir="ltr">' + spkTimeIr(g) + '</span> ' + esc(spkIranWord()) + (loc ? '<small>' + esc(loc) + '</small>' : ''), false, true)}
+        ${fact(L('Time','Saat','ساعت','Hora'), '<span dir="ltr">' + spkTime(g) + '</span> ' + esc(spkZoneWord()) + (loc ? '<small>' + esc(loc) + '</small>' : ''), false, true)}
         ${spkGuided() ? fact(L('Price per session','Oturum başına fiyat','قیمت هر جلسه','Precio por sesión'), spkFreeWord())
           : fact(L('Price per session','Oturum başına fiyat','قیمت هر جلسه','Precio por sesión'), esc(spkPrice(1, spkPayOf())) + '<small>' + esc(L('Free with the Guided package','Guided paketinde ücretsiz','با پکیج Guided رایگان','Gratis con el paquete Guided')) + '</small>', false, true)}
         ${fact(L('Available seats','Boş yerler','جای خالی','Plazas libres'), left === null ? L('8 in each group','Her grupta 8','هر گروه ۸ جا','8 en cada grupo') : left > 0 ? spkLeftText(left) + ' · ' + spkDateLabel(iso) : L('Full this Thursday','Bu perşembe dolu','این پنجشنبه پر است','Lleno este jueves'), true)}
@@ -37571,7 +37588,7 @@ function spkPromoSpots(len, cur){
   return at.filter(i=>i > 0 && i < len && !sp.no[key + ':' + i]);
 }
 function spkPromoLine(g){
-  const t = spkThursdays() + ' ' + spkTimeIr(g) + ' ' + spkIranWord();
+  const t = spkThursdays() + ' ' + spkTime(g) + ' ' + spkZoneWord();
   if(!spkUi.seats) return t + (spkGuided() ? ' · ' + spkFreeWord() : '');
   const left = spkLeft(g.id, spkNextDate(g));
   return t + ' · ' + (spkGuided() ? spkFreeWord() + ' · ' : '') + (left > 0 ? spkLeftText(left) : L('full this week','bu hafta dolu','این هفته پر است','lleno esta semana'));
@@ -37648,7 +37665,8 @@ function spkBubbleHtml(m, c, side, d, cls, time, imgHtml){
   const days = dates.map(x=>spkDayMonth(x, side)).join(side !== 'admin' && LANG === 'fa' ? '، ' : ', ');
   const kv = (k, v, raw)=>`<div class="msg-kv"><span>${esc(k)}</span><b dir="auto">${raw ? v : esc(v)}</b></div>`;
   const sess = msgT(side, 'Sessions','Oturum','جلسه‌ها','Sesiones'), when = msgT(side, 'Time','Saat','ساعت','Hora');
-  const timeV = g ? '<span dir="ltr">' + spkTimeIr(g, side) + '</span> ' + esc(msgT(side, 'Iran time','İran saati','به وقت ایران','hora de Irán')) + (side === 'admin' ? ' · ' + spkHm(spkStartMin(g) - 30) + ' your clock' : '') : '';
+  const timeV = !g ? '' : side === 'admin' ? '<span dir="ltr">' + spkTimeIr(g, side) + '</span> Iran time · ' + spkHm(spkStartMin(g) - 30) + ' your clock'
+    : '<span dir="ltr">' + spkTime(g) + '</span> ' + esc(spkZoneWord());
   if(c.type === 'spkreq'){
     return `<div class="msg-card ${cls}"><div class="msg-card-top"><span class="eyebrow">${esc(msgKindLabel('request', 'spk', side))}</span><b dir="ltr">${esc(name)}</b></div><div class="msg-card-body">
       ${kv(sess, (side === 'admin' ? n : spkNum(n)) + ' · ' + days)}
@@ -37796,10 +37814,10 @@ function adminSpkConfirm(d){
 // "Put a learner in" (Farin 2026-11-25: "you have to manage to put users in the club"): Farin places a learner himself (paid on WhatsApp,
 // a trial, a move between groups). The seat goes under their account hash; "Tell them in the app" starts a chat with the Seat confirmed card.
 const ADMIN_SPK_TELL = {
-  en:(g, d, t)=>'You have a seat in ' + g.name + ': Thursday ' + d + ', ' + t + ' Iran time. I\'ll send the session details here.',
-  tr:(g, d, t)=>g.name + ' grubunda yerin hazır: Perşembe ' + d + ', İran saatiyle ' + t + '. Oturum bilgilerini buradan göndereceğim.',
-  fa:(g, d, t)=>'در گروه ' + g.name + ' جایت قطعی شد: پنجشنبه ' + d + '، ساعت ' + t + ' به وقت ایران. جزئیات جلسه را همین‌جا برایت می‌فرستم.',
-  es:(g, d, t)=>'Tienes plaza en ' + g.name + ': jueves ' + d + ', a las ' + t + ' (hora de Irán). Te enviaré aquí los detalles de la sesión.'};
+  en:(g, d, t, z)=>'You have a seat in ' + g.name + ': Thursday ' + d + ', ' + t + (z === 'tr' ? ' Turkey time' : ' Iran time') + '. I\'ll send the session details here.',
+  tr:(g, d, t, z)=>g.name + ' grubunda yerin hazır: Perşembe ' + d + ', ' + (z === 'tr' ? 'Türkiye saatiyle ' : 'İran saatiyle ') + t + '. Oturum bilgilerini buradan göndereceğim.',
+  fa:(g, d, t, z)=>'در گروه ' + g.name + ' جایت قطعی شد: پنجشنبه ' + d + '، ساعت ' + t + (z === 'tr' ? ' به وقت ترکیه' : ' به وقت ایران') + '. جزئیات جلسه را همین‌جا برایت می‌فرستم.',
+  es:(g, d, t, z)=>'Tienes plaza en ' + g.name + ': jueves ' + d + ', a las ' + t + (z === 'tr' ? ' (hora de Turquía)' : ' (hora de Irán)') + '. Te enviaré aquí los detalles de la sesión.'};
 const ADMIN_SPK_PING = {en:'Your speaking club seat is confirmed', tr:'Konuşma kulübündeki yerin onaylandı', fa:'جایت در باشگاه مکالمه قطعی شد', es:'Tu plaza en el club de conversación está confirmada'};
 function adminSpkLangOf(p){ const l = typeof adminInsLang === 'function' ? adminInsLang(p) : ''; return ADMIN_SPK_TELL[l] ? l : 'en'; }
 function adminSpkPersonApp(p){ return p && p.app === 'es' ? 'es' : 'en'; }
@@ -37809,7 +37827,7 @@ function adminSpkSendApp(p, g, f, n){
   const lang = adminSpkLangOf(p), accts = p.accounts.filter(u=>u.id && u.hash), now = Date.now(), app = g.app;
   if(!accts.length) return Promise.reject(new Error('no account code'));
   const dates = spkDates(f, n), dl = dates.map(x=>spkDayMonth(x, null, lang)).join(lang === 'fa' ? '، ' : ', ');
-  const t = spkNum(spkTimeIr(g, 'admin'), lang), text = ADMIN_SPK_TELL[lang](g, dl, t);
+  const z = spkZoneOf(typeof adminInsPhone === 'function' ? adminInsPhone(p) : '', lang), t = spkNum(spkTime(g, 'admin', z), lang), text = ADMIN_SPK_TELL[lang](g, dl, t, z);
   const msg = {id:now.toString(36) + '0' + Math.random().toString(36).slice(2, 6), at:now, text, card:{type:'spkseat', g:g.id, f, n, dates}};
   const id = msgNewId(MSG_PREFIX), pf = p.profile || {}, db = firebase.firestore().collection('progress');
   const doc = {kind:'chat', v:1, app, topic:{t:'spk', g:g.id}, type:'offer', req:null, status:null,

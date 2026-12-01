@@ -1785,6 +1785,13 @@
   .spk-status.ok{background:var(--success-soft); border:1px solid color-mix(in srgb, var(--success) 40%, transparent);}
   .spk-status.wait{background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--accent-strong) 35%, transparent); cursor:pointer;}
   .spk-link{align-self:flex-start; margin-top:4px;}
+  /* the Meet link + Remind me (2026-12-01) */
+  .spk-join{display:flex; align-items:center; justify-content:center; text-decoration:none; box-sizing:border-box; margin-top:8px;}
+  .spk-status .spk-join{align-self:stretch; margin-top:6px;}
+  .spk-meet{color:var(--fs-purple); font-weight:800; text-decoration:underline; white-space:nowrap;}
+  .spk-remind{margin:8px 0 0; font-size:13px; line-height:1.45; color:var(--ink-soft);}
+  .spk-remind.ok{display:flex; align-items:center; gap:6px; color:var(--success); font-weight:800;}
+  .spk-remind.ok svg{flex:0 0 auto; width:16px; height:16px;}
   .spk-hero{min-height:0; padding-bottom:58px;}
   .spk-hero h1{max-width:88%;}
   .spk-hero .fs-sub{max-width:86%; -webkit-line-clamp:4;}
@@ -19456,6 +19463,7 @@ function notifPlanItems(){
     });
   }catch(e){}
   try{ const mi = mbNotifItem(H, now); if(mi) out.push(mi); }catch(e){}   // membership ends in 7 days (2026-11-25)
+  try{ if(typeof spkNotifItems === 'function') spkNotifItems(now).forEach(it=>out.push(it)); }catch(e){}   // speaking club reminders, 1 hour before (2026-12-01)
   return out.sort((a, b)=>a.at - b.at).slice(0, 16);
 }
 function notifOwned(){ try{ return COURSES.filter(c=>courseUnlocked(c.id)).map(c=>c.id); }catch(e){ return []; } }
@@ -37322,6 +37330,9 @@ const SPK_CAP = 8, SPK_MAX_N = 4, SPK_LOOK_WEEKS = 12;
 // spesaking club is seperaated but guided package have those for free"). Approved by Farin 2026-11-26 ("the price you chose in ok"). The one place to change it.
 const SPK_PRICE = {toman:500000, tl:300};
 const SPK_SEATS_DOC = 'spk-seats', SPK_CACHE_KEY = 'farinSpkSeats';
+// Farin's Google Meet room for every club session (2026-12-01): in the confirmation, on the seat card and on My Groups.
+const SPK_MEET_URL = 'https://meet.google.com/ksc-cxyy-hgi';
+const SPK_REMIND_MIN = 60;                              // the phone reminder comes this long before a session (fe-notify kind 'spk')
 const SPK_SLOTS = (()=>{ const s = []; for(let t = SPK_FROM_MIN; t + SPK_LEN_MIN <= SPK_TO_MIN; t += SPK_LEN_MIN) s.push(t); return s; })();
 // app = which app shows it; slot = index into SPK_SLOTS (one group per slot); lv = the levels it takes; goals + tags (TOPIC_OPTIONS
 // values) decide who it fits. English group names stay English, Spanish ones Spanish (they are the language of the club).
@@ -37550,9 +37561,54 @@ function spkBookedBoxHtml(b){
     <span class="spk-eb ok">${esc(L('Your seat is confirmed','Yerin onaylandı','جایت قطعی شد','Tu plaza está confirmada'))}</span>
     <b><bdi>${esc(g.name)}</bdi> · <span dir="ltr">${spkTime(g)}</span> ${esc(spkZoneWord())}</b>
     <span>${esc(days.join(LANG === 'fa' ? '، ' : ' · '))}</span>
-    <small>${esc(L('Farin sends the session details in Messages.','Farin oturum bilgilerini Mesajlar\'a gönderir.','فرین جزئیات جلسه را در پیام‌ها برایت می‌فرستد.','Farin te envía los detalles de la sesión en Mensajes.'))}</small>
+    ${b.live ? spkJoinHtml() + spkRemindHtml(true) : ''}
     ${b.chat ? `<button class="msg-link spk-link" data-action="msg-open" data-id="${esc(b.chat)}">${esc(L('Open the chat','Sohbeti aç','باز کردن گفتگو','Abrir el chat'))}</button>` : ''}
   </div>`;
+}
+/* ---------- the session link and the phone reminder (Farin 2026-12-01: "send the time and the day of their session also send them this
+   link …, also ask them that the app reminds them (in this way we can make their notif on also)") ----------
+   Remind me = progress.spk.remind (when they asked) + phone notifications on (the phone's own question, the notifications module's
+   notifEnable). Then every plan the app sends fe-notify carries a 'spk' item 1 hour before each coming session (spkNotifItems, in
+   notifPlanItems); fe-notify 1.5.0 sends it even inside its 20-hour gap and with the reminders box off, and drops it once the session
+   has started. The tap opens the chat that holds the Meet link. */
+function spkJoinHtml(){
+  return `<a class="cu-btn cu-purple spk-join" href="${SPK_MEET_URL}" target="_blank" rel="noopener">${esc(L('Join on Google Meet','Google Meet\'e katıl','ورود به Google Meet','Entrar en Google Meet'))}</a>`;
+}
+function spkRemindOn(){ try{ return !!spkProg().remind && typeof notifOn === 'function' && notifOn(); }catch(e){ return false; } }
+function spkRemindHtml(compact){
+  const st = spkUi.remind || '';
+  const btn = label=>compact ? `<button class="msg-link spk-link" data-action="spk-remind" ${st === 'asking' ? 'disabled' : ''}>${esc(label)}</button>`
+    : `<button class="cu-btn cu-orange msg-pw-btn" data-action="spk-remind" ${st === 'asking' ? 'disabled' : ''}>${esc(label)}</button>`;
+  const remind = L('Remind me','Bana hatırlat','یادم بینداز','Recuérdamelo');
+  const note = t=>`<p class="spk-remind" dir="auto">${esc(t)}</p>`;
+  if(spkRemindOn()) return `<p class="spk-remind ok" dir="auto">${ICONS.check || ''}<span>${esc(L('The app reminds you an hour before each session.','Uygulama her oturumdan bir saat önce sana hatırlatacak.','اپ یک ساعت قبل از هر جلسه یادت می‌اندازد.','La app te avisa una hora antes de cada sesión.'))}</span></p>`;
+  if(st === 'unsupported') return note(typeof notifIsIOS === 'function' && notifIsIOS()
+    ? L('On iPhone, add the app to your Home Screen first (Share › Add to Home Screen), open it from there and tap Remind me again.','iPhone\'da önce uygulamayı ana ekrana ekle (Paylaş › Ana Ekrana Ekle), oradan aç ve Bana hatırlat\'a yeniden dokun.','در آیفون اول اپ را به صفحه‌ی اصلی اضافه کن (Share › Add to Home Screen)، از همان‌جا بازش کن و دوباره «یادم بینداز» را بزن.','En iPhone, primero añade la app a tu pantalla de inicio (Compartir › Añadir a pantalla de inicio), ábrela desde ahí y toca Recuérdamelo otra vez.')
+    : L('This browser can\'t show notifications. Your session and its link are always here.','Bu tarayıcı bildirim gösteremiyor. Oturumun ve bağlantısı her zaman burada.','این مرورگر نمی‌تواند اعلان نشان بدهد. جلسه و لینکش همیشه همین‌جاست.','Este navegador no puede mostrar notificaciones. Tu sesión y su enlace siempre están aquí.'));
+  if(st === 'blocked') return note(L('Your phone blocked notifications. Allow them for this app in your phone\'s settings, then tap Remind me again.','Telefonun bildirimleri engelledi. Telefonunun ayarlarında bu uygulamanın bildirimlerine izin ver, sonra Bana hatırlat\'a yeniden dokun.','گوشیت اعلان‌ها را بسته. در تنظیمات گوشیت به اعلان‌های این اپ اجازه بده و بعد دوباره «یادم بینداز» را بزن.','Tu teléfono bloqueó las notificaciones. Permítelas para esta app en los ajustes del teléfono y toca Recuérdamelo otra vez.')) + btn(remind);
+  if(st === 'retry') return note(L('Tap Remind me again and choose Allow when your phone asks.','Bana hatırlat\'a yeniden dokun ve telefonun sorunca İzin ver\'i seç.','دوباره «یادم بینداز» را بزن و وقتی گوشیت پرسید، اجازه بده.','Toca Recuérdamelo otra vez y elige Permitir cuando tu teléfono pregunte.')) + btn(remind);
+  return btn(st === 'asking' ? '…' : remind);
+}
+// The plan items for fe-notify (added to notifPlanItems): one 'spk' reminder an hour before each coming session, once Remind me was tapped.
+function spkNotifItems(now){
+  if(!spkProg().remind) return [];
+  now = now || Date.now();
+  const out = [], z = spkZone(), nl = typeof notifLang === 'function' ? notifLang() : LANG;
+  spkMine().filter(b=>b.live).forEach(b=>(b.ahead || []).slice(0, 4).forEach(iso=>{
+    const at = spkStartMs(iso, spkStartMin(b.g)) - SPK_REMIND_MIN * 60000;
+    if(at > now - 5 * 60000) out.push({at, k:'spk', v:{card:b.g.name, day:spkNum(spkHm(spkStartIn(b.g, z)), nl), go:b.chat ? 'msg:' + b.chat : 'club'}});
+  }));
+  return out;
+}
+// The lines Farin's seat confirmation carries, in the learner's language and clock: the day(s), the time, the Meet link, the Remind me question.
+const SPK_DETAILS = {
+  en:(d, t, z, n)=>(n > 1 ? 'Thursdays: ' : 'Thursday: ') + d + '\nTime: ' + t + (z === 'tr' ? ' Turkey time' : ' Iran time') + '\nGoogle Meet: ' + SPK_MEET_URL + '\n\nWant the app to remind you an hour before? Tap “Remind me” below.',
+  tr:(d, t, z, n)=>(n > 1 ? 'Perşembe günleri: ' : 'Perşembe: ') + d + '\nSaat: ' + t + (z === 'tr' ? ' (Türkiye saati)' : ' (İran saati)') + '\nGoogle Meet: ' + SPK_MEET_URL + '\n\nUygulama sana bir saat önce hatırlatsın mı? Aşağıdaki “Bana hatırlat”a dokun.',
+  fa:(d, t, z, n)=>(n > 1 ? 'پنجشنبه‌ها: ' : 'پنجشنبه: ') + d + '\nساعت: ' + t + (z === 'tr' ? ' به وقت ترکیه' : ' به وقت ایران') + '\nGoogle Meet: ' + SPK_MEET_URL + '\n\nمی‌خواهی اپ یک ساعت قبل یادت بیندازد؟ پایین، «یادم بینداز» را بزن.',
+  es:(d, t, z, n)=>(n > 1 ? 'Jueves: ' : 'Jueves: ') + d + '\nHora: ' + t + (z === 'tr' ? ' (hora de Turquía)' : ' (hora de Irán)') + '\nGoogle Meet: ' + SPK_MEET_URL + '\n\n¿Quieres que la app te avise una hora antes? Toca «Recuérdamelo» abajo.'};
+function spkDetailsText(g, dates, lang, z){
+  const l = SPK_DETAILS[lang] ? lang : 'en', d = dates.map(x=>spkDayMonth(x, null, l)).join(l === 'fa' ? '، ' : ', ');
+  return SPK_DETAILS[l](d, spkNum(spkTime(g, 'admin', z), l), z, dates.length);
 }
 function spkPendingBoxHtml(id){
   const g = spkGroup(msgTopic(id).g);
@@ -37858,10 +37914,15 @@ function spkBubbleHtml(m, c, side, d, cls, time, imgHtml){
       + (side === 'learner' && d && d.status !== 'done' && c.free ? `<div class="msg-sys">${esc(L('Sent. Farin confirms your seat here.','Gönderildi. Farin yerini burada onaylayacak.','فرستاده شد. فرین جایت را همین‌جا قطعی می‌کند.','Enviado. Farin confirma tu plaza aquí.'))}</div>` : '')
       + (side === 'learner' && d && d.status !== 'done' && !c.free ? `<div class="msg-sys">${esc(L('Sent. Farin checks the payment and confirms your seat here.','Gönderildi. Farin ödemeyi kontrol edip yerini burada onaylayacak.','فرستاده شد. فرین پرداخت را بررسی می‌کند و جایت را همین‌جا قطعی می‌کند.','Enviado. Farin revisa el pago y confirma tu plaza aquí.'))}</div>` : '');
   }
+  // Still to come: the Meet link + Remind me (2026-12-01); a seat whose sessions are all over keeps only My Groups.
+  const ahead = !!g && dates.some(x=>spkStartMs(x, spkStartMin(g)) + SPK_LEN_MIN * 60000 > Date.now());
+  const meetKv = kv(msgT(side, 'Link','Bağlantı','لینک','Enlace'), `<a class="spk-meet" href="${SPK_MEET_URL}" target="_blank" rel="noopener" dir="ltr">${esc(SPK_MEET_URL.replace(/^https:\/\//, ''))}</a>`, true);
   return `<div class="msg-card ${cls} spk-seatcard"><div class="msg-card-top"><span class="eyebrow">${esc(msgT(side, 'Seat confirmed','Yer onaylandı','جا قطعی شد','Plaza confirmada'))}</span><b dir="ltr">${esc(name)}</b></div><div class="msg-card-body">
     ${kv(sess, days)}
     ${g ? kv(when, timeV, true) : ''}
-    ${side === 'learner' ? `<button class="cu-btn cu-orange msg-pw-btn" data-action="nav" data-view="my-groups">${esc(L('See My Groups','Gruplarımı gör','دیدن گروه‌های من','Ver mis grupos'))}</button>` : '<p>Counts as their seat: in their app, on My Groups and on every seat count.</p>'}
+    ${g ? meetKv : ''}
+    ${side === 'learner' ? (ahead ? spkRemindHtml(false) + spkJoinHtml() : '') + `<button class="msg-link spk-link" data-action="nav" data-view="my-groups">${esc(L('See My Groups','Gruplarımı gör','دیدن گروه‌های من','Ver mis grupos'))}</button>`
+      : '<p>Counts as their seat: in their app, on My Groups and on every seat count. They get the Meet link and a Remind me button (a phone reminder an hour before each session).</p>'}
     ${time}</div></div>`;
 }
 
@@ -37872,6 +37933,17 @@ Object.assign(screens, {
   'spk-invite': renderSpkInvite
 });
 Object.assign(HANDLERS, {
+  // Remind me (2026-12-01): notifications on (the phone asks once), then the plan carries the club reminders (spkNotifItems).
+  'spk-remind'(){
+    const redraw = ()=>{ const y = window.scrollY; render(); window.scrollTo(0, y); };
+    if(typeof notifSupported !== 'function' || !notifSupported()){ spkUi.remind = 'unsupported'; redraw(); return; }
+    spkProg().remind = Date.now(); save();
+    if(notifOn()){ spkUi.remind = 'on'; notifRegister(true); redraw(); return; }
+    spkUi.remind = 'asking'; redraw();
+    notifEnable('ask-club', null).then(r=>{   // on 'granted' notifEnable registers the plan itself
+      spkUi.remind = r === 'granted' ? 'on' : r === 'denied' ? 'blocked' : r === 'busy' ? '' : 'retry'; redraw();
+    });
+  },
   'spk-open'(el){ go('spk-group', {g:el.dataset.g}); },
   'spk-invite'(el){ go('spk-invite', {k:roadmapLevelKey(), pos:Number(el.dataset.pos)}); },
   'spk-interested'(el){
@@ -37983,18 +38055,24 @@ function adminSpkConfirm(d){
     start = spkFirstStart(g, n, want, Object.assign({}, seats, {[g.id]:mine}));
     if(!start) throw new Error('no Thursday in the next 12 weeks has a free seat in all ' + n + ' weeks.');
     mine[key] = {f:start, n, at:Date.now(), chat:d.id, by:c.free ? 'guided' : 'payment'};
-  }).then(()=>adminChatPost(d, [{text:adminChatQrText(c.free ? 'spkguided' : 'spkpaid', d)}, {card:{type:'spkseat', g:g.id, f:start, n, dates:spkDates(start, n)}}], {status:'done', statusAt:Date.now()}))
+  }).then(()=>{
+    // The confirmation carries the day(s), the time on their clock, the Meet link and the Remind me question (Farin 2026-12-01).
+    const lang = typeof adminChatLang === 'function' ? adminChatLang(d) : 'en', z = spkZoneOf(d.learner && d.learner.phone, lang), dates = spkDates(start, n);
+    const text = adminChatQrText(c.free ? 'spkguided' : 'spkpaid', d) + '\n\n' + spkDetailsText(g, dates, lang, z);
+    return adminChatPost(d, [{text}, {card:{type:'spkseat', g:g.id, f:start, n, dates}}], {status:'done', statusAt:Date.now()});
+  })
     .then(()=>{ adminChatConfirm = false; adminChatMsg = 'Seat confirmed: ' + adminChatName(d) + ' in ' + g.name + ', ' + n + ' session' + (n === 1 ? '' : 's') + ' from ' + spkDateLabel(start, false, 'admin') + '.'; })
     .catch(err=>{ adminChatMsg = 'Not confirmed: ' + (err.message || err); })
     .then(()=>{ adminChatBusy = false; adminChatRender(); });
 }
 // "Put a learner in" (Farin 2026-11-25: "you have to manage to put users in the club"): Farin places a learner himself (paid on WhatsApp,
 // a trial, a move between groups). The seat goes under their account hash; "Tell them in the app" starts a chat with the Seat confirmed card.
+// The first line; spkDetailsText adds the day(s), time, Meet link and the Remind me question (2026-12-01).
 const ADMIN_SPK_TELL = {
-  en:(g, d, t, z)=>'You have a seat in ' + g.name + ': Thursday ' + d + ', ' + t + (z === 'tr' ? ' Turkey time' : ' Iran time') + '. I\'ll send the session details here.',
-  tr:(g, d, t, z)=>g.name + ' grubunda yerin hazır: Perşembe ' + d + ', ' + (z === 'tr' ? 'Türkiye saatiyle ' : 'İran saatiyle ') + t + '. Oturum bilgilerini buradan göndereceğim.',
-  fa:(g, d, t, z)=>'در گروه ' + g.name + ' جایت قطعی شد: پنجشنبه ' + d + '، ساعت ' + t + (z === 'tr' ? ' به وقت ترکیه' : ' به وقت ایران') + '. جزئیات جلسه را همین‌جا برایت می‌فرستم.',
-  es:(g, d, t, z)=>'Tienes plaza en ' + g.name + ': jueves ' + d + ', a las ' + t + (z === 'tr' ? ' (hora de Turquía)' : ' (hora de Irán)') + '. Te enviaré aquí los detalles de la sesión.'};
+  en:g=>'You have a seat in ' + g.name + '.',
+  tr:g=>g.name + ' grubunda yerin hazır.',
+  fa:g=>'در گروه ' + g.name + ' جایت قطعی شد.',
+  es:g=>'Tienes plaza en ' + g.name + '.'};
 const ADMIN_SPK_PING = {en:'Your speaking club seat is confirmed', tr:'Konuşma kulübündeki yerin onaylandı', fa:'جایت در باشگاه مکالمه قطعی شد', es:'Tu plaza en el club de conversación está confirmada'};
 function adminSpkLangOf(p){ const l = typeof adminInsLang === 'function' ? adminInsLang(p) : ''; return ADMIN_SPK_TELL[l] ? l : 'en'; }
 function adminSpkPersonApp(p){ return p && p.app === 'es' ? 'es' : 'en'; }
@@ -38003,8 +38081,8 @@ function adminSpkPeopleBy(){ const m = {}; (adminPeople || []).forEach(p=>p.acco
 function adminSpkSendApp(p, g, f, n){
   const lang = adminSpkLangOf(p), accts = p.accounts.filter(u=>u.id && u.hash), now = Date.now(), app = g.app;
   if(!accts.length) return Promise.reject(new Error('no account code'));
-  const dates = spkDates(f, n), dl = dates.map(x=>spkDayMonth(x, null, lang)).join(lang === 'fa' ? '، ' : ', ');
-  const z = spkZoneOf(typeof adminInsPhone === 'function' ? adminInsPhone(p) : '', lang), t = spkNum(spkTime(g, 'admin', z), lang), text = ADMIN_SPK_TELL[lang](g, dl, t, z);
+  const dates = spkDates(f, n);
+  const z = spkZoneOf(typeof adminInsPhone === 'function' ? adminInsPhone(p) : '', lang), text = ADMIN_SPK_TELL[lang](g) + '\n\n' + spkDetailsText(g, dates, lang, z);
   const msg = {id:now.toString(36) + '0' + Math.random().toString(36).slice(2, 6), at:now, text, card:{type:'spkseat', g:g.id, f, n, dates}};
   const id = msgNewId(MSG_PREFIX), pf = p.profile || {}, db = firebase.firestore().collection('progress');
   const doc = {kind:'chat', v:1, app, topic:{t:'spk', g:g.id}, type:'offer', req:null, status:null,

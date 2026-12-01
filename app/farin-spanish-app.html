@@ -46086,6 +46086,7 @@ function studentSectionClose(){
    never listed as a learner). contacted = SHA-256 of the learner's recovery code, like admin-hidden-users: the doc never shows a code.
    Before the first visit, "new" means the last 7 days. */
 let adminSeen = null, adminSeenPrev = {}, adminContacted = [], adminLoadedFor = '', adminUsersScrollY = 0;
+let adminSeenKeys = {}, adminSeenN = {};   // per section: hashed ids of the waiting items Farin has seen there; counts for rows without ids (2026-12-01)
 const ADMIN_SEEN_DOC = 'admin-seen';
 const ADMIN_SECTIONS = [
   {key:'inbox', title:'Inbox', eb:'Messages', icon:'chat', c:'#7C5CFC', sub:'Questions and course requests learners send in the app.'},
@@ -46115,6 +46116,8 @@ function adminSeenLoad(){
     const d = (doc.exists && doc.data()) || {};
     adminSeen = Object.assign({}, d.seen || {});
     adminContacted = Array.isArray(d.contacted) ? d.contacted.slice() : [];
+    adminSeenKeys = d.seenKeys && typeof d.seenKeys === 'object' ? Object.assign({}, d.seenKeys) : {};
+    adminSeenN = d.seenN && typeof d.seenN === 'object' ? Object.assign({}, d.seenN) : {};
     adminInvited = d.invited && typeof d.invited === 'object' ? Object.assign({}, d.invited) : {};   // Insights: group-class invitations
     renderAdminPage();
   }).catch(()=>{ adminSeen = {}; renderAdminPage(); });
@@ -46124,7 +46127,7 @@ function adminSeenAt(k){ return adminSeen && adminSeen[k] ? Number(adminSeen[k])
 function adminSeenBefore(k){ return Object.prototype.hasOwnProperty.call(adminSeenPrev, k) ? adminSeenPrev[k] : adminSeenAt(k); }
 function adminSeenSave(){
   if(!adminSeen) return;   // not loaded yet: never overwrite the stored times with nothing
-  firebase.firestore().collection('progress').doc(ADMIN_SEEN_DOC).set({kind:'admin', seen:adminSeen, contacted:adminContacted, invited:adminInvited, savedAt:Date.now()}, {merge:true}).catch(()=>{});
+  firebase.firestore().collection('progress').doc(ADMIN_SEEN_DOC).set({kind:'admin', seen:adminSeen, contacted:adminContacted, invited:adminInvited, seenKeys:adminSeenKeys, seenN:adminSeenN, savedAt:Date.now()}, {merge:true}).catch(()=>{});
 }
 function adminMarkSeen(k){
   if(!adminSeen) return;
@@ -46153,36 +46156,37 @@ function adminChatFrom(d){
   if(d.type === 'request') return (tp.t === 'club' ? 'Student Club request' : tp.t === 'course' ? 'Course request: ' + msgCourseName(tp.c, 'admin') : msgKindLabel('request', d.req, 'admin')) + es;
   return 'Question: ' + msgTopicName(tp, 'admin') + es;
 }
-// Everything waiting for Farin, grouped by section: [{sec, n, title, sub, filter, hot, from:[{label, n}]}].
-function adminTodo(){
+// Everything waiting for Farin, grouped by section: [{sec, n, title, sub, filter, hot, from:[{label, n}], items:[[id, from label]] | null}].
+// adminTodo() below keeps only what came in since Farin last opened each section (2026-12-01).
+function adminTodoAll(){
   const now = Date.now(), out = {};
-  const add = (sec, n, one, many, sub, filter, hot, from)=>{ if(n > 0) (out[sec] = out[sec] || []).push({sec, n, title:n === 1 ? one : many, sub:sub || '', filter:filter || '', hot:!!hot, from:from || []}); };
+  const add = (sec, n, one, many, sub, filter, hot, from, items)=>{ if(n > 0) (out[sec] = out[sec] || []).push({sec, n, one, many, title:n === 1 ? one : many, sub:sub || '', filter:filter || '', hot:!!hot, from:from || [], items:Array.isArray(items) && items.length === n ? items : null}); };
   const names = list=>list.slice(0, 3).join(', ') + (list.length > 3 ? ' +' + (list.length - 3) : '');
   if(adminChats){
     const t = adminChatTodoList(), o = t[0];
-    add('inbox', t.length, 'Message to answer', 'Messages to answer', o ? 'Oldest: ' + adminChatName(o) + ' · ' + msgTopicName(o.topic, 'admin') + ' · ' + adminAgo(Number(o.lAt) || Number(o.createdAt) || 0) : '', 'todo', !!o && adminChatAgeCls(o.lAt || o.createdAt) === 'red', adminTodoFrom(t.map(adminChatFrom)));
+    add('inbox', t.length, 'Message to answer', 'Messages to answer', o ? 'Oldest: ' + adminChatName(o) + ' · ' + msgTopicName(o.topic, 'admin') + ' · ' + adminAgo(Number(o.lAt) || Number(o.createdAt) || 0) : '', 'todo', !!o && adminChatAgeCls(o.lAt || o.createdAt) === 'red', adminTodoFrom(t.map(adminChatFrom)), t.map(d=>['c:' + d.id + ':' + (Number(d.lAt) || Number(d.createdAt) || 0), adminChatFrom(d)]));
   }
   if(adminPeople){
     const live = adminPeople.filter(p=>!p.hidden);
     const fresh = adminSeen ? live.filter(p=>p.joined && p.joined > adminSeenAt('users')).sort((a,b)=>b.joined - a.joined) : [];
-    add('users', fresh.length, 'New learner', 'New learners', 'Since you last opened Users · ' + names(fresh.map(p=>p.profile.name || '(no name)')), 'new', false, adminTodoFrom(fresh.map(p=>adminAppName(p.app))));
+    add('users', fresh.length, 'New learner', 'New learners', 'Since you last opened Users · ' + names(fresh.map(p=>p.profile.name || '(no name)')), 'new', false, adminTodoFrom(fresh.map(p=>adminAppName(p.app))), fresh.map(p=>['n:' + p.key, adminAppName(p.app)]));
     const want = live.filter(p=>adminPersonAsked(p) && !adminPersonContacted(p));
-    add('users', want.length, 'Learner asked you to contact them', 'Learners asked you to contact them', names(want.map(p=>p.profile.name || '(no name)')), 'contact', false, adminTodoFrom(want.map(p=>adminContactSourceLabel(adminPersonFrom(p)))));
+    add('users', want.length, 'Learner asked you to contact them', 'Learners asked you to contact them', names(want.map(p=>p.profile.name || '(no name)')), 'contact', false, adminTodoFrom(want.map(p=>adminContactSourceLabel(adminPersonFrom(p)))), want.map(p=>['k:' + p.key, adminContactSourceLabel(adminPersonFrom(p))]));
   }
   if(adminWaitlist){
     const w = adminWaitlistWaiting();
-    add('waitlist', w.length, 'Person waiting for a course', 'People waiting for a course', w[0] ? 'Newest: ' + w[0].name + ' · ' + w[0].title : '', 'all', false, adminTodoFrom(w.map(r=>r.title + ' · ' + r.where.join(' + '))));
+    add('waitlist', w.length, 'Person waiting for a course', 'People waiting for a course', w[0] ? 'Newest: ' + w[0].name + ' · ' + w[0].title : '', 'all', false, adminTodoFrom(w.map(r=>r.title + ' · ' + r.where.join(' + '))), w.map(r=>['w:' + r.key + ':' + r.ids.length, r.title + ' · ' + r.where.join(' + ')]));
   }
   if(adminReviews){
     const r = adminReviews.filter(d=>adminReviewState(d) !== 'reviewed' && !d.test);
     const late = r.filter(d=>now - (Number(d.submittedAt) || 0) >= 72*3600000).length;
-    add('reviews', r.length, 'Writing to review', 'Writings to review', late ? late + ' waiting more than 3 days' : 'Within the 2–3 day promise', 'open', late > 0, adminTodoFrom(r.map(d=>adminAccessCourse(d.course).title)));
+    add('reviews', r.length, 'Writing to review', 'Writings to review', late ? late + ' waiting more than 3 days' : 'Within the 2–3 day promise', 'open', late > 0, adminTodoFrom(r.map(d=>adminAccessCourse(d.course).title)), r.map(d=>['r:' + d.id, adminAccessCourse(d.course).title]));
   }
   if(adminAccessList){
     const act = adminAccessList.filter(d=>adminAccessStatus(d) === 'active');
     const shared = act.filter(d=>adminAccessDevices(d) > 3), ending = act.filter(d=>d.expiresAt && d.expiresAt - now < 14*DAY_MS);
-    add('access', shared.length, 'Password used on 4+ devices', 'Passwords used on 4+ devices', names(shared.map(d=>d.name || '—')), '', true, adminTodoFrom(shared.map(d=>adminAccessCourse(d.course).title)));
-    add('access', ending.length, 'Course access ends within 14 days', 'Course accesses end within 14 days', names(ending.map(d=>(d.name || '—') + ' (' + adminDate(d.expiresAt) + ')')), '', false, adminTodoFrom(ending.map(d=>adminAccessCourse(d.course).title)));
+    add('access', shared.length, 'Password used on 4+ devices', 'Passwords used on 4+ devices', names(shared.map(d=>d.name || '—')), '', true, adminTodoFrom(shared.map(d=>adminAccessCourse(d.course).title)), shared.map(d=>['s:' + d.id, adminAccessCourse(d.course).title]));
+    add('access', ending.length, 'Course access ends within 14 days', 'Course accesses end within 14 days', names(ending.map(d=>(d.name || '—') + ' (' + adminDate(d.expiresAt) + ')')), '', false, adminTodoFrom(ending.map(d=>adminAccessCourse(d.course).title)), ending.map(d=>['e:' + d.id + ':' + d.expiresAt, adminAccessCourse(d.course).title]));
   }
   // 1-to-1 students: no number. Homework sits on the student's own panel (Farin 2026-11-14).
   if(adminClasses && adminPeople){
@@ -46194,10 +46198,49 @@ function adminTodo(){
   }
   if(adminContacts && adminSeen){
     const c = adminContacts.filter(x=>Number(x.createdAt) > adminSeenAt('contacts'));
-    add('contacts', c.length, 'New contact', 'New contacts', 'Since you last opened Contacts · ' + names(c.map(x=>x.name || '—')), '', false, adminTodoFrom(c.map(x=>adminContactSourceLabel(adminContactDocSource(x)))));
+    add('contacts', c.length, 'New contact', 'New contacts', 'Since you last opened Contacts · ' + names(c.map(x=>x.name || '—')), '', false, adminTodoFrom(c.map(x=>adminContactSourceLabel(adminContactDocSource(x)))), c.map(x=>['t:' + x.id, adminContactSourceLabel(adminContactDocSource(x))]));
   }
   try{ adminMbTodo(add, names, now); }catch(e){}   // Payments + Members (membership, 2026-11-25)
   return out;
+}
+/* Seen sections (Farin 2026-12-01: "when i click on a section on admin panel after that remove the notif number on it"). Each waiting
+   item's id is hashed (adminSeenHash) and stored per section when its page is shown (adminMarkSectionSeen, from renderAdminPage);
+   adminTodoUnseen keeps the items whose hash is not stored. An answered-then-new message, a new payment or a new sign-up has a new id,
+   so its number comes back. Rows without ids (none today) count above the number seen. At most 600 hashes per section. */
+function adminSeenHash(id){
+  let a = 0x811c9dc5, b = 0x9e3779b9; const t = String(id);
+  for(let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 2246822507); }
+  return (a >>> 0).toString(36) + '.' + (b >>> 0).toString(36);
+}
+function adminTodoUnseen(all){
+  const out = {};
+  Object.keys(all).forEach(sec=>{
+    const seen = {}; (adminSeenKeys[sec] || []).forEach(h=>{ seen[h] = 1; });
+    all[sec].forEach(r=>{
+      let n = r.n, items = r.items;
+      if(items){ items = items.filter(i=>!seen[adminSeenHash(i[0])]); n = items.length; }
+      else { const was = Number(adminSeenN[sec + '|' + r.one]); if(was > 0) n = Math.max(0, r.n - was); }
+      if(n <= 0) return;
+      const row = Object.assign({}, r, {n, all:r.n, title:n === 1 ? r.one : r.many});
+      if(items) row.from = adminTodoFrom(items.map(i=>i[1]));
+      if(n < r.n) row.sub = r.n + ' in all' + (r.sub ? ' · ' + r.sub : '');
+      (out[sec] = out[sec] || []).push(row);
+    });
+  });
+  return out;
+}
+function adminTodo(){ return adminTodoUnseen(adminTodoAll()); }
+function adminMarkSectionSeen(sec, all){
+  if(!adminSeen) return;   // admin-seen not read yet: never overwrite what is stored
+  const rows = (all || adminTodoAll())[sec] || [], prev = adminSeenKeys[sec] || [], have = {}, add = [];
+  let changed = false;
+  prev.forEach(h=>{ have[h] = 1; });
+  rows.forEach(r=>{
+    if(r.items) r.items.forEach(i=>{ const h = adminSeenHash(i[0]); if(!have[h]){ have[h] = 1; add.push(h); } });
+    else { const k = sec + '|' + r.one; if(Number(adminSeenN[k]) !== r.n){ adminSeenN[k] = r.n; changed = true; } }
+  });
+  if(add.length){ adminSeenKeys[sec] = prev.concat(add).slice(-600); changed = true; }
+  if(changed) adminSeenSave();
 }
 function adminTodoCount(todo, sec){ return (todo[sec] || []).reduce((n, t)=>n + t.n, 0); }
 function adminTodoHot(todo, sec){ return (todo[sec] || []).some(t=>t.hot); }
@@ -46291,7 +46334,7 @@ function renderAdminHome(todo){
   const live = (adminPeople || []).filter(p=>!p.hidden), now = Date.now(), h = new Date().getHours();
   const hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const day = new Date().toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
-  const sub = total ? total + (total === 1 ? ' thing is' : ' things are') + ' waiting for you.' : loading ? 'Counting what is waiting for you…' : 'Nothing is waiting for you.';
+  const sub = total ? total + (total === 1 ? ' new thing' : ' new things') + ' to check.' : loading ? 'Counting what is new…' : 'Nothing new since you last looked.';
   const num = v=>adminPeople ? v : '…';
   const todoRow = t=>`<button class="ap-todo-row" data-admin-action="ap-go" data-section="${t.sec}" data-filter="${esc(t.filter)}">
       <span class="ap-num${t.hot ? ' hot' : ''}">${t.n}</span>
@@ -46323,7 +46366,7 @@ function renderAdminHome(todo){
     <section class="ap-sec">
       <div class="ap-sh"><span class="ap-eb">Today</span><h2 class="display">To check<span class="dot">.</span></h2></div>
       <div class="ap-todo">${rows.length ? rows.map(todoRow).join('') + (loading ? '<p class="ap-count-line">Still loading some sections…</p>' : '')
-        : loading ? '<p class="ap-empty">Loading…</p>' : `<div class="ap-clear">${ICONS.check}<span>All clear. Nothing is waiting for you.</span></div>`}</div>
+        : loading ? '<p class="ap-empty">Loading…</p>' : `<div class="ap-clear">${ICONS.check}<span>All clear. Nothing new since you last looked.</span></div>`}</div>
     </section>`;
 }
 function renderAdminSectionPage(s, todo){
@@ -46344,7 +46387,9 @@ function renderAdminPage(){
   let html;
   if(!user) html = renderAdminSignIn();
   else {
-    const todo = adminTodo(), s = adminSection(adminTab);
+    const all = adminTodoAll(), s = adminSection(adminTab);
+    if(s) adminMarkSectionSeen(s.key, all);   // an open section's number clears (2026-12-01)
+    const todo = adminTodoUnseen(all);
     if(!s) adminTab = 'home';
     const main = s ? renderAdminSectionPage(s, todo) : renderAdminHome(todo);
     html = `<div class="ap">${renderAdminNav(todo)}<main class="ap-main">${main}</main></div>`;
@@ -47170,7 +47215,7 @@ function bindAdminActions(root){
         });
       } else if(action === 'signout'){
         firebase.auth().signOut().then(()=>{
-          adminContacts = null; adminStudents = null; adminTab = 'home'; adminLoadedFor = ''; adminSeen = null; adminSeenPrev = {}; adminContacted = []; adminUsersFilter = 'all'; adminChats = null; adminChatOpen = null; adminChatsSig = ''; adminChatCleaned = false; adminEditingStudent = null; adminUsers = null; adminUserOpen = null; adminUsersShowHidden = false; adminAccessList = null; adminAccessLast = null; adminReviews = null; adminReviewOpen = null; adminReviewNote = ''; adminWaitlist = null; adminWaitlistError = ''; adminWaitlistFilter = 'all';
+          adminContacts = null; adminStudents = null; adminTab = 'home'; adminLoadedFor = ''; adminSeen = null; adminSeenPrev = {}; adminSeenKeys = {}; adminSeenN = {}; adminContacted = []; adminUsersFilter = 'all'; adminChats = null; adminChatOpen = null; adminChatsSig = ''; adminChatCleaned = false; adminEditingStudent = null; adminUsers = null; adminUserOpen = null; adminUsersShowHidden = false; adminAccessList = null; adminAccessLast = null; adminReviews = null; adminReviewOpen = null; adminReviewNote = ''; adminWaitlist = null; adminWaitlistError = ''; adminWaitlistFilter = 'all';
           renderAdminPage();
         });
       } else if(action === 'tab-users'){
@@ -49296,15 +49341,18 @@ function adminMbBind(root){
   root.querySelectorAll('[data-mb-fb]').forEach(n=>{ n.oninput = ()=>{ adminMbFb[n.dataset.mbFb] = n.value; }; });
 }
 // admin › Home "To check": payments with a receipt (red after a day), memberships ending within 7 days.
+// The last argument names each item ([id, from label]) so the number clears once Farin opened the section (admin seen, 2026-12-01).
 function adminMbTodo(add, names, now){
   if(adminMbPays){
     const pend = adminMbPays.filter(p=>p.status === 'pending'), late = pend.filter(p=>now - (Number(p.submittedAt) || 0) > 86400000).length;
+    const lab = p=>mbPlanName(p.plan) + (p.period === 'year' ? ' yearly' : ' monthly') + (p.app === 'es' ? ' · Spanish app' : '');
     add('payments', pend.length, 'Payment to check', 'Payments to check', late ? late + ' waiting more than a day' : 'Look at the receipt, then Accept or Reject', 'pending', late > 0,
-      adminTodoFrom(pend.map(p=>mbPlanName(p.plan) + (p.period === 'year' ? ' yearly' : ' monthly') + (p.app === 'es' ? ' · Spanish app' : ''))));
+      adminTodoFrom(pend.map(lab)), pend.map(p=>['p:' + p.id, lab(p)]));
   }
   if(adminMbMembers){
     const end = adminMbMembers.filter(m=>Number(m.end) > now && Number(m.end) - now <= MB_WARN_MS);
-    add('members', end.length, 'Membership ends within 7 days', 'Memberships end within 7 days', names(end.map(m=>(m.name || '—') + ' (' + adminDate(m.end) + ')')), 'ending', false, adminTodoFrom(end.map(m=>mbPlanName(m.plan))));
+    add('members', end.length, 'Membership ends within 7 days', 'Memberships end within 7 days', names(end.map(m=>(m.name || '—') + ' (' + adminDate(m.end) + ')')), 'ending', false,
+      adminTodoFrom(end.map(m=>mbPlanName(m.plan))), end.map(m=>['m:' + m.id + ':' + m.end, mbPlanName(m.plan)]));
   }
 }
 /* MEMBERSHIP-END */

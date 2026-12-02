@@ -1836,6 +1836,14 @@
   .rm2-spk-sub{display:block; font-size:11px; font-weight:900; text-transform:uppercase; letter-spacing:.05em; color:rgba(59,35,0,.78);}
   .rm2-spk-title{display:block; margin-top:8px; font-family:'Fredoka',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; font-weight:800; font-size:20px; letter-spacing:-.01em; line-height:1.25;}
   .rm2-spk-line{display:block; margin-top:8px; font-size:13px; font-weight:800; line-height:1.4; color:rgba(59,35,0,.84);}
+  /* the club card the learner has reached (2026-12-02): the current card, so it looks like one (a bit bigger, the inset ring, the
+     shine sweep, "You're here"); its ring is solid and pings like the current step's circle */
+  .rm2-spk-ring-on{border-style:solid; border-width:4px; background:color-mix(in srgb, #FFA53D 22%, var(--bg-elevated)); animation:path-ping 1.8s ease-out infinite;}
+  .rm2-spk-on{z-index:3; overflow:hidden; padding:54px 30px 58px; transform:scale(1.035); animation:rm2-node-pulse 2.6s ease-in-out infinite;
+    box-shadow:var(--clay-shadow), 0 0 0 3px rgba(255,255,255,.55) inset, 0 18px 34px -12px color-mix(in srgb, #FFA53D 55%, transparent);}
+  .rm2-spk-on::before{content:''; position:absolute; top:-65%; left:-45%; width:32%; height:240%; background:linear-gradient(120deg, transparent, rgba(255,255,255,.75), transparent); transform:rotate(16deg); animation:rm2-shine 2.7s ease-in-out infinite; pointer-events:none;}
+  .rm2-spk-on .rm2-spk-title{font-size:21px;}
+  .rm2-spk-here{margin-top:14px; background:#3B2300; color:#fff; font-weight:900; text-transform:uppercase; letter-spacing:.03em; box-shadow:0 4px 10px -3px rgba(0,0,0,.3);}
   /* admin › Speaking clubs: Put a learner in */
   .spk-add{display:flex; flex-direction:column; gap:10px; margin-top:10px; padding:12px; border:1px dashed var(--border); border-radius:16px; background:var(--bg-sunken);}
   .spk-add label{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:var(--ink-soft);}
@@ -11823,6 +11831,7 @@ function planNextStep(includeOptional){
   return plan.steps.find(s=>!planStepDone(plan, s) && (includeOptional || !s.optional)) || null;
 }
 function openRoadmapNode(n){
+  if(spkGateOpen(n)) return;   // the Speaking Club! card in front of it comes first (2026-12-02)
   const nav = (d)=>HANDLERS.nav({dataset:d});
   if(n.type === 'game') return HANDLERS['start-game']({dataset:{kind:n.gameKind||'', setId:n.setId||'', refId:n.refId, goal:n.goal||''}});
   if(n.type === 'starter') return HANDLERS['starter-open']({dataset:{id:n.refId}});
@@ -18085,7 +18094,7 @@ function roadmapBoxOffset(box, el){ return layoutTop(el, box); }
 // left (the page's report seen) the last circle (the report) is the anchor.
 function roadmapBoxHidden(box){
   const pins = box.querySelectorAll('.rm2-seam-ic');
-  const anchor = box.querySelector('.rm2-seam-ic.roadmap-pin-current') || pins[pins.length - 1];
+  const anchor = box.querySelector('.rm2-seam-ic.roadmap-pin-current, .rm2-spk-ring-on') || pins[pins.length - 1];   // a club card the learner reached (2026-12-02)
   return anchor ? Math.max(0, Math.round(roadmapBoxOffset(box, anchor) - 4)) : 0;
 }
 // Size the box to everything from the current card down (its full content minus the hidden part above), so it never scrolls past
@@ -18872,8 +18881,8 @@ function renderRoadmapCard(p){
   function pinFn(idx){
     const isReport = idx === reportIdx;
     const item = isReport ? null : roadmap[idx], checked = isReport ? reportDone : isRoadmapNodeDone(item);
-    const isCurrent = idx === currentIndex;
-    const locked = !checked && currentIndex >= 0 && idx > currentIndex && (isReport || rmRequired(item));
+    const isCurrent = idx === currentIndex && !spkGated(idx);   // a Speaking Club! card waiting in front of it is the current card (2026-12-02)
+    const locked = !checked && currentIndex >= 0 && (idx > currentIndex || spkGated(idx)) && (isReport || rmRequired(item));
     const color = lookOf(item).ring;
     // Real completion (quiz/story finished, or a game) vs. a type that only ever has the manual toggle (session/writing/speaking).
     let action = null, dataAttrs = '', ariaLabel = L('Completed','Tamamlandı','تکمیل‌شده','Completado');
@@ -18908,8 +18917,8 @@ function renderRoadmapCard(p){
     const art = isReport ? null : (cardArt[idx] || null), poster = art && art.poster;
     const isSession = !isReport && item.type === 'session';
     const isGame = !isReport && item.type === 'game';
-    const isCurrent = idx === currentIndex;
-    const locked = !checked && currentIndex >= 0 && idx > currentIndex && (isReport || rmRequired(item));
+    const isCurrent = idx === currentIndex && !spkGated(idx);   // a Speaking Club! card waiting in front of it is the current card (2026-12-02)
+    const locked = !checked && currentIndex >= 0 && (idx > currentIndex || spkGated(idx)) && (isReport || rmRequired(item));
     const look = lookOf(item);
     // Label line: goal · type, plain text (the gold goal pill went with the other card decorations, 2026-11-21).
     let subtitleHtml;
@@ -34417,7 +34426,7 @@ const HANDLERS = {
   // then nothing (the motivational cycle that resumed here is off since 2026-11-19). No render, nothing saved.
   'roadmap-locked'(){
     clearTimeout(charTipTimer); hideCharTip(true);
-    const ms = showCharTip(true, L('Finish the step above first','Önce yukarıdaki adımı bitir','اول مرحله‌ی بالایی را تمام کن','Termina primero el paso de arriba'));
+    const ms = showCharTip(true, spkGateHint() || L('Finish the step above first','Önce yukarıdaki adımı bitir','اول مرحله‌ی بالایی را تمام کن','Termina primero el paso de arriba'));
     charTipTimer = setTimeout(()=>{ hideCharTip(); scheduleCharTips(CHAR_TIP_MOTIV_GAP_MS, true); }, ms || 0);
   },
   // The earlier-cards bar on Home (2026-11-21): opens / folds the finished cards above the current card, no re-render.
@@ -37318,7 +37327,11 @@ if(location.hash !== '#admin'){
    - Roadmap: render-only promo cards (not roadmap nodes: progress, the page report, the Home ring and the games share never see them), in
      front of node 4 and node 8 of each page (the 5th and the 10th card). A page already past both gets one right under its current card
      (the current card stays first in the box, roadmap v4), the first time it is drawn (progress.spk.at). "Not now!" hides that card
-     (progress.spk.no). None while the learner has a seat still to come or a seat request waiting. */
+     (progress.spk.no). None while the learner has a seat still to come or a seat request waiting.
+     The learner answers it (Farin 2026-12-02: "when the card goes on roadmap to the club card dont just pass it, the user has to enter
+     and then they can register or skip it and tghen go to the next card"): once every card above it is done, the club card is the
+     current card ("You're here", spkGate) and the card under it stays locked until the learner opens it and either sends a seat
+     request ("Save my seat!", then spkPendingChat() takes the invitations away) or skips it ("Not now!"). */
 const SPK_APP = LOGIN_APP === 'es' ? 'es' : 'en';
 const SPK_ON = true;
 const SPK_IR_OFFSET_MIN = 210;                          // Iran Standard Time = UTC+3:30, all year
@@ -37828,25 +37841,53 @@ function spkPromoLine(g){
 }
 function spkPromoCardHtml(pos){
   const m = spkInviteMatch(); if(!m) return '';
-  return `<button class="rm2-spk" data-action="spk-invite" data-pos="${pos}">
+  const on = pos === spkGate.idx;
+  return `<button class="rm2-spk${on ? ' rm2-spk-on' : ''}" data-action="spk-invite" data-pos="${pos}">
     <span class="rm2-spk-sub">${esc(L('Optional · live speaking','İsteğe bağlı · canlı konuşma','اختیاری · مکالمه‌ی زنده','Opcional · conversación en directo'))}</span>
     <span class="rm2-spk-title">${esc(L('Speaking Club!','Konuşma Kulübü!','باشگاه مکالمه!','¡Club de conversación!'))}</span>
     <span class="rm2-spk-line" data-spk-line="1">${esc(spkPromoLine(m.g))}</span>
+    ${on ? `<span class="pill rm2-spk-here">${esc(L("You're here",'Buradasın','اینجایی','Estás aquí'))}</span>` : ''}
   </button>`;
 }
+// The club card the learner has reached (Farin 2026-12-02, see the header): spkRoadmapSeq sets it on every roadmap draw, before the
+// pins and cards are drawn. idx = the node the club card stands in front of when that node is the current one (else -1); len = the
+// count spkPromoSpots was given, so spkGateOpen asks the same question outside a draw.
+const spkGate = {key:'', idx:-1, len:null};
+// The roadmap's pin and card: the node behind the club card is locked and not current (the club card is).
+function spkGated(idx){ return SPK_ON && spkGate.idx >= 0 && idx === spkGate.idx; }
+// The locked-card hint while a club card waits: say which card to open.
+function spkGateHint(){
+  return SPK_ON && spkGate.idx >= 0 && state.view === 'dashboard'
+    ? L('Open the Speaking Club! card first','Önce Konuşma Kulübü! kartını aç','اول کارت «باشگاه مکالمه!» را باز کن','Abre primero la tarjeta ¡Club de conversación!') : '';
+}
+// openRoadmapNode (the Today plan, a phone notification): the current card behind a club card opens the club card instead.
+function spkGateOpen(n){
+  if(!SPK_ON || !n) return false;
+  const rm = currentRoadmap(), id = roadmapNodeId(n), i = rm.findIndex(x=>roadmapNodeId(x) === id);
+  const cur = rm.findIndex(x=>rmRequired(x) && !isRoadmapNodeDone(x));
+  if(i < 0 || i !== cur) return false;
+  const key = roadmapLevelKey(), len = spkGate.key === key && spkGate.len != null ? spkGate.len : rm.length;
+  if(spkPromoSpots(len, cur).indexOf(cur) < 0 || !spkInviteMatch()) return false;
+  go('spk-invite', {k:key, pos:cur});
+  return true;
+}
 // Wraps the roadmap's pin / card / after functions for stackedRoadmap(): promo cards go between the nodes. Their seam ring is not a
-// .rm2-seam-ic, so every lookup of the circles by node index (runRoadmapAdvance, roadmapBoxHidden) stays as it was, and the box still
-// opens with the current card at its top. A promo is seen as one of the following cards, under the current one. afterFn (the
-// membership invitation, 2026-11-25) gets the real node index back.
+// .rm2-seam-ic, so every lookup of the circles by node index (runRoadmapAdvance) stays as it was. A promo is seen as one of the
+// following cards, under the current one, until the learner reaches it: then it is the current card (spkGate), its ring is the box's
+// anchor (roadmapBoxHidden: .rm2-spk-ring-on), and the box opens with it at its top. afterFn (the membership invitation,
+// 2026-11-25) gets the real node index back.
 function spkRoadmapSeq(count, currentIndex, pinFn, cardFn, staggerFrom, afterFn){
   if(SPK_ON) queueFx(spkRefresh);
   const spots = spkPromoSpots(count - 1, currentIndex), seq = [];
+  spkGate.key = roadmapLevelKey() || ''; spkGate.len = count - 1;
+  spkGate.idx = currentIndex >= 0 && spots.indexOf(currentIndex) >= 0 && spkInviteMatch() ? currentIndex : -1;
   for(let i = 0; i < count; i++){ if(spots.indexOf(i) >= 0) seq.push(-1 - i); seq.push(i); }
+  const from = spkGate.idx >= 0 && staggerFrom === spkGate.idx ? -1 - spkGate.idx : staggerFrom;
   return {n:seq.length,
-    pin:k=>seq[k] < 0 ? '<span class="rm2-spk-ring" aria-hidden="true"></span>' : pinFn(seq[k]),
+    pin:k=>seq[k] < 0 ? `<span class="rm2-spk-ring${-1 - seq[k] === spkGate.idx ? ' rm2-spk-ring-on' : ''}" aria-hidden="true"></span>` : pinFn(seq[k]),
     card:k=>seq[k] < 0 ? spkPromoCardHtml(-1 - seq[k]) : cardFn(seq[k]),
     after:typeof afterFn === 'function' ? k=>seq[k] < 0 ? '' : afterFn(seq[k]) : afterFn,
-    from:Math.max(0, seq.indexOf(staggerFrom))};
+    from:Math.max(0, seq.indexOf(from))};
 }
 function spkPaintPromos(){ const m = spkInviteMatch(); if(!m) return; document.querySelectorAll('.rm2-spk [data-spk-line]').forEach(el=>{ el.textContent = spkPromoLine(m.g); }); }
 // After a screen draws: read the seats (at most once a minute) and the account key, then repaint if something changed. On Home only

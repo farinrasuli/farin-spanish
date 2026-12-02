@@ -21,7 +21,7 @@
 (function(){
 'use strict';
 if(window.MiniRadio) return;
-var W = window, D = document, VERSION = '0.6.0', ABORT = {abort:true}, G = null;
+var W = window, D = document, VERSION = '0.6.1', ABORT = {abort:true}, G = null;
 var MARK = 0.68;   // where the station sits on the dial (0..1)
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -338,7 +338,9 @@ async function parts(){
     await hearRange(a, b, p === 0 ? IDENT[G.lang] : null);
     live();
     card.end();
-    if(card.caught()){ G.caught++; if(card.clean()) G.clean++; await wait(700); }
+    // 0.6.1 (2026-12-02): only a clean live catch (no decoy tapped first) counts toward the gold dial and the sharp sign-off; random
+    // taps still finish the show but no longer win it (Games 2.0 rule: a bot that taps at random finishes, never golds)
+    if(card.caught()){ if(card.clean()){ G.caught++; G.clean++; } await wait(700); }
     else await checkin(p, card.out());
     dotsPaint(p + 1);
     if(p < ep.parts.length - 1){ sting(); roomGap(2600); await wait(700); }
@@ -348,7 +350,7 @@ function liveCards(p){
   var g = G, ep = g.ep, ci = ep.checkins[p], a = ep.parts[p][0], b = ep.parts[p][1];
   var re = wordRe(ci.word), lines = [];
   for(var i = a; i <= b; i++) if(re.test(String(ep.lines[i].text || ''))) lines.push(i);
-  var tiles = shuffle([ci.word].concat(ci.decoys)), open = false, shut = null, caught = false, clean = true, out = [];
+  var tiles = shuffle([ci.word].concat(ci.decoys)), open = false, shut = null, caught = false, clean = true, out = [], early = 0;
   var slow = ep.level === 'A1' || ep.level === 'A2';
   var row = el('div', 'mr-cards', '<p class="mr-cardcue" dir="' + dir() + '">' + esc(U('catchIt')) + '</p><div class="mr-cardrow">' + tiles.map(function(w){ return '<button type="button" class="mr-tile mr-card-live" data-w="' + esc(w) + '" lang="' + G.lang + '">' + esc(w) + '</button>'; }).join('') + '</div>');
   G.area.insertBefore(row, G.area.firstChild);
@@ -369,6 +371,14 @@ function liveCards(p){
         var gl = ep.gloss && ep.gloss[ci.word]; if(gl && g.ui !== g.lang) t.insertAdjacentHTML('beforeend', '<small dir="' + dir() + '">' + esc(gl) + '</small>');
         row.querySelectorAll('.mr-card-live').forEach(function(x){ x.disabled = true; });
       } else {
+        // 0.6.1: the first early tap wiggles ("wait for it"); a second one in the same part ends the live catch, and the question after
+        // the part asks for the word instead (nothing is lost, the catch just has to be honest)
+        if(++early >= 2){
+          clean = false; crackle(300);
+          row.querySelectorAll('.mr-card-live').forEach(function(x){ x.disabled = true; });
+          if(!RM() && row.animate) row.animate([{opacity:1, transform:'none'}, {opacity:0, transform:'translateY(12px)'}], {duration:320, fill:'forwards', easing:'ease-in'});
+          return;
+        }
         sfx('flip'); shake(t);
         cue.textContent = U('waitIt'); clearTimeout(cueT); cueT = setTimeout(function(){ if(cue.isConnected) cue.textContent = U('catchIt'); }, 5000);   // a caption lasts at most 5 s
       }
@@ -551,8 +561,19 @@ function loadArt(appRoot){
   var base = (appRoot || '') + 'games/mini-radio/art/';
   return fetch(base + 'manifest.json', {cache:'no-cache'}).then(function(r){ return r.ok ? r.json() : null; }).then(function(m){
     if(!m || !m.ready) return null;
-    return validArt({body:base + m.body, knob:base + m.knob, sill:m.sill ? base + m.sill : null, layout:m.layout});
+    var a = validArt({body:base + m.body, knob:base + m.knob, sill:m.sill ? base + m.sill : null, layout:m.layout});
+    return a ? warmArt(a).then(function(){ return a; }) : null;
   }).catch(function(){ return null; });
+}
+// 0.6.1 (2026-12-02, Farin: "smoother"): the sill, radio and knob pictures are fetched and decoded before the scene is drawn (2 s at most),
+// so the room never pops in piece by piece. The app calls loadArt while the poster shows, so this wait is usually already over.
+function warmArt(a){
+  return new Promise(function(ok){
+    var list = [a.sill, a.body, a.knob].filter(Boolean), n = list.length, t = setTimeout(ok, 2000);
+    var one = function(){ if(--n <= 0){ clearTimeout(t); ok(); } };
+    if(!n){ clearTimeout(t); return ok(); }
+    list.forEach(function(u){ var im = new Image(); im.decoding = 'async'; im.onload = im.onerror = function(){ if(im.decode) im.decode().then(one, one); else one(); }; im.src = u; });
+  });
 }
 W.MiniRadio = {version:VERSION, start:start, loadArt:loadArt, UI:UI, IDENT:IDENT, SIGN:SIGN,
   debug:{status:function(){ var s = G ? G.status : null; if(!s) return null; var o = {}; for(var k in s) o[k] = typeof s[k] === 'function' ? s[k]() : s[k]; o.playing = !!G.playing; return o; }, game:function(){ return G; }}};

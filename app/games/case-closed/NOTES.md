@@ -46,3 +46,14 @@ Not wired into either app file yet.
 - Art (GPU agent): plates, detail layers, portraits, evidence cards, cold-open + truth panels for every opener (`art/manifest.json` lists every id).
 - farin-lxd: Q18 chip words not shown before step 8 in A1/A2 (+ C1 ES "revisar el nudo"), A1 ES keyWords still English, A2 EN "why" chip vs ES "grabar el nombre de su padre" (ep-lint.mjs output).
 - TTS owner: clips for every content line (+ `lines`).
+
+## 0.3.1 (2026-12-02, farin-26; Farin: "work on games for being smoother better, more interesting")
+- **Pictures in play order:** `warm(data, appRoot, max)` (also `CaseClosed.warm`) fetches the episode's plates two at a time in the order the
+  learner meets them (cold open, opening plate, faces, views, truth panels, then the rattled / open faces). The app calls it with max 4 while
+  the poster shows (`g2Prep`); `start()` queues the rest. Each file once per session; no decoded picture is held.
+- **The cold open** starts its 3 s once its panel is painted (`picReady`, 2 s at most); the opening plate fades in decoded (1.5 s at most).
+- **Take the case after the first line:** the other opening lines keep running in the dock; Take lets the one on screen go. Play -> Take:
+  A1 about 7 s (was about 11.6 s), C1 about 10 s (was about 30 s).
+- **The Case board answers a tap** (`openBoardPeek`): evidence shows its fact with a speaker (as in the bag), a person shows every line they
+  told you (a broken one struck through, with what they said after), a card with nothing yet just rings (`shim`). Nothing is scored.
+- **The tell** (A1-B1, not Brave): while a line that will later break is typed, the speaker's face slips to `pt-<id>-rattled` for 0.7 s.

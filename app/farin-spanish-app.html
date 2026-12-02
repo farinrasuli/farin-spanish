@@ -17092,6 +17092,7 @@ function render(){
   try{ maybeShowPageKept(); }catch(e){}
   // Home opens at the top, the roadmap box scrolled to the current card (Farin 2026-11-21). Once per render, never on a scroll.
   if(state.view === 'dashboard' && !ui.rmScrollBusy) requestAnimationFrame(()=>{ if(!ui.rmScrollBusy) roadmapSettleHome(false); });
+  if(state.view === 'dashboard') gameWarmSoon();   // the next step is a game: its files arrive while Home is idle (2026-12-02)
 }
 function langToggle(){
   // 2026-10-27 (Farin): one language control in the header = the learning language's flag + the interface language code.
@@ -33443,7 +33444,7 @@ const THEATRE_QUICK = ['match','build','cross','order','desk','spell','bingo','h
 const THEATRE_QUICK_VIEWS = THEATRE_QUICK.map(k=>'game-' + k);
 const THEATRE_KINDS = ['path','chores','mystery','radio'].concat(THEATRE_QUICK);
 const THEATRE_VIEWS = ['game-path','game-yc','game-chores-building','game-chores-room','game-mystery','game-v2'].concat(THEATRE_QUICK_VIEWS);
-const THEATRE_VER = '32';   // 32: Build It + Magic Words in their 9:16 3D rooms (build-full / spell-full), the 3D lighthouse (-hf, new tier lines, opaque unpainted ghost over the bench model) and doors (-hf), the 3D medallion, plaque and garden (2026-11-26); 31: the 9:16 3D rooms for nine worlds (plate *-full.webp, fit, people / Captain re-placed, Word Rush's porthole fog, the end over the booth full screen) (2026-11-26); 30: full-page art (Theatre 1.4: posters cover the screen with <kind>-full.webp, worlds edge to edge, w.fit) (2026-11-26); 29: Passport Desk in the 3D booth (officer in the window, traveller on the pier, desk-booth ?v=hf1) (2026-11-26); 28: the 3D posters of the quick games and Mini Radio (games/posters/<kind>-3d.webp), cards ?v=3 (2026-11-26); 27: Captain in 3D (spots moved, the café spots back; 2026-11-26); 26: card posters with ?v= in skins.js (2026-11-26); 25: Passport Desk's 3D poster (games/posters/desk-3d.webp) and the new 3D roadmap cards (Open House / Harbour Files posters: GAMES_VER 13); 24: Order Up!'s 3D poster (games/posters/order-3d.webp); 23: Order Up! full-body 3D cast + café plate (Higgsfield, farin-e9), world.css v2; 22: Order Up! cozy pass (skins.js order: wood panel, warm glow, café sounds, world.css; 2026-11-25); 21: Magic Words v2 (the hall of doors: skins.js spell world, plate mw-hall, bed, wide plate as the sides); 20: Story Hunt's wide opening / closing shot, Word Rush's end beat in the band + short-screen fit + clean card pile, Theatre 1.2.5; 19: worlds art (Story Hunt strip, Word Rush porthole, Mini Cross + Build It posters, Order Up! re-rolls, traveller 1), Theatre 1.2.4; 18: Passport Desk re-review (captions on the art, the HUD strip, the end over the booth, the horn, Theatre.quiet), Theatre 1.2.3; 17: text direction in the fa UI (Latin-script lines left to right), the companion line clear of x; 16: Games 2.0 step 5 part 4 (sound spots: gulls + the library clock; Passport Desk's traveller behind the booth counter; Trap Dash lanes); 15: Games 2.0 step 4 (Brave switch, boss beat, Captain); 14: the world art wiring + Sam's balloon waits for his picture (2026-11-16)
+const THEATRE_VER = '33';   // 33: smoother start: the poster waits for its picture, no hidden 4:5 plate download, Play dissolves into the drawn game (2026-12-02); was   // 32: Build It + Magic Words in their 9:16 3D rooms (build-full / spell-full), the 3D lighthouse (-hf, new tier lines, opaque unpainted ghost over the bench model) and doors (-hf), the 3D medallion, plaque and garden (2026-11-26); 31: the 9:16 3D rooms for nine worlds (plate *-full.webp, fit, people / Captain re-placed, Word Rush's porthole fog, the end over the booth full screen) (2026-11-26); 30: full-page art (Theatre 1.4: posters cover the screen with <kind>-full.webp, worlds edge to edge, w.fit) (2026-11-26); 29: Passport Desk in the 3D booth (officer in the window, traveller on the pier, desk-booth ?v=hf1) (2026-11-26); 28: the 3D posters of the quick games and Mini Radio (games/posters/<kind>-3d.webp), cards ?v=3 (2026-11-26); 27: Captain in 3D (spots moved, the café spots back; 2026-11-26); 26: card posters with ?v= in skins.js (2026-11-26); 25: Passport Desk's 3D poster (games/posters/desk-3d.webp) and the new 3D roadmap cards (Open House / Harbour Files posters: GAMES_VER 13); 24: Order Up!'s 3D poster (games/posters/order-3d.webp); 23: Order Up! full-body 3D cast + café plate (Higgsfield, farin-e9), world.css v2; 22: Order Up! cozy pass (skins.js order: wood panel, warm glow, café sounds, world.css; 2026-11-25); 21: Magic Words v2 (the hall of doors: skins.js spell world, plate mw-hall, bed, wide plate as the sides); 20: Story Hunt's wide opening / closing shot, Word Rush's end beat in the band + short-screen fit + clean card pile, Theatre 1.2.5; 19: worlds art (Story Hunt strip, Word Rush porthole, Mini Cross + Build It posters, Order Up! re-rolls, traveller 1), Theatre 1.2.4; 18: Passport Desk re-review (captions on the art, the HUD strip, the end over the booth, the horn, Theatre.quiet), Theatre 1.2.3; 17: text direction in the fa UI (Latin-script lines left to right), the companion line clear of x; 16: Games 2.0 step 5 part 4 (sound spots: gulls + the library clock; Passport Desk's traveller behind the booth counter; Trap Dash lanes); 15: Games 2.0 step 4 (Brave switch, boss beat, Captain); 14: the world art wiring + Sam's balloon waits for his picture (2026-11-16)
 // World Kit switch (worlds SPEC 4.14): one flag per quick game, on once its art and checks pass (Farin 11-10: switch on what is done).
 // ?worlds=1 previews every world in this browser (?worlds=0 switches the preview off). Off = the game plays over its poster's soft backdrop.
 // 2026-11-15 World Kit v1 live: Order Up!, Word Bingo, Mini Cross, Build It, Say It Back (their plates and props passed art QC). Passport Desk waits
@@ -33688,6 +33689,40 @@ function theatreLoad(){
   }
   return theatreLoading;
 }
+// Smoother start (2026-12-02, Farin: "work on games for being smoother"): when the learner's next roadmap step is a game, the files its
+// poster needs (the Theatre, that game's engine / album and its full-page poster) are fetched quietly 4 s after Home settles, at low
+// priority. They land in the service worker's cache, so the tap opens the poster without the download wait. Nothing runs; only the next
+// step's game; each file once per session; nothing on Data Saver or when the files are already loaded.
+let gameWarmTimer = null;
+const gameWarmed = {};
+function gameWarmSoon(){
+  clearTimeout(gameWarmTimer);
+  // never while a game is open: a quick game's poster shows over Home (the view is still the dashboard) and must keep the line to itself
+  gameWarmTimer = setTimeout(()=>{ if(state.view === 'dashboard' && !document.hidden && !(window.Theatre && Theatre.isOpen())) try{ gameWarm(currentRoadmapNode()); }catch(e){} }, 4000);
+}
+function gameWarm(n){
+  if(!n || n.type !== 'game' || !THEATRE_KINDS.includes(n.gameKind) || state.courseReturn) return;
+  try{ if(navigator.connection && navigator.connection.saveData) return; }catch(e){}
+  const kind = n.gameKind, tv = '?v=' + THEATRE_VER, gv = '?v=' + GAMES_VER, yv = '?v=' + YC_VER, urls = [];
+  if(!window.Theatre) ['theatre.css', 'content.js', 'skins.js', 'theatre.js'].forEach(f=>urls.push('games/theatre/' + f + tv));
+  if(kind === 'path'){
+    if(!ycEligible(n.refId)) return;
+    if(!window.YourCall) urls.push('games/your-call/your-call.css' + yv, 'games/your-call/content-' + ycSide() + '.js' + yv, 'games/your-call/your-call.js' + yv);
+    const lv = ycAlbumLevelOf(n.refId);
+    if(lv !== 'A1' && YC_ALBUM_FILES[lv] && !ycAlbum(lv)) urls.push('games/your-call/' + YC_ALBUM_FILES[lv] + yv);
+  } else if(G2_KINDS.includes(kind)){
+    if(!g2Applies(kind)) return;
+    const dir = {chores:'cozy-chores', mystery:'case-closed', radio:'mini-radio'}[kind], files = {chores:['chores.css', 'engine.js'], mystery:['case.css', 'engine.js'], radio:['radio.css', 'radio.js']}[kind];
+    if(!g2Loading[dir]) files.forEach(f=>urls.push('games/' + dir + '/' + f + gv));
+    urls.push('games/posters/' + kind + '-full.webp');
+  } else urls.push('games/posters/' + kind + '-full.webp');
+  urls.forEach(u=>{
+    if(gameWarmed[u]) return;
+    gameWarmed[u] = 1;
+    if(/\.webp$/.test(u)){ const im = new Image(); try{ im.fetchPriority = 'low'; }catch(e){} im.decoding = 'async'; im.src = u; }
+    else fetch(u, {priority:'low', credentials:'same-origin'}).catch(()=>{ delete gameWarmed[u]; });
+  });
+}
 function theatreGate(el, handler){
   const ds = (el && el.dataset) || {};
   // No Theatre: inside a course lesson (courseOpenStep needs the game open synchronously), when one is already open,
@@ -33734,6 +33769,7 @@ function theatreOpen(el, kind, play, handler){
   const ds = (el && el.dataset) || {}, quick = THEATRE_QUICK.includes(kind);
   const from = (el && el.isConnected && el.getBoundingClientRect) ? el.getBoundingClientRect() : null;
   hideCharTip(true); gcBubble = null;
+  clearTimeout(gameWarmTimer);   // a game opens: Home's quiet fetch of the next step's game waits (2026-12-02)
   const cover = document.createElement('div');
   cover.style.cssText = 'position:fixed;inset:0;z-index:85;background:#f6f1e7;';
   document.body.appendChild(cover);
@@ -33748,7 +33784,7 @@ function theatreOpen(el, kind, play, handler){
     app:{lang:LANG, name:(state.profile && state.profile.name) || '', level:(kind === 'chores' || quick) ? '' : ((yx && yx.level) || (state.profile && state.profile.level) || ''), gameName:gameDisplayName(kind),   // yx.level: the Your Call album's own level on the shelf
       view:()=>state.view, muted:()=>sfxMuted, setMuted:m=>{ sfxMuted = !!m; localStorage.setItem('farinSfxMuted', m ? '1' : '0'); }},
     onPlay:(info)=>{ if(!info || info.poster) seen[kind] = 1; play(); },   // no art yet = no poster shown, not "seen"
-    onExit:theatreGameExit}, yx)))))
+    onExit:theatreGameExit}, yx)), g2Prefetch(kind, ds, handler))))   // the poster is up: its game loads behind it (2026-12-02)
   .catch(()=>{ waitBuddyHide(); cover.remove(); play(); });
   return true;
 }
@@ -33783,7 +33819,7 @@ function theatreExit(){
    their nodes, Cozy Chores and Case Closed play the old way. Set GAMES_V2_LIVE.radio / .mystery / .chores to true (both apps) to put that game live; bump GAMES_VER
    whenever a games/ engine changes. (var, not const: SHELF_GAMES reads the flag earlier in the file.) */
 // (GAMES_V2_LIVE, the per-game switch, is declared above SHELF_GAMES)
-var GAMES_VER = '21';   // 21: Open House 0.7.0 (every object back in its place on the 3D art at all bands, what can be touched glows from the start, a tap on an empty spot shows where to go, hints at 6 / 18 / 35 s, taps queue, the next triangle under the bubble, ask cards fit a phone, Captain + bed cut-outs cleaned ?v=oh7) (2026-12-02); 20: the games' town is FEtown (Harbour Files content + engine fallback, 2026-11-27); 19: Open House in 3D (the redrawn rooms + 193 cut-outs under the same names, manifest ?v=hf2, 51 layers re-boxed, the cake on the new turntable, the machine door under Ollie) (2026-11-26); 18: Harbour Files redrawn in 3D (manifest -> *-hf.webp, two find boxes moved, 2026-11-26); 17: Open House full page (the scene as wide as the column, up under the polaroid strip, no panel outline; the dock takes the rest) (2026-11-26); 16: 3D portraits in Open House and Harbour Files (manifest ?v=hf1), the Red Suitcase painterly panels (2026-11-26); 15: Captain in 3D, pinned to his box's floor in Open House (chores.css, 2026-11-26); 14: Open House 0.6.2 (the free line's microphone: no lost taps, tap to stop, says why, 2026-11-26); 13: the 3D Open House and Harbour Files posters (games/posters/chores.webp, mystery.webp, Higgsfield 2026-11-26); 12: Open House 0.6.1 (the ask chips' pictures contained, 2026-11-19); 11: Games 2.0 phase 1 for Harbour Files / Open House / Mini Radio (2026-11-16)
+var GAMES_VER = '22';   // 22: smoother start (2026-12-02): Harbour Files 0.3.1 (pictures in play order, Take the case after the first line, the Case board answers a tap, the tell) and Mini Radio 0.6.1 (the room decoded before it is drawn, an honest live catch); was 21:   // 21: Open House 0.7.0 (every object back in its place on the 3D art at all bands, what can be touched glows from the start, a tap on an empty spot shows where to go, hints at 6 / 18 / 35 s, taps queue, the next triangle under the bubble, ask cards fit a phone, Captain + bed cut-outs cleaned ?v=oh7) (2026-12-02); 20: the games' town is FEtown (Harbour Files content + engine fallback, 2026-11-27); 19: Open House in 3D (the redrawn rooms + 193 cut-outs under the same names, manifest ?v=hf2, 51 layers re-boxed, the cake on the new turntable, the machine door under Ollie) (2026-11-26); 18: Harbour Files redrawn in 3D (manifest -> *-hf.webp, two find boxes moved, 2026-11-26); 17: Open House full page (the scene as wide as the column, up under the polaroid strip, no panel outline; the dock takes the rest) (2026-11-26); 16: 3D portraits in Open House and Harbour Files (manifest ?v=hf1), the Red Suitcase painterly panels (2026-11-26); 15: Captain in 3D, pinned to his box's floor in Open House (chores.css, 2026-11-26); 14: Open House 0.6.2 (the free line's microphone: no lost taps, tap to stop, says why, 2026-11-26); 13: the 3D Open House and Harbour Files posters (games/posters/chores.webp, mystery.webp, Higgsfield 2026-11-26); 12: Open House 0.6.1 (the ask chips' pictures contained, 2026-11-19); 11: Games 2.0 phase 1 for Harbour Files / Open House / Mini Radio (2026-11-16)
 var g2Flag = null, g2Game = null, g2KeepNow = null, g2Pending = null;
 var G2_KINDS = ['chores', 'mystery', 'radio'];
 var G2_COZY = {A1:'movein', A2:'cake', B1:'bouquet', B2:'laundry', C1:'party'};   // the anchor project per level (Cozy GDD 0)
@@ -33878,11 +33914,15 @@ function caseExtra(ds, handler){
   return g2PosterArt('mystery').then(x=>(x.poster && lv) ? Object.assign(x, {level:lv}) : x);
 }
 function g2PosterArt(kind){
-  const art = 'games/posters/' + kind + '.webp?v=' + GAMES_VER;
+  const art = 'games/posters/' + kind + '.webp?v=' + GAMES_VER, full = 'games/posters/' + kind + '-full.webp';   // full: the 9:16 full-page poster (2026-11-26)
+  // the picture the poster really shows is the full one: that is the one fetched while the cover shows (2026-12-02; it used to wait up to
+  // 2.5 s for the 4:5 art the full-page layout never shows, then fetch the full one). No full picture = the 4:5 art, as before.
   return new Promise(res=>{
     const im = new Image(); let t = null;
-    const ok = ()=>{ clearTimeout(t); res({poster:{art, artReady:true, full:'games/posters/' + kind + '-full.webp'}}); }, no = ()=>{ clearTimeout(t); res({}); };   // full: the 9:16 full-page poster (2026-11-26)
-    im.onload = ok; im.onerror = no; t = setTimeout(ok, 2500); im.src = art;
+    const ok = ()=>{ clearTimeout(t); res({poster:{art, artReady:true, full}}); }, no = ()=>{ clearTimeout(t); res({}); };
+    im.onload = ok; t = setTimeout(ok, 2500);
+    im.onerror = ()=>{ im.onerror = no; im.src = art; };
+    im.src = full;
   });
 }
 // Cozy v1 shelf: a room counts once it was tidied at some level
@@ -33954,6 +33994,42 @@ function radioEpisodeFor(refId, free, level){
 }
 function renderGameV2(){ return (window.Theatre && Theatre.isOpen()) ? '<div></div>' : '<div id="g2-box" style="position:fixed;inset:0;z-index:45;background:#fbf4e8">' + waitBuddyHtml('game') + '</div>'; }   // the box only when the Theatre could not open
 // start-game / shelf-play for a games-v2 kind (the Theatre is already open: theatreGate ran first). Any load failure: the old game.
+// Smoother start (2026-12-02, Farin: "work on games for being smoother"): a games-v2 card loads its game while the poster shows (engine
+// files, the episode / project data and, in Harbour Files and Mini Radio, the first pictures), so Play turns into a drawn game instead of
+// a wait on an empty stage. One prepared game at a time, keyed by the card; g2Start takes it. A failed load is forgotten, so g2Start
+// simply tries again (and falls back to the old game as before). The choice of episode / project is the one g2Start always made.
+let g2Pre = null;
+function g2PrepKey(ds){ return [ds.kind, ds.refId || '', ds.free ? 1 : 0, ds.shelf ? 1 : 0].join('|'); }
+function g2Prep(ds){
+  const key = g2PrepKey(ds);
+  if(g2Pre && g2Pre.key === key) return g2Pre.p;
+  const kind = ds.kind, free = !!ds.free;
+  const level = (!free && (/-(A1|A2|B1|B2|C1)-/.exec(String(ds.refId || '')) || [])[1]) || (state.profile && state.profile.level) || 'A1';
+  let p;
+  if(kind === 'chores'){
+    const project = free ? cozyShelfProject() : cozyProjectFor(ds.refId, level);   // the card's own project (2026-11-30)
+    p = !project ? Promise.reject(new Error('no delivered cozy project')) : g2LoadFiles('cozy-chores', ['chores.css', 'engine.js']).then(()=>CozyChores.load({appRoot:'', project})).then(data=>({project, data}));
+  } else if(kind === 'mystery'){
+    p = g2LoadFiles('case-closed', ['case.css', 'engine.js']).then(()=>{
+        const episode = free ? caseShelfEpisode() : (caseEpisodeForStep(ds.refId) || CaseClosed.episodeFor(level, g2Host('mystery').loadCases()));
+        if(!episode) throw new Error('no solved case for the shelf');
+        return CaseClosed.load({appRoot:'', episode}); })
+      .then(data=>{ try{ if(CaseClosed.warm) CaseClosed.warm(data, '', 4); }catch(e){} return {data}; });   // its first 4 pictures, in play order (the rest when it starts)
+  } else if(kind === 'radio'){
+    const ep = radioEpisodeFor(ds.refId, free, level);
+    p = ep ? g2LoadFiles('mini-radio', ['radio.css', 'radio.js']).then(()=>MiniRadio.loadArt('')).then(art=>({ep, art})) : Promise.reject(new Error('no radio episode'));
+  } else p = Promise.reject(new Error('not a games-v2 kind: ' + kind));
+  const pre = g2Pre = {key, p:p.catch(e=>{ if(g2Pre === pre) g2Pre = null; throw e; })};
+  pre.p.catch(()=>{});   // a prefetch nobody waits for (the learner left the poster) reports nothing
+  return pre.p;
+}
+// theatreOpen: start loading the game behind the poster (never throws; the shelf starts its game as g2Start's shelf call does)
+function g2Prefetch(kind, ds, handler){
+  if(!G2_KINDS.includes(kind) || !g2Applies(kind)) return;
+  const d = (handler === 'shelf-play' || ds.free) ? {kind, refId:'shelf-' + kind, free:'1', shelf:'1'} : Object.assign({}, ds, {kind});
+  g2Pre = null;   // each poster prepares afresh: a card the learner backed out of earlier may now open another episode / project
+  try{ g2Prep(d); }catch(e){}
+}
 function g2Start(ds){
   const kind = ds.kind, free = !!ds.free;
   // the step's own level (refId), not the profile's: a step keeps its chapter after a level change (UI0ejg05)
@@ -33971,27 +34047,24 @@ function g2Start(ds){
     if(set) go('game-match', {round:buildMatchRound(set), refId:ds.refId, goal:ds.goal || '', free, shelf:!!ds.shelf, fallbackFrom:'radio'});
     else theatreExit();
   };
-  let prep;
-  if(kind === 'chores'){
-    const project = free ? cozyShelfProject() : cozyProjectFor(ds.refId, level), host = g2Host('chores');   // the card's own project (2026-11-30)
-    prep = !project ? Promise.reject(new Error('no delivered cozy project')) : g2LoadFiles('cozy-chores', ['chores.css', 'engine.js']).then(()=>CozyChores.load({appRoot:'', project}))
-      .then(data=>box=>CozyChores.start({root:box, data, lang, ui, band:level, name, host, resume:!!CozyChores.savedRound(host, project), moreLater:tbcLater,
-        onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit}));
-  } else if(kind === 'mystery'){
-    const host = g2Host('mystery');
-    prep = g2LoadFiles('case-closed', ['case.css', 'engine.js']).then(()=>{
-        const episode = free ? caseShelfEpisode() : (caseEpisodeForStep(ds.refId) || CaseClosed.episodeFor(level, host.loadCases()));
-        if(!episode) throw new Error('no solved case for the shelf');
-        return CaseClosed.load({appRoot:'', episode}); })
-      .then(data=>box=>CaseClosed.start({root:box, data, lang, ui, name, host, resume:!!CaseClosed.savedRound(host, data.stage.id), moreLater:tbcLater,
-        onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit}));
-  } else {
-    const ep = radioEpisodeFor(ds.refId, free, level), host = g2Host('radio', !!(ep && ep.kind === 'story'));
-    prep = ep ? g2LoadFiles('mini-radio', ['radio.css', 'radio.js']).then(()=>MiniRadio.loadArt(''))
-      .then(art=>box=>MiniRadio.start({root:box, episode:ep, art, lang, ui, host, replay:free, moreLater:tbcLater,
-        onDone:st=>{ const k = g2KeepNow; done({perfect:!!(st && st.perfect), keep:k ? {text:k.word, say:k.word, note:[k.meaning, k.title].filter(Boolean).join(' · ')} : null}); },
-        onLeave:theatreExit})) : Promise.reject(new Error('no radio episode'));
-  }
+  // the files and data come from g2Prep: usually already loaded while the poster showed (2026-12-02)
+  const prep = g2Prep(ds).then(r=>{
+    if(g2Pre && g2Pre.key === g2PrepKey(ds)) g2Pre = null;   // taken: the next start of this card prepares afresh (its episode / project may move on)
+    if(kind === 'chores'){
+      const host = g2Host('chores');
+      return box=>CozyChores.start({root:box, data:r.data, lang, ui, band:level, name, host, resume:!!CozyChores.savedRound(host, r.project), moreLater:tbcLater,
+        onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit});
+    }
+    if(kind === 'mystery'){
+      const host = g2Host('mystery'), data = r.data;
+      return box=>CaseClosed.start({root:box, data, lang, ui, name, host, resume:!!CaseClosed.savedRound(host, data.stage.id), moreLater:tbcLater,
+        onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit});
+    }
+    const ep = r.ep, host = g2Host('radio', !!(ep && ep.kind === 'story'));
+    return box=>MiniRadio.start({root:box, episode:ep, art:r.art, lang, ui, host, replay:free, moreLater:tbcLater,
+      onDone:st=>{ const k = g2KeepNow; done({perfect:!!(st && st.perfect), keep:k ? {text:k.word, say:k.word, note:[k.meaning, k.title].filter(Boolean).join(' · ')} : null}); },
+      onLeave:theatreExit});
+  });
   g2KeepNow = null;
   prep.then(run=>{
     if(state.view !== 'game-v2') return;   // left while the engine was loading

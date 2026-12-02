@@ -163,7 +163,9 @@ function buildPoster(s){
   var head = wide
     ? '<div class="th-art"><img class="th-art-img" src="' + esc(fullSrc) + '" alt="" decoding="async"></div><div class="th-grade" aria-hidden="true"></div>' +
       '<div class="th-scroll"><div class="th-scroll-in">' + lockup +
-      '<div class="th-plate" aria-hidden="true"><img class="th-plate-img" src="' + esc(p.art) + '" alt="" decoding="async"></div>'
+      // the full-page layout hides the plate (visibility:hidden); it used to download the 4:5 art anyway, competing with the picture
+      // that is shown on a slow line (2026-12-02), so there it gets no image
+      '<div class="th-plate" aria-hidden="true">' + (p.whole ? '<img class="th-plate-img" src="' + esc(p.art) + '" alt="" decoding="async">' : '') + '</div>'
     : '<div class="th-art">' + art + '</div><div class="th-grade" aria-hidden="true"></div>' + lockup;
   frame.innerHTML =
     head +
@@ -847,11 +849,35 @@ function open(o){
     skip();
   });
   try{ play.focus({preventScroll:true}); }catch(e){}
-  if(s.frame.classList.contains('th-intro')) s.introTimer = setTimeout(function(){ if(cur === s) s.frame.classList.add('th-done'); }, 2600);
-  // quick games (worlds SPEC 4.2): a poster already seen shows briefly, then dissolves into the game by itself
-  else if(o.brief && !o.brave) s.briefTimer = setTimeout(function(){ if(cur === s && s.phase === 'poster') start(); }, 1200);
+  holdForArt(s, function(){
+    if(s.frame.classList.contains('th-intro')) s.introTimer = setTimeout(function(){ if(cur === s) s.frame.classList.add('th-done'); }, 2600);
+    // quick games (worlds SPEC 4.2): a poster already seen shows briefly, then dissolves into the game by itself
+    else if(o.brief && !o.brave) s.briefTimer = setTimeout(function(){ if(cur === s && s.phase === 'poster') start(); }, 1200);
+  });
   braveWire(s);
   return api;
+}
+// Smoother start (2026-12-02, Farin: "games ... smoother"): on a phone line the key art used to arrive about 1 s into the intro, so the
+// push-in, title and Play played over an empty frame and the picture popped in. The poster now waits, hidden over the cover, until its
+// picture is decoded (ART_HOLD_MS at most, then it plays anyway); the intro and its timers start on the painted art.
+var ART_HOLD_MS = 1600;
+function artReady(img, ms){
+  return new Promise(function(ok){
+    if(!img || img.complete) return ok();   // loaded, or broken (its events are gone): no wait
+    var t = setTimeout(ok, ms), fin = function(){ clearTimeout(t); ok(); };
+    img.addEventListener('load', fin, {once:true}); img.addEventListener('error', fin, {once:true});
+    if(img.decode) img.decode().then(fin, function(){});
+  });
+}
+function holdForArt(s, go){
+  var img = s.frame.querySelector('.th-art-img');
+  if(!img || img.complete){ go(); return; }
+  s.frame.classList.add('th-hold');
+  artReady(img, ART_HOLD_MS).then(function(){
+    if(cur !== s || !s.frame) return;
+    s.frame.classList.remove('th-hold');
+    if(s.phase === 'poster') go();
+  });
 }
 function skip(){
   if(!cur || cur.phase !== 'poster' || !cur.frame) return;
@@ -875,16 +901,20 @@ function start(){
     if(cur === s && s.views && s.app.view && s.views.indexOf(s.app.view()) < 0) close();
   };
   // with a poster: View Transition (dissolve poster -> game); without one the cover simply fades off the game (WAAPI)
+  // Each dissolve waits for the game's first drawing (drawn(): DRAW_WAIT_MS at most), so the poster turns into the game, not into an empty
+  // stage while the engine is still arriving on a slow line (2026-12-02).
   if(frame && !reduced() && D.startViewTransition){
-    try{ vt(function(){ update(); }); return; }catch(e){}
+    try{ vt(function(){ update(); return drawn(s); }); return; }catch(e){}
   }
   if(reduced()){ update(); return; }
   if(!frame){
     // no poster: the loading cover dissolves over the freshly rendered game
     update(true);
-    var root = s.root, c = anim(root, [{opacity:1}, {opacity:0}], {duration:320, easing:'ease-out', fill:'forwards'});
-    var hide = function(){ root.classList.add('th-root-run'); root.style.opacity = ''; if(c) try{ c.cancel(); }catch(e){} };
-    if(c) c.onfinish = hide; else hide();
+    var root = s.root, hide = function(){ root.classList.add('th-root-run'); root.style.opacity = ''; };
+    Promise.resolve(drawn(s)).then(function(){
+      var c = anim(root, [{opacity:1}, {opacity:0}], {duration:320, easing:'ease-out', fill:'forwards'});
+      if(c) c.onfinish = function(){ hide(); try{ c.cancel(); }catch(e){} }; else hide();
+    });
     return;
   }
   // WAAPI fallback: the poster lifts off over the freshly rendered game
@@ -892,8 +922,21 @@ function start(){
   D.body.appendChild(ghost); ghost.classList.add('th-ghost');
   update();
   D.body.appendChild(ghost);
-  var a = anim(ghost, [{opacity:1, transform:'scale(1)'}, {opacity:0, transform:'scale(1.04)'}], {duration:380, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
-  if(a) a.onfinish = function(){ ghost.remove(); }; else ghost.remove();
+  Promise.resolve(drawn(s)).then(function(){
+    var a = anim(ghost, [{opacity:1, transform:'scale(1)'}, {opacity:0, transform:'scale(1.04)'}], {duration:380, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
+    if(a) a.onfinish = function(){ ghost.remove(); }; else ghost.remove();
+  });
+}
+// The game's first drawing in the Theatre's stage (engines draw in stageEl()); null = nothing to wait for (a game in the app's column,
+// the stage already drawn, the Theatre closed). Polled with timers: a View Transition's update callback holds rendering, not timers.
+var DRAW_WAIT_MS = 1200;
+function drawn(s){
+  var has = function(){ return cur !== s || s.phase !== 'running' || !!(s.stage && s.stage.firstElementChild); };
+  if(s.opts.stage === 'app' || has()) return null;
+  return new Promise(function(ok){
+    var t0 = Date.now();
+    (function poll(){ if(has() || Date.now() - t0 >= DRAW_WAIT_MS) return ok(); setTimeout(poll, 40); })();
+  });
 }
 function exit(){
   var s = cur; if(!s) return;

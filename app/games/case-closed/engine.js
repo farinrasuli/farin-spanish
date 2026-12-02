@@ -29,7 +29,7 @@
 if(window.CaseClosed) return;
 
 var W = window, D = document;
-var VERSION = '0.3.0';   // 2026-11-16 Games 2.0 phase 1: tap to hear, Moss's pins + Ask Moss + the wax seal, the all-at-once check (B1+), noir-light, beds
+var VERSION = '0.3.1';   // 0.3.1 (2026-12-02): Take the case after the first opening line; the tell (A1-B1: a face slips while a line that will break is typed); the Case board answers a tap (fact / what the person said); smoother start: warm() fetches the episode's pictures in play order (also from the poster, CaseClosed.warm), the cold open's 3 s start once its panel is painted, the opening plate fades in decoded. 0.3.0: 2026-11-16 Games 2.0 phase 1: tap to hear, Moss's pins + Ask Moss + the wax seal, the all-at-once check (B1+), noir-light, beds
 var ABORT = {abort:true};
 var G = null;
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -597,6 +597,50 @@ function wait(ms, keep){
     t = setTimeout(done, ms); g.waits.add(done);
   });
 }
+// picReady(node, ms): the plate picture inside node is decoded (true = it had to wait), or ms passed (scaled by the pace, as wait()).
+// Rejects ABORT when the game ended meanwhile, like wait(). (2026-12-02)
+function picReady(node, ms){
+  var g = G, im = node && node.querySelector('img');
+  if(!g || g.dead) return Promise.reject(ABORT);
+  if(!im || im.complete) return Promise.resolve(false);
+  return new Promise(function(res, rej){
+    var done = false, t = setTimeout(fin, (ms || 0) * Math.max(g.pace, .25));
+    function fin(){ if(done) return; done = true; clearTimeout(t); g.waits.delete(stop); g.dead ? rej(ABORT) : res(true); }
+    function stop(){ if(done) return; done = true; clearTimeout(t); rej(ABORT); }
+    g.waits.add(stop);
+    im.addEventListener('load', fin, {once:true}); im.addEventListener('error', fin, {once:true});
+    if(im.decode) im.decode().then(fin, function(){});
+  });
+}
+// warm(data, appRoot): the episode's pictures arrive in the order the learner meets them (cold open, opening plate, faces, the views,
+// the truth panels), two at a time, so the next one is usually there before it is shown (2026-12-02, Farin: "smoother"). The app calls
+// it while the poster shows (CaseClosed.warm); start() calls it too. Each file once per session; no decoded picture is held.
+var WARMED = {}, warmQ = [], warmN = 0;
+function warmList(data){
+  var S = (data && data.stage) || {}, M = ((data && data.manifest) || {}).items || {}, txt = JSON.stringify(S), out = [];
+  var add = function(id){ var m = id && M[id]; if(m && m.ready && m.file && !/^data:/.test(m.file) && out.indexOf(m.file) < 0) out.push(m.file); };
+  if(S.coldOpen) add(S.coldOpen.plate);
+  if(S.open) add(S.open.plate);
+  Object.keys(S.cast || {}).forEach(function(id){ add('pt-' + id + '-calm'); });
+  Object.keys(M).filter(function(id){ return txt.indexOf('"' + id + '"') >= 0; })
+    .sort(function(a, b){ return txt.indexOf('"' + a + '"') - txt.indexOf('"' + b + '"'); }).forEach(add);
+  Object.keys(S.cast || {}).forEach(function(id){ add('pt-' + id + '-rattled'); add('pt-' + id + '-open'); });   // the faces that change mid-scene, last
+  return out;
+}
+function warmNext(){
+  while(warmN < 2 && warmQ.length){
+    var u = warmQ.shift(), im = new Image(); warmN++;
+    im.onload = im.onerror = function(){ warmN--; warmNext(); };
+    im.decoding = 'async'; im.src = u;
+  }
+}
+function warm(data, appRoot, max){   // max: only the first pictures (the poster time; the rest come once the game starts)
+  try{
+    var list = warmList(data); if(max) list = list.slice(0, max);
+    list.forEach(function(f){ var u = (appRoot || '') + f; if(!WARMED[u]){ WARMED[u] = 1; warmQ.push(u); } });
+    warmNext();
+  }catch(e){}
+}
 function run(node, frames, opts){
   return new Promise(function(res){
     if(!node || !node.animate || RM() || !G) return res();
@@ -870,10 +914,33 @@ function openBoardPeek(){
   chipWords();
   var mine = (G.chipList || []).filter(function(x){ return G.round.words.indexOf(x.key) >= 0; });
   if(mine.length) ov.insertAdjacentHTML('beforeend', '<div class="cc-wordstrip"><b dir="' + uiDir() + '">' + esc(U('words')) + '</b>' + mine.map(function(x){ return '<span class="cc-chip" data-t="' + esc(x.type) + '" lang="' + G.lang + '">' + esc(x.t) + '</span>'; }).join('') + '</div>');
+  // 0.3.1 (2026-12-02, Farin: "better, more interesting"): the board answers a tap. It used to be read-only and looked broken next to the
+  // bag (a playtest bot's taps there were 26 of 29 dead). Evidence shows its fact with a speaker, as in the bag; a person shows every line
+  // they told you (a broken one struck through, with what they said after); a place pin just rings. Nothing is scored or changed.
+  var fact = el('div', 'cc-sheetfact cc-peekfact');
+  ov.appendChild(fact);
   var a = el('div', 'cc-actions', '<button type="button" class="cc-btn">' + esc(U('close')) + '</button>');
   ov.appendChild(a);
   G.root.appendChild(ov);
   a.firstChild.addEventListener('click', function(){ ov.remove(); });
+  b.addEventListener('click', function(e){
+    var pin = e.target.closest && e.target.closest('.cc-pin'); if(!pin || !G) return;
+    b.querySelectorAll('.cc-pinsel').forEach(function(n){ n.classList.remove('cc-pinsel'); });
+    pin.classList.add('cc-pinsel');
+    var id = pin.dataset.pin, d = evDef(id), h = '';
+    var line = function(text, gl, who, struck){ return '<p class="cc-st" style="position:relative;margin:10px 4px 0;padding:0 40px 0 0"><span lang="' + G.lang + '" dir="ltr">' + (struck ? '<s>' + esc(text) + '</s>' : esc(text)) + '</span>' + (gl ? '<span class="cc-gl" dir="' + uiDir() + '">' + esc(gl) + '</span>' : '') + hearBtn(text, who) + '</p>'; };
+    if(d){ h = line(T(d.fact), GL(d.fact), 'fact'); if(autoRead()) speak(T(d.fact), {who:'fact'}); }
+    else if(suspects().indexOf(id) >= 0){
+      h = stmts().filter(function(s){ return s.by === id && G.round.heard.indexOf(s.id) >= 0; }).map(function(s){
+        var broke = G.round.broken.indexOf(s.id) >= 0, nw = broke ? thenPin(s) : null;
+        return line(T(s), GL(s), id, broke) + (nw ? line(T(nw), GL(nw), nw.who || id) : '');
+      }).join('');
+      if(h) h = '<b class="cc-peekwho" dir="' + uiDir() + '">' + esc(castShort(id)) + '</b>' + h;
+    }
+    if(!h){ shim(pin); fact.innerHTML = ''; return; }
+    fact.innerHTML = h; sfx('paper');
+    try{ fact.scrollIntoView({block:'nearest', behavior:RM() ? 'auto' : 'smooth'}); }catch(err){}
+  });
 }
 
 /* ============================== board pieces ============================== */
@@ -1012,15 +1079,19 @@ async function stepQuestion(){
     // CC5: one wordless panel from the crime, 3 s, a tap skips it
     fr.innerHTML = '<div class="cc-plate">' + plateHtml(G.S.coldOpen.plate) + '</div>';
     moodOn(fr, moodFor(null, 'cold'));
-    if(weather() === 'storm') setTimeout(function(){ if(G && !G.dead) lightning('cold'); }, 600);
     G.status = {kind:'cold', step:'question', skip:'.cc-frame'};
+    // smoother start (2026-12-02): the 3 s run from the moment the panel is painted, not from an empty frame on a slow line (2 s at most)
+    if(await picReady(fr, 2000) && !RM()) run(fr.querySelector('.cc-plate'), [{opacity:0}, {opacity:1}], {duration:300});
+    if(weather() === 'storm') setTimeout(function(){ if(G && !G.dead) lightning('cold'); }, 600);
     await Promise.race([wait(3000, true), untilClick(fr).catch(function(){})]);
     G.round.coldSeen = true; save();
     sfx('flip');
   }
   fr.innerHTML = '<div class="cc-plate">' + plateHtml(G.S.open.plate) + '</div>';
   moodOn(fr, moodFor(null, 'open'));
-  if(!RM()) run(fr.firstChild, [{opacity:0}, {opacity:1}], {duration:500});
+  // the opening plate fades in once it is decoded (1.5 s at most), never as an empty frame
+  var opl = fr.querySelector('.cc-plate');
+  if(!RM()){ opl.style.opacity = '0'; await picReady(fr, 1500); opl.style.opacity = ''; run(opl, [{opacity:0}, {opacity:1}], {duration:500}); }
   var card = q.filter(function(l){ return l.who === 'card'; })[0];
   var take = q.filter(function(l){ return l.who === 'ui' || l.id === 'q.take'; })[0];
   await wait(350);
@@ -1030,12 +1101,26 @@ async function stepQuestion(){
     sfx('stamp'); buzz([12]);
     await run(cc, [{transform:'rotate(-2deg) scale(1.5)', opacity:0}, {transform:'rotate(-2deg) scale(1)', opacity:1}], {duration:240, easing:'cubic-bezier(.3,1.5,.6,1)'});
   }
-  for(var i = 0; i < q.length; i++){ if(q[i].who !== 'card' && q[i].who !== 'ui' && q[i].id !== 'q.take') await sayLine(q[i], {who:q[i].who, expr:exprOf(q[i].face)}); }
+  // 0.3.1 (2026-12-02, Farin: "smoother ... more interesting"): "Take the case" comes after the first line. It used to wait for every
+  // opening line, each held for its reading time: about 11 s from Play to the first thing to do at A1, up to about 30 s at C1. The other
+  // lines still run in the dock for whoever waits; taking the case lets the line on screen go and moves on.
+  var lines = q.filter(function(l){ return l.who !== 'card' && l.who !== 'ui' && l.id !== 'q.take'; });
   var label = take ? (G.ui === G.lang ? T(take) : (take[G.ui] || U('take'))) : U('take');
-  var a = actions(p, '<button type="button" class="cc-btn cc-primary cc-take">' + esc(label) + '</button>');
-  G.status = {kind:'button', step:'question', sel:'.cc-take'};
-  if(!RM()) a.firstChild.classList.add('cc-pulse');
-  await untilClick(a, '.cc-take');
+  var taken = false, a = null, takeReady = null, takeP = new Promise(function(r){ takeReady = r; });
+  var showTake = function(){
+    if(a || taken || !G || G.dead) return;
+    a = actions(p, '<button type="button" class="cc-btn cc-primary cc-take">' + esc(label) + '</button>');
+    G.status = {kind:'button', step:'question', sel:'.cc-take'};
+    if(!RM()) a.firstChild.classList.add('cc-pulse');
+    takeReady(untilClick(a, '.cc-take'));
+  };
+  (async function(){
+    for(var i = 0; i < lines.length && !taken; i++){ await sayLine(lines[i], {who:lines[i].who, expr:exprOf(lines[i].face)}); showTake(); }
+  })().catch(function(){});
+  if(!lines.length) showTake();
+  await takeP;
+  taken = true;
+  if(G && G.lineSkip) G.lineSkip();
   sfx('correct');
 }
 
@@ -1284,6 +1369,20 @@ async function stepHub(){
 function roomOf(who){ var v = (G.S.views || []).filter(function(x){ return (x.people || []).some(function(pp){ return pp.who === who; }); })[0]; return (v && v.room) || G.S.room || null; }
 function sayBtn(s){ return '<button type="button" class="cc-say' + (hearFirst() ? ' cc-hear-first' : '') + '" data-stmt="' + esc(s.id) + '" aria-label="' + esc(U('hearLine')) + '">' + SPEAKER_SVG + '</button>'; }
 function fileTag(s){ return isFile(s) ? '<span class="cc-filetag" lang="' + G.lang + '">' + esc(stampText('file')) + '</span>' : ''; }
+// the tell (0.3.1): face = the interview's .cc-face; returns the cleanup (back to the calm face), or null when there is no rattled art
+function tellFace(face, who, text){
+  var im = face && face.querySelector('img'), m = man('pt-' + castId(who) + '-rattled'), g = G;
+  if(!im || !m || !m.ready || !g) return null;
+  var calm = im.getAttribute('src'), slip = artUrl(m), t2 = null;
+  if(!calm || slip === calm) return null;
+  var at = Math.min(900, String(text || '').length * 28 * .35) * Math.max(g.pace, .25);
+  var t1 = setTimeout(function(){
+    if(G !== g || g.dead || !im.isConnected) return;
+    im.src = slip;
+    t2 = setTimeout(function(){ if(im.isConnected) im.src = calm; }, 700 * Math.max(g.pace, .25));
+  }, at);
+  return function(){ clearTimeout(t1); clearTimeout(t2); if(im.isConnected && im.getAttribute('src') !== calm) im.src = calm; };
+}
 async function interview(who, p){
   var r = G.round;
   var sh = el('div', 'cc-ivsheet');
@@ -1319,7 +1418,11 @@ async function interview(who, p){
     G.status = {kind:'typing', step:'investigation', skip:'.cc-transcript'};
     var talk = RM() ? null : face.animate([{transform:'translateY(0)'}, {transform:'translateY(-3px)'}, {transform:'translateY(0)'}], {duration:420, iterations:Infinity});
     var tt = ln.querySelector('.cc-tt');
+    // 0.3.1 "the tell" (A1-B1, not Brave): while a line that a piece of evidence will later break is typed, the speaker's face slips to
+    // their rattled portrait for 0.7 s. A clue to notice, never a mark or a word; every suspect has the portrait already.
+    var tell = s.breaks && !isFile(s) && /^(A1|A2|B1)$/.test(G.band) && !brave() ? tellFace(face, who, T(s)) : null;
     await Promise.all([typeInto(tt, T(s)), autoRead() ? speak(T(s), {who:voiceOf(s)}) : null]);
+    if(tell) tell();
     if(talk) talk.cancel();
     live();
     tt.innerHTML = wordify(T(s));
@@ -2074,6 +2177,7 @@ function start(o){
   g.house = houseMem();
   g.cases = loadCases(host);
   build(g.box);
+  warm(data, g.appRoot);   // usually already under way from the poster (CaseClosed.warm); the files the poster time did not reach
   preloadSfx();
   g.unguard = guardExit(g);
   g.mo = new MutationObserver(function(){ if(G === g && !g.box.isConnected) destroy(); });
@@ -2174,7 +2278,7 @@ function load(o){
 
 W.CaseClosed = {
   version:VERSION, EPISODES:EPISODES, SPINE:SPINE, UI:UI,
-  load:load, start:start, openArchive:openArchive,
+  load:load, start:start, openArchive:openArchive, warm:warm,
   SEASONS:SEASONS, season:seasonFor,
   episodeFor:episodeFor,   // (level, cases): pass host.loadCases() so a solved opener moves the learner on to Episode 2
   savedRound:function(host, id){ var r = hostLoadRound(host || {}); return r && (!id || r.episode === id) ? r : null; },

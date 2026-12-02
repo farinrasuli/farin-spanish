@@ -16832,9 +16832,12 @@ function maybeCelebrate(){
     target = vp.round; kind = 'game';
   } else if(v==='studio-round' && vp.checked && vp.result && vp.result.passed){
     target = vp.result; kind = vp.mode;
+  } else if(v==='studio-round' && vp.rm && vp.mode==='speaking' && vp.said && !speakMicMode(vp)){
+    target = vp; kind = vp.mode;   // a roadmap shadow round said out loud finishes too (rlstCanGo 'said')
   }
   if(!target || target._celebrated) return;
   target._celebrated = true;
+  if(v==='studio-round') studioRoadmapTick(vp);   // a roadmap writing / speaking card is done once its round is (2026-12-02)
   // Gamification v2: award the souvenir now (saved with the round), reveal it in the sequence
   const extra = celebrationExtras(v, vp, kind);
   if(v === 'quiz'){ const ytGo = yourTurnExit(state.quiz) || useItExit(state.quiz); if(ytGo) extra.onExit = ytGo; }
@@ -21116,6 +21119,7 @@ function stopStudioMic(){ const c = studioRecognition; if(c && c.finish) c.finis
 function studioMicFail(vp, kind){
   if(!vp) return;
   vp.micNote = kind;
+  if(kind === 'quiet') vp.quietTakes = (vp.quietTakes || 0) + 1;   // rlstCanGo: two takes with nothing heard can move on
   if(kind === 'network' || kind === 'start'){ vp.micFails = (vp.micFails || 0) + 1; if(vp.micFails < 2) return; }
   if(kind !== 'quiet') vp.speakShadow = true;
 }
@@ -30306,7 +30310,8 @@ const RL_STR4 = {
   'st.goodS':['Good start. The whole answer comes in Round 3.', 'İyi başlangıç. Cevabın tamamı 3. turda.', 'شروع خوبی بود. جواب کامل در دور ۳.', 'Buen comienzo. La respuesta completa, en la ronda 3.'],
   'st.heard':['I heard:', 'Duyduğum:', 'شنیدم:', 'He oído:'],
   'st.watch':['Check this', 'Şuna bak', 'این را بررسی کن', 'Revisa esto'],
-  'st.write':['Write here.', 'Buraya yaz.', 'اینجا بنویس.', 'Escribe aquí.']
+  'st.write':['Write here.', 'Buraya yaz.', 'اینجا بنویس.', 'Escribe aquí.'],
+  'st.moveOn':["Good practice. Try once more, or continue when you're ready.", 'İyi pratik. Bir kez daha dene ya da hazır olduğunda devam et.', 'تمرین خوبی بود. یک بار دیگر امتحان کن، یا هر وقت آماده بودی ادامه بده.', 'Buena práctica. Inténtalo otra vez o continúa cuando quieras.']
 };
 Object.assign(RL_STR, RL_STR4);
 function rlstKey(vp){ return 'st:' + vp.mode + ':' + (vp.goal || '') + ':' + (vp.difficulty || ''); }
@@ -30390,8 +30395,32 @@ function rlstUse(vp, R){
   const h = renderStudioRound(), open = '<div class="screen" style="padding-top:0;">', at = h.indexOf(open);
   let inner = at >= 0 ? h.slice(at + open.length) : h;
   if(at >= 0){ const c1 = inner.lastIndexOf('</div>'), c2 = inner.lastIndexOf('</div>', c1 - 1); inner = inner.slice(0, c2); }
-  const passed = !!(vp.checked && vp.result && vp.result.passed);
-  return {key:'use', i:0, k:1, body:`<div class="rl-studio">${inner}</div>`, foot:passed ? rlCta('rlst-done', rlS('cont')) : ''};
+  const go = rlstCanGo(vp), line = go === 'tries' ? `<p class="rl-line" dir="auto">${esc(rlS('st.moveOn'))}</p>` : '';
+  return {key:'use', i:0, k:1, body:`<div class="rl-studio">${inner}</div>${line}`, foot:go === 'pass' || go === 'said' ? rlCta('rlst-done', rlS('cont')) : go ? rlGhost('rlst-done', rlS('cont')) : ''};
+}
+/* Round 3 never ends in a dead end (2026-12-02, a learner: "after the speaking practice I can't go to the next part"). Before,
+   only a passing check showed Continue: a shadow round (no microphone, a blocked one, or no connection to the speech check) said out
+   loud with "I said it", or answers that kept missing the pass, left the screen with no way on. Now Continue comes with:
+   'pass' a passing check; 'said' a shadow round said out loud; 'tries' two different checked tries with words, or two takes the
+   microphone heard nothing in (then as a quiet button under "Good practice. Try once more, or continue when you're ready."). */
+function rlstCanGo(vp){
+  if(!vp) return '';
+  if(vp.checked && vp.result && vp.result.passed) return 'pass';
+  if(vp.mode === 'speaking' && vp.said && !speakMicMode(vp)) return 'said';
+  if((vp.tries || 0) >= 2 || (vp.quietTakes || 0) >= 2) return 'tries';
+  return '';
+}
+/* Finishing a roadmap writing / speaking card ticks it (2026-12-02). These cards have no auto-done signal (roadmapNodeAutoDone),
+   and only the card's round pin ticked them: finishing the round celebrated and went Home with the card still open, so every card
+   after it stayed locked ("Finish the step above first"). The card ticked is the open card (the first required card not done), when
+   it is a card of this round's kind; the celebration then awards its souvenir (awardSouvenirs). Replaying a done card ticks nothing. */
+function studioRoadmapTick(vp){
+  if(!vp || !vp.rm || !state.progress || (vp.mode !== 'writing' && vp.mode !== 'speaking')) return false;
+  const n = currentRoadmap().find(x=>rmRequired(x) && !isRoadmapNodeDone(x));
+  if(!n || n.type !== vp.mode || (n.difficulty && vp.difficulty && n.difficulty !== vp.difficulty)) return false;
+  const rc = state.progress.roadmapChecked || (state.progress.roadmapChecked = {});
+  rc[roadmapNodeId(n)] = true;
+  return true;
 }
 function rlstCur(){ const vp = state.viewParams, R = vp && vp.rl; return R && R.kind === 'st' && vp.round ? {vp, R} : null; }
 const RL4_HANDLERS = {
@@ -30457,12 +30486,19 @@ const RL4_HANDLERS = {
     if(on) render();
   },
   'rlst-done'(){
-    const x = rlstCur(); if(!x || x.R.ph !== 'play' || x.R.r !== 2 || !(x.vp.checked && x.vp.result && x.vp.result.passed)) return;
-    stopStudioMic(); x.R.st[2] = 1; x.R.got[2] = []; x.R.ph = 'done'; save(); render(); window.scrollTo(0, 0);
+    const x = rlstCur(); if(!x || x.R.ph !== 'play' || x.R.r !== 2) return;
+    const go = rlstCanGo(x.vp); if(!go) return;
+    stopStudioMic();
+    // moving on without a pass: the souvenir shows this round's own words (the stronger take), not an older round's
+    if(go !== 'pass'){ const vp = x.vp, tk = Array.isArray(vp.takes) && vp.takes.length ? vp.takes[speakBetterTake(vp.takes)] : null, t = String((tk && tk.text) || vp.transcript || '').trim();
+      if(t){ const lw = state.progress.lastWords || (state.progress.lastWords = {}); lw[vp.mode] = t.slice(0, 300); if(state.progress.lastWordsHit) state.progress.lastWordsHit[vp.mode] = []; } }
+    studioRoadmapTick(x.vp);   // the card is done here, so the next card opens even if the learner leaves before Finish
+    x.R.st[2] = 1; x.R.got[2] = []; x.R.ph = 'done'; save(); render(); window.scrollTo(0, 0);
   },
   'rlst-finish'(){
     const x = rlstCur(); if(!x || x.R.ph !== 'done' || x.R.r !== 2 || document.querySelector('.celebrate-overlay')) return;
     const vp = x.vp; rlRecDrop({id:x.R.id});
+    studioRoadmapTick(vp);   // (a round that reached its stamp before 2026-12-02 is ticked here)
     // today's studio-round celebration (maybeCelebrate): the souvenir is awarded here
     const target = vp.result; if(target) target._celebrated = true;
     const extra = celebrationExtras('studio-round', vp, vp.mode);
@@ -34715,7 +34751,7 @@ const HANDLERS = {
     stopStudioMic();
     const vp = state.viewParams;
     const round = withSpeakingTopic(withWritingTask(buildPracticeRound(vp.goal, state.profile.level, vp.difficulty), vp), vp);
-    state.viewParams = Object.assign({}, vp, {round, transcript:'', checked:false, result:null, takes:[], take:1, counted:false, said:false});
+    state.viewParams = Object.assign({}, vp, {round, transcript:'', checked:false, result:null, takes:[], take:1, counted:false, said:false, tries:0, lastTry:'', quietTakes:0});
     save(); render();
   },
   'studio-change-difficulty'(){
@@ -34730,6 +34766,8 @@ const HANDLERS = {
     const typed = ta ? ta.value : (vp.transcript || '');
     const checked = checkPracticeAnswer(vp.round, typed);
     vp.transcript = typed; vp.checked = true; vp.result = checked;
+    // rlstCanGo: a checked try with words, not the same text again
+    if(checked.wc && String(typed).trim() !== vp.lastTry){ vp.tries = (vp.tries || 0) + 1; vp.lastTry = String(typed).trim(); }
     // See it / Take 2 (FCgBqtei): a speaking round keeps its stronger take and counts once.
     const keep = vp.mode === 'speaking' ? speakKeepTake(vp, typed, checked) : {text:typed, result:checked, count:checked.passed};
     const text = keep.text, result = keep.result;

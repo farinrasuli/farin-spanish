@@ -36,7 +36,7 @@
 'use strict';
 if(window.CozyChores) return;
 var W = window, D = document;
-var VERSION = '0.6.2';   // 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
+var VERSION = '0.7.0';   // 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
 var ABORT = {abort:true};
 var G = null;                       // the running game (one at a time, like chStage in the app)
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -499,7 +499,9 @@ function autoRead(){
   try{ return !!(W.farinReadAloud && W.farinReadAloud()); }catch(e){ return false; }
 }
 // how long a line stays up when it is not read aloud (slower for A1 / A2 readers); a tap on the balloon still moves on
-function holdMs(text){ var w = words(text), slow = !!G && (G.band === 'A1' || G.band === 'A2'); return (slow ? 1300 : 1000) + w * (slow ? 360 : 290); }
+// 2026-12-02 (Farin: "it can sometimes be boring"): a little shorter (was 1300 + 360 / word at A1-A2, 1000 + 290 above), and the bubble now shows
+// a next triangle while a tap moves on, so a quick reader never sits waiting
+function holdMs(text){ var w = words(text), slow = !!G && (G.band === 'A1' || G.band === 'A2'); return (slow ? 1100 : 850) + w * (slow ? 330 : 260); }
 // Discoverable once (SPEC 5.2): the first speaker a learner meets in Open House rings twice (1.2 s; reduced motion: a still ring for 3 s),
 // saved at once as progress.tapHear.chores (host.hearHint / hearHintDone, else localStorage). No pop-up text.
 function hearFirst(){
@@ -1125,11 +1127,12 @@ async function lineSay(line, vars, opts){
   if(line.face && kind === 'line') VERB.face(who, line.face);
   if(kind === 'line') talkPulse(who);
   var skipped = new Promise(function(res){ if(!opts.hint) G.lineSkip = res; });
+  if(!opts.hint && G.dock) G.dock.classList.add('oh-skip');   // the next triangle under the bubble (a tap moves on)
   var auto = autoRead() || !!line.note || !!opts.auto;
   var sp = auto ? speak(text, {who:who}) : null;
   await Promise.race([Promise.all([sp, wait(auto ? readMs(text) : holdMs(text), true)]).then(function(){ return G && G.hearing; }), skipped]);
   live();
-  if(!opts.hint) G.lineSkip = null;
+  if(!opts.hint){ G.lineSkip = null; if(G.dock) G.dock.classList.remove('oh-skip'); }
   if(line.note) await jotOrNote(line.note, line);
   await wait(160);
 }
@@ -1154,7 +1157,13 @@ function controls(html){
   if(!G) return null;
   G.ctl.innerHTML = html || '';
   if(html && !RM()) fx(G.ctl, [{opacity:0, transform:'translateY(6px)'}, {opacity:1, transform:'none'}], {duration:240, easing:EASE});
+  moreFade();
   return G.ctl;
+}
+// 2026-12-02: cards taller than the dock scroll; a fade at the bottom says so (it goes when the learner reaches the end)
+function moreFade(){
+  var g = G; if(!g || !g.ctl) return;
+  W.requestAnimationFrame(function(){ if(G !== g || !g.ctl) return; var c = g.ctl; c.classList.toggle('oh-more', c.scrollHeight - c.scrollTop - c.clientHeight > 6); });
 }
 
 /* ============================== order note (GDD 4.4) ============================== */
@@ -1292,11 +1301,15 @@ function flash(){
 function hints(o){
   // o.h15(), o.h45(on) visuals; the spoken hint is the station's hint line (or o.line)
   // both clocks count from the last correct progress; the hint line is spoken once per gesture, the visuals come back
-  var g = G, fired15 = false, guide = false, wrongs = [], t15, t45;
-  var ms15 = (g.hintMs && g.hintMs[0]) || (brave() ? 40000 : 25000), ms45 = (g.hintMs && g.hintMs[1]) || (brave() ? 3600000 : 60000);
+  // 2026-12-02: a silent glance at the targets after 6 s, the spoken hint at 18 s, the guide at 35 s (were 25 / 60 s with nothing before:
+  // a learner who did not see what to touch waited half a minute). brave (the challenge setting) keeps the long clocks.
+  var g = G, fired15 = false, guide = false, wrongs = [], t15, t45, t6, tn;
+  var ms15 = (g.hintMs && g.hintMs[0]) || (brave() ? 40000 : 18000), ms45 = (g.hintMs && g.hintMs[1]) || (brave() ? 3600000 : 35000);
+  var ms6 = brave() ? 15000 : Math.min(6000, ms15 / 2);
   function arm(){
-    clearTimeout(t15); clearTimeout(t45);
+    clearTimeout(t15); clearTimeout(t45); clearTimeout(t6);
     if(g.dead || h.off) return;
+    t6 = setTimeout(function(){ h.nudge(); }, ms6);
     t15 = setTimeout(fire15, ms15);
     if(!guide) t45 = setTimeout(fire45, ms45);
   }
@@ -1317,7 +1330,15 @@ function hints(o){
     guide:false, off:false,
     progress:function(){ wrongs = []; clearFx(); arm(); },
     wrong:function(){ var t = Date.now(); wrongs = wrongs.filter(function(x){ return t - x < 6000; }); wrongs.push(t); if(wrongs.length >= 3){ wrongs = []; fire15(); } },
-    stop:function(){ h.off = true; clearTimeout(t15); clearTimeout(t45); clearFx(); },
+    stop:function(){ h.off = true; clearTimeout(t15); clearTimeout(t45); clearTimeout(t6); clearTimeout(tn); clearFx(); },
+    // a quick look at what can be touched now (the glance at 6 s, a tap on an empty part of the scene): no voice, gone after 1.8 s
+    nudge:function(){
+      if(g.dead || h.off || guide) return;
+      clearFx();
+      try{ o.h15 && o.h15(); }catch(e){}
+      if(!G.uiLayer.querySelector('.oh-shim')) glowActive();   // the gesture's own hint rings what matters; only without one ring everything touchable
+      clearTimeout(tn); tn = setTimeout(function(){ if(!g.dead && !h.off && !guide) clearFx(); }, 1800);
+    },
     force:function(level){ if(level >= 45){ fire15(); fire45(); } else fire15(); }
   };
   g.hint = h;
@@ -1327,6 +1348,16 @@ function hints(o){
   return h;
 }
 function clearFx(){ if(G && G.uiLayer) G.uiLayer.querySelectorAll('.oh-shim, .oh-finger, .oh-arrow, .oh-ringhint').forEach(function(n){ n.remove(); }); }
+// every thing the running gesture lets the learner touch right now, ringed for a moment (the nudge)
+function glowActive(){
+  if(!G || !G.frame) return;
+  var seen = 0;
+  G.frame.querySelectorAll('.oh-live .oh-tapme, .oh-live .oh-grab, .oh-live .oh-holdme, .oh-turnme, .oh-anchor').forEach(function(n){
+    if(seen > 12 || n.dataset.done || n.classList.contains('oh-gone') || n.classList.contains('oh-filled')) return;
+    var r = rect(n); if(r.width < 4 || r.height < 4) return;
+    shimmer(n, r.width < 70 && r.height < 70); seen++;
+  });
+}
 function relBox(n){ var r = rect(n), f = frameRect(); return {x:r.left - f.left, y:r.top - f.top, w:r.width, h:r.height}; }
 function shimmer(n, round){
   if(!n) return;
@@ -1438,32 +1469,39 @@ GESTURE.tap = function(g){
     function next(){ for(var i = 0; i < targets.length; i++) if(need[targets[i]] > 0) return targets[i]; return null; }
     G.status = {kind:'gesture', type:'tap', station:G.sid, next:function(){ var t = next(); return t ? sel(t) : null; }, targets:targets.map(sel), count:count};
     function sel(t){ return H(t) ? '.oh-live [data-oh-hot="' + t + '"]' : '.oh-live [data-oh="' + t + '"]'; }
-    var busy = false;
+    // 2026-12-02: a tap during the previous tap's animation queues (it used to be thrown away: tap three boxes quickly and only one opened)
+    var queue = Promise.resolve();
     targets.forEach(function(t){
       var node = H(t) || L(t); if(!node) { need[t] = 0; total -= count; return; }
       nodes[t] = node;
       node.classList.add('oh-tapme');
-      var h = async function(e){
+      var h = function(e){
         e.stopPropagation(); e.preventDefault();
-        if(busy || !G || need[t] <= 0) return;
-        if(seq && next() !== t){ hn.wrong(); sfx('tick'); return; }
-        busy = true; need[t]--; n++;
+        if(!G || need[t] <= 0 || n >= total) return;
+        if(G.hold){ notYet(node); return; }
+        if(seq && next() !== t){ hn.wrong(); notYet(node); if(hn.nudge) hn.nudge(); return; }
+        need[t]--; n++;
         hn.progress();
+        try{ var tr0 = rect(node), tp0 = toPct(tr0.left + tr0.width / 2, tr0.top + tr0.height / 2); VERB.burst(tp0.x, tp0.y, 4, '#FFD166', .06); }catch(e2){}
+        var mine = n;
+        queue = queue.then(function(){ return one(mine); });
+      };
+      var one = async function(mine){
+        if(!G) return;
         try{
           if(g.choose){
             var val = findLayerDef(t).value || t;
             memSet(g.choose, val);
             await VERB.bump(t);
           }
-          if(g.speakCount){ var cw = (G.P.counting || {})[G.lang]; if(cw && cw[n - 1]) speak(cap1(cw[n - 1]), {interrupt:true}); }
+          if(g.speakCount){ var cw = (G.P.counting || {})[G.lang]; if(cw && cw[mine - 1]) speak(cap1(cw[mine - 1]), {interrupt:true}); }
           sfx('pop');
           if(g.on && g.on[t]) await runSteps(g.on[t]);
           else if(L(t)) await VERB.shake(t);
         }catch(err){ if(err !== ABORT && G) console.warn('[cozy] tap', err); }
-        busy = false;
         if(!G) return;
         if(need[t] <= 0) node.classList.remove('oh-tapme');
-        if(n >= total) finish();
+        if(mine >= total) finish();
       };
       node.addEventListener('click', h);
       offs.push(function(){ node.removeEventListener('click', h); node.classList.remove('oh-tapme'); });
@@ -1605,6 +1643,7 @@ GESTURE['drag-to'] = function(g){
         if(g.into){
           var tr = rect(tn), c = center(tr), p = toPct(c.x, c.y);
           await flyTo(n, p.x, p.y, 320, .7);
+          VERB.burst(p.x, p.y, 5, '#FFD166', .07);
           await run(n, [{opacity:1, transform:'scale(.7)'}, {opacity:0, transform:'scale(.5)'}], {duration:220});
           n.classList.add('oh-gone');
         } else {
@@ -1612,6 +1651,7 @@ GESTURE['drag-to'] = function(g){
           var s = (sp && sp.snap) || g.snap || slot(to);
           await flyTo(n, s[0], s[1], 140 + 160 * (RM() ? 0 : 1), sp || g.snap ? 1 : .8);
           if(n.dataset.item === 'egg') sfx('clink');
+          VERB.burst(s[0], s[1], 5, '#FFD166', .07);   // 2026-12-02: a right drop sparkles (each action should feel like it counted)
           await land(n);
           if(sp){
             if(sp.mem) Object.keys(sp.mem).forEach(function(k){ memSet(k, sp.mem[k]); });
@@ -1760,7 +1800,8 @@ GESTURE['stir-circles'] = function(g){
           if(a && b){ b.classList.remove('oh-gone'); a.classList.add('oh-gone'); fx(b, [{opacity:.3}, {opacity:1}], {duration:380}); }
           sfx('swish');
         }
-        var cur = states[state]; if(cur) cur.style.transform = 'rotate(' + (spin * 180 / Math.PI * .25) + 'deg)';
+        // the stirred surface turns only when seen from above (a bowl, a bucket); seen from the side (the party lemonade pot) it stays level (2026-12-02)
+        var cur = states[state]; if(cur && g.spin !== false && (g.spin || (G.shot && G.shot.def.kind === 'top'))) cur.style.transform = 'rotate(' + (spin * 180 / Math.PI * .25) + 'deg)';
       }
       if(grow){ grow.style.transform = 'scale(' + (0.2 + 0.8 * k) + ') rotate(' + (spin * 180 / Math.PI * .5) + 'deg)'; grow.style.opacity = String(0.2 + 0.8 * k); }
       if(k >= 1) finish();
@@ -3095,12 +3136,22 @@ function build(box){
   G.head = head; G.strip = head.firstChild; G.cell = cell; G.frame = frame; G.uiLayer = uiL; G.flashEl = flashEl; G.over = over;
   G.dock = dock; G.say = dock.querySelector('.oh-say'); G.cueEl = dock.querySelector('.oh-cue'); G.ctl = dock.querySelector('.oh-ctl');
   G.noteBtn = noteBtn; G.noteCard = noteCard; G.modal = modal;
+  G.ctl.addEventListener('scroll', moreFade, {passive:true});
   if(G.round.noteOn) noteBtn.classList.add('oh-on');
   noteBtn.addEventListener('click', function(e){ e.stopPropagation(); if(noteCard.classList.contains('oh-open')) closeNote(); else { openNote(); sfx('paper'); } });
   noteCard.addEventListener('click', function(){ closeNote(); });
   // tap to skip a scripted beat or a line (chSkip)
   var skipTap = function(e){
-    if(!G || G.root.classList.contains('oh-gesturing')) return;
+    if(!G) return;
+    if(G.root.classList.contains('oh-gesturing')){
+      // 2026-12-02: a tap on an empty part of the scene shows at once what can be touched (it used to do nothing, and the hint came after 25 s).
+      // Not while stirring (the whole frame is the stir pad) or dragging; never on something that takes the tap itself.
+      var stt = G.status && G.status.type;
+      if(e.currentTarget !== frame || G.dragging || G.hold || stt === 'stir-circles' || frame.classList.contains('oh-stirring')) return;
+      if(e.target.closest && e.target.closest('button, .oh-grab, .oh-tapme, .oh-droptarget, .oh-holdme, .oh-turnme, .oh-anchor, .oh-labelled, .oh-curio, .oh-lifted, .oh-selected')) return;
+      if(G.hint && G.hint.nudge && !G.hint.off){ G.hint.nudge(); G.hint.wrong(); }
+      return;
+    }
     if(e.target.closest('button')) return;
     if(G.lineSkip){ var f = G.lineSkip; G.lineSkip = null; stopSpeech(); f(); return; }
     if(G.status && G.status.kind === 'scripted') skipNow();

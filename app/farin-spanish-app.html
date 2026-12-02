@@ -4695,8 +4695,30 @@
       return FIREBASE_PROXY_BASE + '/proxy/' + u.hostname + u.pathname + u.search;
     }catch(e){ return url; }
   }
+  // Two roads to Firestore (2026-12-02): a learner finished the placement test and the Go! sign-up said "We couldn't reach the
+  // server" while Firestore and this Worker both answered fine. Some networks block *.workers.dev (or drop it), and the app had
+  // no other road, so every save failed there. Now a Firestore call that fails on one road (no answer, 429 or 5xx) is sent once
+  // the other way (proxy <-> googleapis.com direct), and the page keeps using the road that worked. A read that timed out is not
+  // resent (its signal is spent) but the next try goes the other way. A POST that adds a doc is never sent twice (no duplicates).
+  var FS_HOST = 'firestore.googleapis.com';
+  var fsDirect = false;   // this page's road to Firestore: false = the proxy, true = googleapis.com
+  function fsUrl(url){ try{ return new URL(url, location.href).hostname === FS_HOST; }catch(e){ return false; } }
+  function fsRepeatable(init, url){ var m = String((init && init.method) || 'GET').toUpperCase(); return m !== 'POST' || /:runQuery(\?|$)/.test(url); }
+  function fsRoadDown(resp){ return resp.status === 429 || resp.status >= 500; }
   var origFetch = window.fetch;
   window.fetch = function(input, init){
+    if(typeof input === 'string' && fsUrl(input)){
+      var self = this, usedDirect = fsDirect, other = !usedDirect;
+      var first = usedDirect ? input : rewrite(input), second = other ? input : rewrite(input);
+      var retry = function(){ return origFetch.call(self, second, init).then(function(resp){ if(!fsRoadDown(resp)) fsDirect = other; return resp; }); };
+      return origFetch.call(self, first, init).then(function(resp){
+        if(!fsRoadDown(resp) || !fsRepeatable(init, input)) return resp;
+        return retry().catch(function(){ return resp; });   // the other road is down too: answer with the first road's response
+      }, function(err){
+        if((init && init.signal && init.signal.aborted) || !fsRepeatable(init, input)){ fsDirect = other; throw err; }
+        return retry();
+      });
+    }
     if(typeof input === 'string'){
       input = rewrite(input);
     }else if(input && typeof input === 'object' && input.url){

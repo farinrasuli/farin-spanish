@@ -1,5 +1,5 @@
 // a2-exam-04 · d04-ca4 · Listening Task 4: seven messages, eleven statements. Built by tools/build-exam.js from _src/ca4-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-04'].units['d04-ca4']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-04')['d04-ca4']={
  "id": "d04-ca4",
  "patterns": [
   "CA4-business",

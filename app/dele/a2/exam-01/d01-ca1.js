@@ -1,5 +1,5 @@
 // a2-exam-01 · d01-ca1 · Listening Task 1: six short conversations. Built by tools/build-exam.js from _src/ca1-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-01'].units['d01-ca1']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-01')['d01-ca1']={
  "id": "d01-ca1",
  "patterns": [
   "CA1-alt",

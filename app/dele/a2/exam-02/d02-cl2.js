@@ -1,5 +1,5 @@
 // a2-exam-02 · d02-cl2 · Reading Task 2: eight texts, two continents. Built by tools/build-exam.js from _src/cl2-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-02'].units['d02-cl2']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-02')['d02-cl2']={
  "id": "d02-cl2",
  "patterns": [
   "CL2-events",

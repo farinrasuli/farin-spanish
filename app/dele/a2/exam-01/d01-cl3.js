@@ -1,5 +1,5 @@
 // a2-exam-01 · d01-cl3 · Reading Task 3: three people, six questions. Built by tools/build-exam.js from _src/cl3-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-01'].units['d01-cl3']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-01')['d01-cl3']={
  "id": "d01-cl3",
  "patterns": [
   "CL3-life-stories",

@@ -1,5 +1,5 @@
 // a2-exam-05 · d05-ca3 · Listening Task 3: whose statement is it?. Built by tools/build-exam.js from _src/ca3-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-05'].units['d05-ca3']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-05')['d05-ca3']={
  "id": "d05-ca3",
  "patterns": [
   "CA3-plans",

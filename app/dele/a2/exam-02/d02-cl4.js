@@ -1,5 +1,5 @@
 // a2-exam-02 · d02-cl4 · Reading Task 4: a travel blog. Built by tools/build-exam.js from _src/cl4-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-02'].units['d02-cl4']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-02')['d02-cl4']={
  "id": "d02-cl4",
  "patterns": [
   "CL4-blog",

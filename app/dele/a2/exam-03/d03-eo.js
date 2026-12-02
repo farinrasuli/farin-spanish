@@ -1,5 +1,5 @@
 // a2-exam-03 · d03-eo · Speaking: three tasks, one preparation. Built by tools/build-exam.js from _src/eo-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-03'].units['d03-eo']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-03')['d03-eo']={
  "id": "d03-eo",
  "patterns": [
   "EIO1-future",

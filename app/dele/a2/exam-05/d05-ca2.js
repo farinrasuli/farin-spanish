@@ -1,5 +1,5 @@
 // a2-exam-05 · d05-ca2 · Listening Task 2: six radio clips, one point each. Built by tools/build-exam.js from _src/ca2-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-05'].units['d05-ca2']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-05')['d05-ca2']={
  "id": "d05-ca2",
  "patterns": [
   "CA2-events",

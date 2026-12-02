@@ -1,5 +1,5 @@
 // a2-exam-06 · d06-eo · Speaking: the full test, from preparation to goodbye. Built by tools/build-exam.js from _src/eo-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-06'].units['d06-eo']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-06')['d06-eo']={
  "id": "d06-eo",
  "patterns": [
   "EIO1-anecdote",

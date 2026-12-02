@@ -1,5 +1,5 @@
 // a2-exam-02 · d02-cl1 · Reading Task 1: back from a trip. Built by tools/build-exam.js from _src/cl1-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-02'].units['d02-cl1']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-02')['d02-cl1']={
  "id": "d02-cl1",
  "patterns": [
   "CL1-holiday",

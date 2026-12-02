@@ -1,5 +1,5 @@
 // a2-exam-05 · d05-eo · Speaking: twelve minutes to prepare, three tasks to do. Built by tools/build-exam.js from _src/eo-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-05'].units['d05-eo']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-05')['d05-eo']={
  "id": "d05-eo",
  "patterns": [
   "EIO1-anecdote",

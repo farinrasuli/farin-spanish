@@ -1,5 +1,5 @@
 // a2-exam-02 · d02-ca4 · Listening Task 4: messages to match. Built by tools/build-exam.js from _src/ca4-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-02'].units['d02-ca4']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-02')['d02-ca4']={
  "id": "d02-ca4",
  "patterns": [
   "CA4-voicemail",

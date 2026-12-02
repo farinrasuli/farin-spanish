@@ -1,5 +1,5 @@
 // a2-exam-02 · d02-eo · Speaking: a topic, a photo, a plan. Built by tools/build-exam.js from _src/eo-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-02'].units['d02-eo']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-02')['d02-eo']={
  "id": "d02-eo",
  "patterns": [
   "EIO1-anecdote",

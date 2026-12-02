@@ -1,5 +1,5 @@
 // a2-exam-06 · d06-cl1 · Reading Task 1: a friend’s email with a request. Built by tools/build-exam.js from _src/cl1-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-06'].units['d06-cl1']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-06')['d06-cl1']={
  "id": "d06-cl1",
  "patterns": [
   "CL1-q1-purpose",

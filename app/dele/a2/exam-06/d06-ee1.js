@@ -1,5 +1,5 @@
 // a2-exam-06 · d06-ee1 · Writing Task 1: tell a friend about your course. Built by tools/build-exam.js from _src/ee1-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-06'].units['d06-ee1']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-06')['d06-ee1']={
  "id": "d06-ee1",
  "patterns": [
   "EIE1-friend",
@@ -743,12 +743,12 @@
    "label": {
     "en": "Send to Farin for review",
     "tr": "İncelemesi için Farin’e gönder",
-    "fa": "برای فارین بفرست تا بررسی کند"
+    "fa": "برای فرین بفرست تا بررسی کند"
    },
    "locked": {
     "en": "Guided members can send this to Farin for review.",
     "tr": "Guided üyeler bunu incelemesi için Farin’e gönderebilir.",
-    "fa": "اعضای Guided می‌توانند این را برای فارین بفرستند تا بررسی کند."
+    "fa": "اعضای Guided می‌توانند این را برای فرین بفرستند تا بررسی کند."
    }
   },
   "reviewLabel": "DELE A2 · Exam 6 · Writing Task 1",

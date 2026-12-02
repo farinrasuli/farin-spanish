@@ -1,5 +1,5 @@
 // a2-exam-03 · d03-ca3 · Listening Task 3: him, her or neither. Built by tools/build-exam.js from _src/ca3-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-03'].units['d03-ca3']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-03')['d03-ca3']={
  "id": "d03-ca3",
  "patterns": [
   "CA3-plans",

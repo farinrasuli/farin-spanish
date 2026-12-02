@@ -1,5 +1,5 @@
 // a2-exam-04 · d04-cl4 · Reading Task 4: a longer story. Built by tools/build-exam.js from _src/cl4-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-04'].units['d04-cl4']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-04')['d04-cl4']={
  "id": "d04-cl4",
  "patterns": [
   "CL4-blog",

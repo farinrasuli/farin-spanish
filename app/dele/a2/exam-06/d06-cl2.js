@@ -1,5 +1,5 @@
 // a2-exam-06 · d06-cl2 · Reading Task 2: eight notices, one fact each. Built by tools/build-exam.js from _src/cl2-lesson.js (farin-lxd). Original content; blueprint ../../blueprints/.
-(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{})['a2-exam-06'].units['d06-cl2']={
+(function(E,k){E[k]=E[k]||{};return E[k].units=E[k].units||{};})(globalThis.DELE_EXAMS=globalThis.DELE_EXAMS||{},'a2-exam-06')['d06-cl2']={
  "id": "d06-cl2",
  "patterns": [
   "CL2-schedule",

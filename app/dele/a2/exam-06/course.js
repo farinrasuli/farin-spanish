@@ -2,7 +2,8 @@
 // Writing Tasks 1-2, Speaking (Tasks 1-3 back to back). Exam 6 is built on the official A2 specification (v2020) and the 2022 speaking
 // cards, with the situations of PLAN §5, column "Exam 6". It is also the course's full mock (PLAN §6, project 3: done in one sitting,
 // 60 + 40 + 45 min, then 12 + 12 min speaking). Every text, script and question is original FEschool writing (farin-lxd).
-(globalThis.DELE_EXAMS = globalThis.DELE_EXAMS || {})['a2-exam-06'] = {
+// Load-order safe (farin-app 12-02): lesson files may run before this file; their units are kept.
+(function(E, k, c){ c.units = Object.assign((E[k] && E[k].units) || {}, c.units); E[k] = c; })(globalThis.DELE_EXAMS = globalThis.DELE_EXAMS || {}, 'a2-exam-06', {
  id: 'a2-exam-06', level: 'A2', n: 6, status: 'full', mock: true,
  title: { en: 'Exam 6', tr: '6. sınav', fa: 'آزمون ۶', es: 'Examen 6' },
  goal: { en: 'By the end of this exam you will have done the full DELE A2 mock, task by task and in the real format and timing: a course and a present, a town noticeboard, volunteers, a festival, a study group, a dinner and a weekend away.',
@@ -12,4 +13,4 @@
  order: ['d06-cl1', 'd06-cl2', 'd06-cl3', 'd06-cl4', 'd06-ca1', 'd06-ca2', 'd06-ca3', 'd06-ca4', 'd06-ee1', 'd06-ee2', 'd06-eo'],
  built: ['d06-cl1', 'd06-cl2', 'd06-cl3', 'd06-cl4', 'd06-ca1', 'd06-ca2', 'd06-ca3', 'd06-ca4', 'd06-ee1', 'd06-ee2', 'd06-eo'],
  units: {}
-};
+});

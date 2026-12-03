@@ -29,7 +29,7 @@
 if(window.CaseClosed) return;
 
 var W = window, D = document;
-var VERSION = '0.3.1';   // 0.3.1 (2026-12-02): Take the case after the first opening line; the tell (A1-B1: a face slips while a line that will break is typed); the Case board answers a tap (fact / what the person said); smoother start: warm() fetches the episode's pictures in play order (also from the poster, CaseClosed.warm), the cold open's 3 s start once its panel is painted, the opening plate fades in decoded. 0.3.0: 2026-11-16 Games 2.0 phase 1: tap to hear, Moss's pins + Ask Moss + the wax seal, the all-at-once check (B1+), noir-light, beds
+var VERSION = '0.3.2';   // 0.3.2 (2026-12-03): a case-card stamp that finishes after the game was closed stops there (no 'G is null' error). 0.3.1 (2026-12-02): Take the case after the first opening line; the tell (A1-B1: a face slips while a line that will break is typed); the Case board answers a tap (fact / what the person said); smoother start: warm() fetches the episode's pictures in play order (also from the poster, CaseClosed.warm), the cold open's 3 s start once its panel is painted, the opening plate fades in decoded. 0.3.0: 2026-11-16 Games 2.0 phase 1: tap to hear, Moss's pins + Ask Moss + the wax seal, the all-at-once check (B1+), noir-light, beds
 var ABORT = {abort:true};
 var G = null;
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -1100,6 +1100,7 @@ async function stepQuestion(){
     fr.appendChild(cc);
     sfx('stamp'); buzz([12]);
     await run(cc, [{transform:'rotate(-2deg) scale(1.5)', opacity:0}, {transform:'rotate(-2deg) scale(1)', opacity:1}], {duration:240, easing:'cubic-bezier(.3,1.5,.6,1)'});
+    live();   // run() settles even when the game ended during the stamp (left / closed): stop here, G is gone (2026-12-03)
   }
   // 0.3.1 (2026-12-02, Farin: "smoother ... more interesting"): "Take the case" comes after the first line. It used to wait for every
   // opening line, each held for its reading time: about 11 s from Play to the first thing to do at A1, up to about 30 s at C1. The other

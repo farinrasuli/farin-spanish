@@ -17224,7 +17224,7 @@ const ONB_FLAGS = {
 };
 const ONB_NATIVE = {tr:'Türkçe', fa:'فارسی', en:'English', es:'Español'};
 function onbLearnName(k){ return k === 'es' ? L('Spanish','İspanyolca','اسپانیایی','Español') : L('English','İngilizce','انگلیسی','Inglés'); }
-function onbOtherUrl(){ return ONB_APP.otherUrl + '?lang=' + (ONB_APP.otherLangs.includes(LANG) ? LANG : 'en'); }
+function onbOtherUrl(){ return ONB_APP.otherUrl + '?lang=' + (ONB_APP.otherLangs.includes(LANG) ? LANG : 'en') + (typeof mbBazaar === 'function' && mbBazaar() ? '&store=bazaar' : ''); }   // the Bazaar app stays the Bazaar app in the other language's page
 function onbOpenApp(url){ try{ window.top.location.href = url; }catch(e){ window.location.href = url; } }
 let onbLeaveTimer = 0;
 let langSheet = null;   // header language sheet: {view, learn} while open
@@ -37421,13 +37421,13 @@ function msgBubbleHtml(m, side, d, repaint, prev){
   const c = m.card;
   if(c && c.type === 'request'){
     return `<div class="msg-card ${cls}"><div class="msg-card-top"><span class="eyebrow">${esc(msgKindLabel('request', 'buy', side))}</span><b>${esc(msgCourseName(c.c, side))}</b></div><div class="msg-card-body">
-      ${c.price ? `<div class="msg-kv"><span>${esc(msgT(side, 'Price','Fiyat','قیمت','Precio'))}</span><b>${esc(c.price)}</b></div>` : ''}
+      ${c.price && !(side === 'learner' && typeof mbBazaar === 'function' && mbBazaar()) ? `<div class="msg-kv"><span>${esc(msgT(side, 'Price','Fiyat','قیمت','Precio'))}</span><b>${esc(c.price)}</b></div>` : ''}
       ${c.ref && c.pay !== 'toman' ? `<div class="msg-kv"><span>${esc(msgT(side, 'Transfer note','Açıklama','توضیح واریز','Concepto'))}</span><b dir="auto">${esc(c.ref)}</b></div>` : ''}
       ${side === 'admin' ? `<div class="msg-kv"><span>Paid by</span><b>${c.pay === 'toman' ? 'card to card (toman)' : 'bank transfer (TL)'}</b></div>` : ''}
       ${c.receipt ? imgHtml(c.receipt, true) : ''}
       ${c.note ? `<p dir="auto">${esc(c.note)}</p>` : ''}
       ${time}</div></div>`
-      + (side === 'learner' && d && d.status !== 'done' ? `<div class="msg-sys">${esc(c.receipt
+      + (side === 'learner' && d && d.status !== 'done' && !(typeof mbBazaar === 'function' && mbBazaar()) ? `<div class="msg-sys">${esc(c.receipt
         ? CL('Sent. Farin checks the payment and sends your password here.','Gönderildi. Farin ödemeyi kontrol edip şifreni buraya gönderecek.','فرستاده شد. فرین پرداخت را بررسی می‌کند و رمزت را همین‌جا می‌فرستد.','Enviado. Farin revisa el pago y te envía la contraseña aquí.')
         : CL('Sent. Farin will send you the price and payment details here.','Gönderildi. Farin fiyatı ve ödeme bilgilerini buradan gönderecek.','فرستاده شد. فرین قیمت و اطلاعات پرداخت را همین‌جا برایت می‌فرستد.','Enviado. Farin te enviará aquí el precio y los datos de pago.'))}</div>` : '');
   }
@@ -37567,7 +37567,7 @@ function renderMsgNew(){
       <h1 class="display msg-h">${CL('New message','Yeni mesaj','پیام جدید','Mensaje nuevo')}<span class="msg-dot">.</span></h1>
       <p class="msg-sub">${CL('What is it about?','Ne hakkında?','درباره‌ی چیست؟','¿De qué se trata?')}</p>
       <div class="msg-stack">
-        ${opt('buy', {t:'course'}, CL('Every course: Plus','Bütün kurslar: Plus','همه‌ی دوره‌ها: Plus','Todos los cursos: Plus'), CL('Premium courses come with Plus and Guided. See the packages.','Premium kurslar Plus ve Guided paketlerinde. Paketlere bak.','دوره‌های ویژه در پکیج‌های Plus و Guided هستند. پکیج‌ها را ببین.','Los cursos premium vienen con Plus y Guided. Mira los paquetes.'))}
+        ${typeof mbBazaar === 'function' && mbBazaar() ? '' : opt('buy', {t:'course'}, CL('Every course: Plus','Bütün kurslar: Plus','همه‌ی دوره‌ها: Plus','Todos los cursos: Plus'), CL('Premium courses come with Plus and Guided. See the packages.','Premium kurslar Plus ve Guided paketlerinde. Paketlere bak.','دوره‌های ویژه در پکیج‌های Plus و Guided هستند. پکیج‌ها را ببین.','Los cursos premium vienen con Plus y Guided. Mira los paquetes.'))}
         ${opt('club', {t:'club'}, CL('Student Club & live classes','Öğrenci Kulübü ve canlı dersler','باشگاه دانش‌آموزان و کلاس‌های زنده','Club de estudiantes y clases en vivo'), CL('Join the club or ask about classes.','Kulübe katıl ya da dersleri sor.','عضو باشگاه شو یا درباره‌ی کلاس‌ها بپرس.','Únete al club o pregunta por las clases.'))}
         ${opt('question', {t:'general'}, CL('A question about a lesson','Bir ders hakkında soru','سؤال درباره‌ی یک درس','Una pregunta sobre una lección'), CL('Ask about any course or lesson.','Herhangi bir kurs ya da ders hakkında sor.','درباره‌ی هر دوره یا درسی بپرس.','Pregunta sobre cualquier curso o lección.'))}
         ${opt('app', {t:'app'}, CL("Something isn't working",'Bir şey çalışmıyor','چیزی کار نمی‌کند','Algo no funciona'), CL('Your phone and app details are added for you.','Telefon ve uygulama bilgilerin otomatik eklenir.','مشخصات گوشی و اپ خودکار اضافه می‌شود.','Los datos de tu teléfono y de la app se añaden solos.'))}
@@ -39291,7 +39291,7 @@ function courseAccessLineHtml(c){
   if(!courseOwnUnlocked(c.id)) return '';
   const a = courseAccessInfo(c.id), days = courseAccessDaysLeft(c.id);
   const until = a.expiresAt ? localDateStr(new Date(a.expiresAt)) : '';
-  const warn = days !== null && days <= 7;
+  const warn = days !== null && days <= 7 && !(typeof mbBazaar === 'function' && mbBazaar());   // Bazaar app: no "message Farin to extend it"
   return `<div class="card-flat" style="margin-top:12px; background:${warn ? 'var(--cat-gram-soft)' : 'var(--cat-voc-soft)'}; border-color:transparent;">
     <p style="margin:0; font-size:13px; font-weight:700;">${CL('Full course','Tam kurs','دوره‌ی کامل','Curso completo')}${until ? ' · '+CL('access until','erişim bitişi','دسترسی تا','acceso hasta')+' '+esc(until) : ''}</p>
     ${warn ? `<p style="margin:6px 0 8px; font-size:13px;">${CL('Your access ends in '+days+' days. Your progress stays; message Farin to extend it.','Erişimin '+days+' gün içinde bitiyor. İlerlemen kalır; uzatmak için Farin\'e yaz.','دسترسی‌ات '+days+' روز دیگر تمام می‌شود. پیشرفتت می‌ماند؛ برای تمدید به فرین پیام بده.','Tu acceso termina en '+days+' días. Tu progreso se queda; escribe a Farin para ampliarlo.')}</p>
@@ -43266,7 +43266,7 @@ function deleReviewHtml(cid, uid, w){
     const tag = typeof mbTagHtml === 'function' ? mbTagHtml('guided') : '<b>GUIDED</b>';
     return `<div class="card-flat course-review dl-rvlock" style="margin-top:14px;"><div class="dl-rvtop">${tag}<span class="eyebrow">${CL('Teacher review','Öğretmen incelemesi','بررسی معلم','Revisión del profesor')}</span></div>
       <p dir="${courseTD()}">${esc(cl(rv.locked))}</p>
-      <button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${COURSE_LOCK_SVG} <span>${esc(cl(rv.label))}</span></button></div>`;
+      ${typeof mbBazaar === 'function' && mbBazaar() ? '' : `<button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${COURSE_LOCK_SVG} <span>${esc(cl(rv.label))}</span></button>`}</div>`;   // Bazaar app: the lock explained, no Guided button
   }
   return courseReviewHtml(cid, uid, w);
 }
@@ -49520,7 +49520,13 @@ function deleteAdminStudent(code, course){
      One offer per account, never restarted. Eligible = Free and never a member.
    Google Play: the Android app is a TWA of this page. From 2026-11-25 it hid prices, payment steps and buy buttons (Play's Payments
    policy on paying outside Play Billing). Farin 2026-12-01: "the plus and guided sections on app arent clickable ... fix that, also
-   delete the sentence that says purchase on the app in not possible": the Android app now has the same full flow as the web. */
+   delete the sentence that says purchase on the app in not possible": the Android app now has the same full flow as the web.
+   Cafe Bazaar (Farin 2026-12-03, "Launch now, add BazaarPay later"): Bazaar's payment rules let an app on Bazaar sell digital content
+   and subscriptions only through Bazaar's own payment, with no other channel and no links out to buy (person-to-person services, the
+   live classes and speaking clubs, may keep their own payment). Until BazaarPay is in, the Bazaar app (mbBazaar()) has no way to buy a
+   membership or a course: no prices, no 48-hour offer (it never starts there), no payment steps, no Choose / Renew / Continue / Try
+   again / Get Plus, no roadmap invitations, no header invitation for Free learners, no renewal pop-up or reminder. The plans are still
+   described, and a learner's own Plus / Guided keeps working. Play, the website and the APK download keep the full flow. */
 const MB_PRICES = {   // [regular, 48-hour intro price]; Iran in toman (never rial)
   tr:{plus:{month:[319, 249], year:[2290, 1790]}, guided:{month:[3190, 2490], year:[28900, 22410]}},
   ir:{plus:{month:[629000, 499000], year:[5690000, 4499000]}, guided:{month:[2490000, 1990000], year:[22490000, 17910000]}}
@@ -49550,6 +49556,25 @@ function mbDaysLeft(){ const m = mbRec(); return mbIsActive(m) ? Math.max(0, Mat
 function mbEverMember(){ const m = mbRec(); return !!(m && (Number(m.start) || (Array.isArray(m.log) && m.log.length))); }
 function mbTagHtml(plan){ return `<i class="mb-tag ${plan}" translate="no">${plan === 'guided' ? 'GUIDED' : plan === 'plus' ? 'PLUS' : 'FREE'}</i>`; }
 function mbPlanName(plan){ return plan === 'guided' ? 'Guided' : plan === 'plus' ? 'Plus' : 'Free'; }
+// The Cafe Bazaar app (see the block comment). On only when this tab was opened with ?store=bazaar (the Bazaar APK's start URL), kept in
+// sessionStorage so it holds across the hash moves and into the other app's page in the same tab (same origin). Never localStorage (a TWA
+// shares Chrome's storage with the browser, so the web app in Chrome must not inherit it) and never the referrer (links opened from
+// Telegram / WhatsApp send an android-app:// referrer too, 2026-12-01). ?store=<anything else> turns it off for the tab.
+// Test switch: ?mbBazaar=1 (this page load only, nothing stored).
+const MB_STORE_KEY = 'feStore';
+let mbBazaarOn = null;
+function mbBazaarRead(){
+  let st = null, test = false;
+  try{ const q = new URLSearchParams(location.search); st = q.get('store'); test = q.get('mbBazaar') === '1'; }catch(e){}
+  if(st === 'bazaar'){ try{ sessionStorage.setItem(MB_STORE_KEY, 'bazaar'); }catch(e){} return true; }
+  if(st !== null){ try{ sessionStorage.removeItem(MB_STORE_KEY); }catch(e){} return test; }
+  if(test) return true;
+  try{ return sessionStorage.getItem(MB_STORE_KEY) === 'bazaar'; }catch(e){ return false; }
+}
+function mbBazaar(){ if(mbBazaarOn === null) mbBazaarOn = mbBazaarRead(); return mbBazaarOn; }
+mbBazaar();   // remember the Bazaar app for this tab before any in-app navigation
+// A notification tapped while the app is closed opens a new page: the service worker adds ?store=bazaar to it (farin-sw.js, fe-store).
+if(mbBazaar() && location.hash !== '#admin') try{ navigator.serviceWorker.ready.then(r=>{ if(r.active) r.active.postMessage({type:'fe-store', store:'bazaar'}); }).catch(()=>{}); }catch(e){}
 /* ---------- formatting ---------- */
 function mbFa(s){ return String(s).replace(/\d/g, d=>'۰۱۲۳۴۵۶۷۸۹'[d]); }
 function mbGroup(n, sep){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, sep); }
@@ -49734,13 +49759,14 @@ function mbSeasonFeSrc(d){ return (typeof FE_ART === 'string' ? FE_ART : 'art/fe
 function mbTopHtml(){
   const p = state.profile || {};
   if(!p.completedDiagnostic) return '';
-  const plan = mbPlan(), m = mbRec(), ending = mbEnding(), days = mbDaysLeft();
+  const plan = mbPlan(), m = mbRec(), ending = mbEnding(), days = mbDaysLeft(), bz = mbBazaar();
+  if(mbPendingPop()) setTimeout(mbMaybePop, 500);
+  if(bz && plan === 'free') return '';   // Bazaar app: no invitation to the plans (nothing can be bought there yet)
   let sub;
   if(plan === 'free') sub = CL('Explore more membership options','Diğer üyelik seçeneklerini keşfet','گزینه‌های بیشتر عضویت را ببین','Descubre más opciones de membresía');
   else if(ending) sub = (days <= 1 ? CL('Ends today','Bugün bitiyor','امروز تمام می‌شود','Termina hoy') : CL('Ends in ' + days + ' days','' + days + ' gün sonra bitiyor', (LANG === 'fa' ? mbFa(days) : days) + ' روز دیگر تمام می‌شود','Termina en ' + days + ' días'))
-    + ' · ' + CL('Renew','Yenile','تمدید','Renovar');
+    + (bz ? '' : ' · ' + CL('Renew','Yenile','تمدید','Renovar'));
   else sub = CL('Active until ','',  'فعال تا ','Activa hasta el ') + mbDate(m.end) + (LANG === 'tr' ? ' tarihine kadar aktif' : '');
-  if(mbPendingPop()) setTimeout(mbMaybePop, 500);
   return `<button class="mb-top${ending ? ' is-ending' : ''}" data-action="mb-open" aria-label="${esc(CL('Your membership','Üyeliğin','عضویت تو','Tu membresía') + ': ' + mbPlanName(plan))}">
     <span class="sparkle mb-top-sp1" aria-hidden="true"></span><span class="sparkle mb-top-sp2" aria-hidden="true"></span><span class="sparkle mb-top-sp3" aria-hidden="true"></span>
     <span class="mb-top-tx"><b>${CL('Your membership:','Üyeliğin:','عضویت تو:','Tu membresía:')} ${mbTagHtml(plan)}</b><small dir="auto">${esc(sub)}</small></span>
@@ -49821,7 +49847,7 @@ function mbZoneLineHtml(zone){
 
 /* ---------- the membership page (view 'membership'): your plan, the three packages side by side, your payments ---------- */
 function renderMembership(){
-  const plan = mbPlan(), m = mbRec(), zone = mbZone();
+  const plan = mbPlan(), m = mbRec(), bz = mbBazaar(), zone = bz ? '' : mbZone();   // Bazaar app: the plans as plain information (no zone = no prices)
   if(zone && !mbUi.zonePick) mbOfferSeen();   // only once prices show (not while the country is still being picked)
   queueFx(()=>mbRefresh(10000));
   const period = state.viewParams && state.viewParams.period === 'month' ? 'month' : (state.viewParams && state.viewParams.period === 'year' ? 'year' : 'month');
@@ -49833,10 +49859,11 @@ function renderMembership(){
     let btn = '';
     if(pl === 'free') btn = '';
     else if(pl === 'plus' && plan === 'guided') btn = `<span class="mb-cur">${CL('Included in your Guided','Guided üyeliğine dahil','جزو Guided تو','Incluido en tu Guided')}</span>`;
+    else if(bz) btn = '';
     else if(cur) btn = `<button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="${pl}" data-period="year">${CL('Renew','Yenile','تمدید','Renovar')} →</button>`;
     else btn = `<button class="cu-btn ${pl === 'plus' ? 'cu-orange' : 'cu-purple'} mb-btn" data-action="mb-buy" data-plan="${pl}" data-period="${period}">${CL('Choose ' + mbPlanName(pl), mbPlanName(pl) + '\'u seç', 'انتخاب ' + mbPlanName(pl), 'Elegir ' + mbPlanName(pl))} →</button>`;
     // A Plus / Guided card the learner can choose opens the next step wherever it is tapped, not only on its button (Farin 2026-12-01).
-    const tap = pl !== 'free' && !cur && !(pl === 'plus' && plan === 'guided') ? ` data-action="mb-buy" data-plan="${pl}" data-period="${period}"` : '';
+    const tap = !bz && pl !== 'free' && !cur && !(pl === 'plus' && plan === 'guided') ? ` data-action="mb-buy" data-plan="${pl}" data-period="${period}"` : '';
     return `<article class="mb-plan mb-plan-${pl}${cur ? ' is-cur' : ''}${tap ? ' is-tap' : ''}"${tap}>
       <div class="mb-plan-top">${mbTagHtml(pl)}${cur ? `<span class="mb-you">${CL('Your plan','Senin planın','پلن فعلی تو','Tu plan')}</span>` : ''}</div>
       <h3 class="display">${mbPlanName(pl)}<span class="dot">.</span></h3>
@@ -49845,7 +49872,7 @@ function renderMembership(){
       ${pl !== 'free' ? `<p class="mb-every">${esc(mbEverythingIn(pl))}</p>` : ''}
       ${mbFeatListHtml(pl)}
       ${pl === 'plus' && mbLiveCourses().length ? `<p class="mb-courses" dir="auto">${esc(mbLiveCourses().map(c=>courseHeroTitleParts(c)[1] && courseHeroTitleParts(c)[0] ? courseHeroTitleParts(c)[0] : cl(c.title)).join(' · '))}</p>` : ''}
-      <div class="mb-plan-btns">${btn}</div>
+      ${btn || !bz ? `<div class="mb-plan-btns">${btn}</div>` : ''}
     </article>`;
   };
   return `<div class="fade-in lx-page fs-scr mb-page">
@@ -49858,18 +49885,18 @@ function renderMembership(){
         <div class="fs-art sm"><div class="fs-disc" style="--g:rgba(255,255,255,.18);"></div><img src="${esc(feGoalSrc(g))}" alt=""></div>
       </header>
       ${plan === 'guided' ? mbGuidedPanelHtml() : ''}
-      ${mbEnding() ? `<div class="mb-renew card-flat"><b dir="auto">${esc(CL('Your ' + mbPlanName(plan) + ' ends on ' + mbDate(m.end) + '.', mbPlanName(plan) + ' üyeliğin ' + mbDate(m.end) + ' tarihinde bitiyor.', 'عضویت ' + mbPlanName(plan) + ' تو ' + mbDate(m.end) + ' تمام می‌شود.', 'Tu ' + mbPlanName(plan) + ' termina el ' + mbDate(m.end) + '.'))}</b>
+      ${mbEnding() && !bz ? `<div class="mb-renew card-flat"><b dir="auto">${esc(CL('Your ' + mbPlanName(plan) + ' ends on ' + mbDate(m.end) + '.', mbPlanName(plan) + ' üyeliğin ' + mbDate(m.end) + ' tarihinde bitiyor.', 'عضویت ' + mbPlanName(plan) + ' تو ' + mbDate(m.end) + ' تمام می‌شود.', 'Tu ' + mbPlanName(plan) + ' termina el ' + mbDate(m.end) + '.'))}</b>
         <div class="mb-plan-btns"><button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="${plan}" data-period="year">${CL('Renew for a year','1 yıllığına yenile','تمدید یک‌ساله','Renovar por un año')} →</button>
         <button class="mb-link" data-action="mb-buy" data-plan="${plan}" data-period="month">${CL('Renew for a month','1 aylığına yenile','تمدید یک‌ماهه','Renovar por un mes')}</button></div></div>` : ''}
-      ${mbOfferBannerHtml()}
-      ${mbZoneLineHtml(zone)}
+      ${bz ? '' : mbOfferBannerHtml()}
+      ${bz ? '' : mbZoneLineHtml(zone)}
       ${!zone ? '' : `<div class="mb-seg" role="radiogroup" aria-label="${esc(CL('Billing','Ödeme dönemi','دوره‌ی پرداخت','Facturación'))}">
         <button role="radio" aria-checked="${period === 'month'}" class="${period === 'month' ? 'on' : ''}" data-action="mb-period" data-period="month">${CL('Monthly','Aylık','ماهانه','Mensual')}</button>
         <button role="radio" aria-checked="${period === 'year'}" class="${period === 'year' ? 'on' : ''}" data-action="mb-period" data-period="year">${CL('Yearly','Yıllık','سالانه','Anual')}</button></div>`}
       <div class="mb-plans">${['free', 'plus', 'guided'].map(card).join('')}</div>
-      ${mbPaysHtml()}
+      ${bz ? '' : mbPaysHtml()}
       <div class="mb-small" dir="auto">
-        <p>${esc(CL('Farin checks every payment by hand. Your membership starts when Farin accepts the payment. Nothing renews by itself: you get a reminder 7 days before it ends.','Farin her ödemeyi tek tek kontrol eder. Üyeliğin, Farin ödemeyi onayladığında başlar. Hiçbir şey kendiliğinden yenilenmez: bitmeden 7 gün önce sana hatırlatırız.','فرین همه‌ی پرداخت‌ها را خودش بررسی می‌کند. عضویتت از وقتی شروع می‌شود که فرین پرداخت را تأیید کند. هیچ چیزی خودکار تمدید نمی‌شود: ۷ روز قبل از پایان، یادت می‌اندازیم.','Farin revisa cada pago a mano. Tu membresía empieza cuando Farin acepta el pago. Nada se renueva solo: te avisamos 7 días antes de que termine.'))}</p>
+        ${bz ? '' : `<p>${esc(CL('Farin checks every payment by hand. Your membership starts when Farin accepts the payment. Nothing renews by itself: you get a reminder 7 days before it ends.','Farin her ödemeyi tek tek kontrol eder. Üyeliğin, Farin ödemeyi onayladığında başlar. Hiçbir şey kendiliğinden yenilenmez: bitmeden 7 gün önce sana hatırlatırız.','فرین همه‌ی پرداخت‌ها را خودش بررسی می‌کند. عضویتت از وقتی شروع می‌شود که فرین پرداخت را تأیید کند. هیچ چیزی خودکار تمدید نمی‌شود: ۷ روز قبل از پایان، یادت می‌اندازیم.','Farin revisa cada pago a mano. Tu membresía empieza cuando Farin acepta el pago. Nada se renueva solo: te avisamos 7 días antes de que termine.'))}</p>`}
         <p>${esc(CL('Your account, roadmap and progress always stay, whatever your plan. On a new phone, log in with your name and password and your membership comes with you.','Planın ne olursa olsun hesabın, yol haritan ve ilerlemen hep kalır. Yeni bir telefonda adın ve şifrenle giriş yap, üyeliğin de seninle gelsin.','پلنت هر چه باشد، حساب، نقشه‌ی راه و پیشرفتت همیشه می‌ماند. در گوشی جدید با اسم و رمزت وارد شو تا عضویتت هم همراهت بیاید.','Tu cuenta, tu hoja de ruta y tu progreso se quedan siempre, sea cual sea tu plan. En un móvil nuevo, entra con tu nombre y contraseña y tu membresía te acompaña.'))}</p>
       </div>
     </div>
@@ -49979,7 +50006,7 @@ function mbStepsHtml(step){
 function renderMbBuy(){
   const vp = state.viewParams || {}, plan = vp.plan === 'guided' ? 'guided' : 'plus', period = vp.period === 'year' ? 'year' : 'month', zone = mbZone();
   let step = vp.step || 'plan';
-  if(!(state.profile && state.profile.completedDiagnostic)) return renderMembership();
+  if(mbBazaar() || !(state.profile && state.profile.completedDiagnostic)) return renderMembership();   // Bazaar app: no buying steps
   if(step === 'pay' && !(vp.id && mbPays()[vp.id])){ const d = mbDraftFor(plan, period); if(d) vp.id = d; else step = 'period'; }
   const head = `<div class="cp-head"><button class="cp-back" data-action="back">${LANG === 'fa' ? '›' : '‹'} ${CL('Back','Geri','برگشت','Atrás')}</button></div>`;
   if(step === 'sent') return mbSentHtml(head, vp);
@@ -50071,8 +50098,10 @@ function mbSentHtml(head, vp){
 /* ---------- pop-ups: a payment's result, and 7 days before the end ---------- */
 function mbPendingPop(){
   if(location.hash === '#admin' || mbUi.popOpen) return null;
-  const pays = mbPays(), id = Object.keys(pays).find(k=>{ const p = pays[k]; return p && (p.status === 'accepted' || p.status === 'rejected') && p.seen !== p.status; });
+  // Bazaar app: only "Your Plus is on"; a rejected payment (its amount, Try again) and the renewal pop-up wait for the web / Play app
+  const bz = mbBazaar(), pays = mbPays(), id = Object.keys(pays).find(k=>{ const p = pays[k]; return p && (p.status === 'accepted' || (p.status === 'rejected' && !bz)) && p.seen !== p.status; });
   if(id) return {kind:'pay', id};
+  if(bz) return null;
   const m = mbRec(), seen = mbProg().mbWarned;
   if(mbEnding() && Number(seen) !== Number(m.end)) return {kind:'warn'};
   return null;
@@ -50123,12 +50152,12 @@ function mbPopClose(){ document.querySelectorAll('.mb-pop-wrap').forEach(n=>n.re
 
 /* ---------- a premium course: the Plus box under its information (course page, lesson gate, chapter done) ---------- */
 function mbCourseBoxHtml(c){
-  const waiting = msgCourseBtnHtml(c);
+  const bz = mbBazaar(), waiting = bz ? '' : msgCourseBtnHtml(c);   // Bazaar app: no Get Plus, no course request
   const st = courseUi.pwStatus && courseUi.pwStatus.cid === c.id ? courseUi.pwStatus : null;
   return `<div class="course-unlock mb-cbox">
     <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('Included in Plus','Plus\'a dahil','جزو Plus','Incluido en Plus')}</b></div>
     <p dir="auto">${esc(CL('Plus opens every premium course, this one too, and gives you a report on each roadmap page.','Plus bütün premium kursları (bu kurs da dahil) açar ve her yol haritası sayfası için sana bir karne verir.','با Plus همه‌ی دوره‌های ویژه، از جمله همین دوره، باز می‌شوند و برای هر صفحه‌ی نقشه‌ی راه کارنامه می‌گیری.','Plus abre todos los cursos premium, también este, y te da un informe de cada página de tu hoja de ruta.'))}</p>
-    <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>
+    ${bz ? '' : `<button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>`}
     ${waiting ? `<div class="mb-cbox-wait">${waiting}</div>` : ''}
     <div class="mb-cbox-more"><button class="mb-link" data-action="course-pw-toggle">${CL('I already have a course password','Kurs şifrem var','رمز دوره را دارم','Ya tengo la contraseña del curso')}</button></div>
     ${courseUi.pwOpen || st ? coursePasswordBoxHtml(c) : ''}
@@ -50162,8 +50191,8 @@ function mbReportLockedHtml(rep){
       <div class="course-unlock mb-cbox">
         <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('Page reports come with Plus','Sayfa karneleri Plus ile gelir','کارنامه‌های صفحه با Plus می‌آیند','Los informes vienen con Plus')}</b></div>
         <p dir="auto">${esc(CL('Your report is saved. It opens as soon as you have Plus.','Karnen kaydedildi. Plus\'a geçtiğin anda açılır.','کارنامه‌ات ذخیره شده و به‌محض گرفتن Plus باز می‌شود.','Tu informe está guardado. Se abre en cuanto tengas Plus.'))}</p>
-        <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>
-        <div class="mb-cbox-more"><button class="mb-link" data-action="rr-close">${CL('Not now','Şimdi değil','الان نه','Ahora no')}</button></div>
+        ${mbBazaar() ? '' : `<button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>`}
+        <div class="mb-cbox-more"><button class="mb-link" data-action="rr-close">${mbBazaar() ? CL('Close','Kapat','بستن','Cerrar') : CL('Not now','Şimdi değil','الان نه','Ahora no')}</button></div>
       </div>
     </div>
   </div>`;
@@ -50174,7 +50203,7 @@ function mbReportLockedHtml(rep){
    the page (45% down) and is not a roadmap card: no circle, nothing to finish, the page's progress and order are untouched. ---------- */
 function mbPageKey(){ try{ return rrStageKey(roadmapLevelKey()); }catch(e){ return String((state.profile && state.profile.level) || ''); } }
 function mbPromoPick(){
-  if(mbPlan() !== 'free') return null;
+  if(mbPlan() !== 'free' || mbBazaar()) return null;   // Bazaar app: no invitations
   const p = state.profile || {};
   if(!p.completedDiagnostic || LEVELS.indexOf(p.level) < 2) return null;
   const sk = mbPageKey(), hid = mbProg().mbPromoHide || {};
@@ -50205,7 +50234,7 @@ function mbPromoCardHtml(c, g){
 
 /* ---------- the phone reminder 7 days before the end (fe-notify kind 'mbend'; added to the plan the app sends at every open) ---------- */
 function mbNotifItem(H, now){
-  const m = mbRec(); if(!mbIsActive(m)) return null;
+  const m = mbRec(); if(!mbIsActive(m) || mbBazaar()) return null;   // Bazaar app: no "renew" reminder
   const t = new Date(Number(m.end) - MB_WARN_MS); t.setHours(Math.max(10, Math.min(20, H - 1)), 40, 0, 0);
   if(t.getTime() <= now) return null;
   return {at:t.getTime(), k:'mbend', v:{course:mbPlanName(m.plan), day:typeof notifInLang === 'function' ? notifInLang(()=>mbDate(m.end)) : mbDate(m.end), go:'membership'}};
@@ -50218,6 +50247,7 @@ Object.assign(HANDLERS, {
   'mb-buy'(el){
     mbPopClose(); mbUi.err = ''; mbUi.busy = false;
     const plan = el.dataset.plan === 'guided' ? 'guided' : 'plus', period = el.dataset.period === 'year' ? 'year' : 'month';
+    if(mbBazaar()){ go('membership', {}); return; }   // Bazaar app: never the buying steps (no button leads here; a safety net)
     if(el.dataset.step === 'pay'){ HANDLERS['mb-step']({dataset:{step:'pay'}}, null, {plan, period}); return; }
     go('mb-buy', {plan, period, step:'plan'});
   },
@@ -50229,6 +50259,7 @@ Object.assign(HANDLERS, {
   'mb-zone-change'(){ mbUi.zonePick = true; render(); },
   'mb-step'(el, e, over){
     const vp = Object.assign({}, state.viewParams || {}, over || {}), step = el.dataset.step;
+    if(mbBazaar()){ go('membership', {}); return; }
     if(step !== 'pay'){ go('mb-buy', {plan:vp.plan, period:vp.period || 'month', step}); window.scrollTo(0, 0); return; }
     if(!mbZone()){ mbUi.zonePick = true; render(); return; }
     if(mbUi.busy) return;
@@ -50243,7 +50274,7 @@ Object.assign(HANDLERS, {
   'mb-pick'(){ const f = document.getElementById('mb-file'); if(f) f.click(); },
   'mb-submit'(el){
     const id = el.dataset.id, p = mbPays()[id], r = mbUi.receipt;
-    if(!p || !r || r.id !== id || mbUi.busy) return;
+    if(!p || !r || r.id !== id || mbUi.busy || mbBazaar()) return;
     mbUi.busy = true; mbUi.err = ''; render();
     const db = firebase.firestore().collection('progress'), img = msgNewId(MB_RECEIPT_PREFIX), now = Date.now();
     db.doc(img).set({kind:'payReceipt', v:1, pay:id, data:r.data, at:now})
@@ -50258,6 +50289,7 @@ Object.assign(HANDLERS, {
   'mb-pop-close'(){ mbPopClose(); },
   'mb-pop-go'(el){
     const g = String(el.dataset.go || ''); mbPopClose();
+    if(g.indexOf('buy:') === 0 && mbBazaar()){ go('membership', {}); return; }
     if(g.indexOf('buy:') === 0){ const a = g.split(':'); go('mb-buy', {plan:a[1] === 'guided' ? 'guided' : 'plus', period:a[2] === 'year' ? 'year' : 'month', step:'period'}); return; }
     go(g === 'courses-home' ? 'courses-home' : 'membership', {});
   },

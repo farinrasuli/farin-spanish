@@ -41779,7 +41779,7 @@ function courseExplainCardHtml(p){
   const phrases = (p.phrases || []).length ? `<div class="cx-phrs">${p.phrases.map(x=>x.copy ? courseCopyPhraseHtml(x) : `<div class="cx-phr"><button type="button" class="lx-spk" data-action="speak-sentence" data-text="${esc(x.phrase)}" aria-label="${esc(CL('Listen','Dinle','گوش کن','Escuchar'))}">${ICONS.soundOn}</button><div><b dir="ltr" translate="no">${esc(x.phrase)}</b>${x.meaning ? `<small dir="${courseTD()}">${esc(cl(x.meaning))}</small>` : ''}</div></div>`).join('')}</div>` : '';
   const tip = p.tip ? `<div class="cx-tip" dir="${courseTD()}">${isoHtml(cl(p.tip))}</div>` : '';
   // Common mistake (cloud 2026-11-03): the typical learner error and its fix; the tip below it says why.
-  const mk = p.wrong && p.right ? `<div class="cx-mk"><div class="lx-eyebrow">${CL('Common mistake','Sık yapılan hata','اشتباه رایج','Error frecuente')}</div><p class="cx-mk-l bad" dir="ltr" translate="no"><span aria-hidden="true">✗</span> ${esc(p.wrong)}</p><p class="cx-mk-l ok" dir="ltr" translate="no"><span aria-hidden="true">✓</span> ${esc(p.right)}</p></div>` : '';
+  const mk = p.wrong && p.right ? `<div class="cx-mk"><div class="lx-eyebrow">${CL('Common mistake','Sık yapılan hata','اشتباه رایج','Error frecuente')}</div>${cxMkLine('bad', '✗', p.wrong)}${cxMkLine('ok', '✓', p.right)}</div>` : '';
   return `<div class="lx-card cx-card">${body}${steps}${table}${phrases}${mk}${tip}</div>`;
 }
 function courseExplainHtml(cid, uid, ex, redo){
@@ -43488,7 +43488,9 @@ Object.assign(HANDLERS, {
    - cxPinHtml: the question pinned above the material: a lettered item stays open (the walk steps name A/B/C); other items stay one
      collapsed line, as before.
    - cxPromptHtml: a quick check that quotes its text ('Oyes: "…" El concierto…') -> the label, the quote in its own card, the question.
-   - cxRich: a quoted phrase ("…", “…”, «…») inside an explanation gets the target-phrase colour; Latin text inside «» is isolated (fa).
+   - cxRich: a quoted phrase ("…", “…”, «…») inside an explanation gets the target-phrase colour, as an isolated <bdi> (never a <span>:
+     containers such as .cx-mk-l style their spans as 18 px marks; a span there squeezed each phrase to one word per line, 12-03).
+     Short phrases stay on one line: 28 chars in “”, 34 in «» (Persian is right to left, where a wrapped Spanish phrase reads out of order).
    - cxTrapHtml: "WORD: …" -> the trap's code as a small chip, then the text. */
 function cxItemParse(item){
   const s = String(item || ''), m = s.match(/(^|\s)A\)\s/); if(!m) return null;
@@ -43516,8 +43518,15 @@ function cxPromptHtml(prompt){
   return `<div class="cx-heard"><span class="cx-heardl">${esc(m[1])}</span><span class="cx-heardq">“${esc(m[2])}”</span></div>${m[3] ? `<div class="cx-heards">${esc(m[3])}</div>` : ''}`;
 }
 function cxRich(h){
-  return String(h || '').replace(/&quot;([^&<>]{1,90}?)&quot;|“([^“”<>]{1,90})”/g, (x, a, b)=>`<span class="cx-es"${(a || b).length <= 28 ? ' style="white-space:nowrap"' : ''}>“${a || b}”</span>`)
-    .replace(/«([^«»<>]{1,90})»/g, (x, t)=>/[A-Za-zÀ-ÿ]/.test(t) && !/[؀-ۿ]/.test(t) ? `<span class="cx-es"${t.length <= 28 ? ' style="white-space:nowrap"' : ''}>«<bdi dir="ltr">${t}</bdi>»</span>` : x);
+  return String(h || '').replace(/&quot;([^&<>]{1,90}?)&quot;|“([^“”<>]{1,90})”/g, (x, a, b)=>`<bdi class="cx-es"${(a || b).length <= 28 ? ' style="white-space:nowrap"' : ''}>“${a || b}”</bdi>`)
+    .replace(/«([^«»<>]{1,90})»/g, (x, t)=>/[A-Za-zÀ-ÿ]/.test(t) && !/[؀-ۿ]/.test(t) ? `«<bdi class="cx-es" dir="ltr"${t.length <= 34 ? ' style="white-space:nowrap"' : ''}>${t}</bdi>»` : x);
+}
+// A key point's "Common mistake" line (✗ wrong / ✓ right). IELTS gives a plain string: drawn exactly as before. DELE gives {en, tr, fa}
+// (the Spanish example + an arrow, Persian written right to left with «» and ←): the learner's language, in its own direction. Before
+// 12-03 the DELE lines printed "[object Object]" in all 66 lessons (found by the full screen walk).
+function cxMkLine(cls, mark, v){
+  if(!v || typeof v !== 'object') return `<p class="cx-mk-l ${cls}" dir="ltr" translate="no"><span aria-hidden="true">${mark}</span> ${esc(v)}</p>`;
+  return `<p class="cx-mk-l ${cls}" dir="${courseTD()}" translate="no"><span aria-hidden="true">${mark}</span> ${cxRich(isoHtml(cl(v)))}</p>`;
 }
 function cxTrapHtml(t){
   const m = String(t || '').match(/^([A-Z]{2,6}):\s+([\s\S]+)$/);
@@ -44485,7 +44494,7 @@ function courseRKpHtml(cid, uid, scr, r, sheet){
   }
   if(scr.part === 'B'){
     const t = p.table && (scr.rows || []).length ? courseExplainTableHtml(Object.assign({}, p.table, {rows:scr.rows.map(i=>p.table.rows[i])})) : '';
-    const mk = scr.mk && p.wrong && p.right ? `<div class="cx-mk"><div class="lx-eyebrow">${CL('Common mistake', 'Sık yapılan hata', 'اشتباه رایج', 'Error frecuente')}</div><p class="cx-mk-l bad" dir="ltr" translate="no"><span aria-hidden="true">✗</span> ${esc(p.wrong)}</p><p class="cx-mk-l ok" dir="ltr" translate="no"><span aria-hidden="true">✓</span> ${esc(p.right)}</p></div>` : '';
+    const mk = scr.mk && p.wrong && p.right ? `<div class="cx-mk"><div class="lx-eyebrow">${CL('Common mistake', 'Sık yapılan hata', 'اشتباه رایج', 'Error frecuente')}</div>${cxMkLine('bad', '✗', p.wrong)}${cxMkLine('ok', '✓', p.right)}</div>` : '';
     return `<div class="tr-kp">${eye}${courseRH(head)}<div class="lx-card cx-card">${t}${mk}</div></div>`;
   }
   if(scr.part === 'C'){

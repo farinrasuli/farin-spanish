@@ -29815,7 +29815,10 @@ function rlMicFinish(){ const r = rlMic; if(r && r.finish) r.finish(); else rlMi
    cloudEar({lang, maxMs, quietMs, onStart, onBusy, done(text, why)}) -> {stop() = transcribe what was said, cancel() = drop it} or null (no recorder
    here). why: 'ok' / 'empty' (heard nothing) / 'network' (the worker can't be reached either) / 'blocked' / 'nomic' / 'start'.
    It ends by itself after ~1.3 s of quiet once the voice started, or at maxMs; the microphone is released every time it ends. */
-const CLOUD_EAR_URL = 'https://fe-stt.farinrasuli.workers.dev/stt';
+// Two roads to the worker (2026-12-03, Farin's phone still said "couldn't connect": some networks filter *.workers.dev as well as Google):
+// the website's Cloudflare zone first (stt.thefeschool.com, a Worker custom domain), then workers.dev; the road that answers is kept.
+const CLOUD_EAR_URLS = ['https://stt.thefeschool.com/stt', 'https://fe-stt.farinrasuli.workers.dev/stt'];
+let cloudEarRoad = 0;
 let cloudEarLive = null;   // the one recording at a time (micStopAll drops it)
 function cloudEarCan(){ try{ return typeof MediaRecorder !== 'undefined' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }catch(e){ return false; } }
 function cloudEarFirst(){ try{ return sessionStorage.getItem('farinEarCloud') === '1' && cloudEarCan(); }catch(e){ return false; } }
@@ -29832,11 +29835,18 @@ function cloudEar(o){
     if(cancelled) return;
     if(!blob || blob.size < 1500){ report('', 'empty'); return; }
     if(o.onBusy) try{ o.onBusy(); }catch(e){}
-    const ab = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(()=>{ if(ab) ab.abort(); }, 20000);
-    fetch(CLOUD_EAR_URL + '?lang=' + (o.lang === 'es' ? 'es' : 'en'), {method:'POST', headers:{'Content-Type':blob.type || 'audio/webm'}, body:blob, signal:ab ? ab.signal : undefined})
-      .then(r=>r.ok ? r.json() : Promise.reject(new Error('stt ' + r.status)))
-      .then(j=>{ clearTimeout(to); const t = String((j && j.text) || '').replace(/\s+/g, ' ').trim(); report(t, t ? 'ok' : 'empty'); })
-      .catch(()=>{ clearTimeout(to); report('', 'network'); });
+    // each road gets 12 s; a road that fails (no answer, filtered, 5xx) hands the same clip to the other one, once
+    const order = [cloudEarRoad].concat(CLOUD_EAR_URLS.map((u, i)=>i).filter(i=>i !== cloudEarRoad));
+    const tryRoad = k=>{
+      if(cancelled) return;
+      if(k >= order.length){ report('', 'network'); return; }
+      const road = order[k], ab = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(()=>{ if(ab) ab.abort(); }, 12000);
+      fetch(CLOUD_EAR_URLS[road] + '?lang=' + (o.lang === 'es' ? 'es' : 'en'), {method:'POST', headers:{'Content-Type':blob.type || 'audio/webm'}, body:blob, signal:ab ? ab.signal : undefined})
+        .then(r=>r.ok ? r.json() : Promise.reject(new Error('stt ' + r.status)))
+        .then(j=>{ clearTimeout(to); cloudEarRoad = road; const t = String((j && j.text) || '').replace(/\s+/g, ' ').trim(); report(t, t ? 'ok' : 'empty'); })
+        .catch(()=>{ clearTimeout(to); tryRoad(k + 1); });
+    };
+    tryRoad(0);
   };
   const finish = keep=>{
     if(fin) return; fin = true;

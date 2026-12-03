@@ -3190,6 +3190,29 @@
   .dl-tick{margin-top:0;}
   .dl-dlg div{padding:3px 0;}
   html[dir="rtl"] .dl-paper .dl-grid, html[dir="rtl"] .dl-paper .ie-lchips{direction:ltr;}
+  /* exam text layout (12-03, cxItemHtml & co. in dele-engine.js): the question, then one row per option; quotes and trap codes styled */
+  .cx-mc{font-family:'Nunito',-apple-system,sans-serif; font-weight:600; font-size:15px; padding:12px; text-align:left;}
+  .cx-stem{margin:0 0 10px; font-family:'Fredoka',-apple-system,sans-serif; font-weight:600; font-size:17px; line-height:1.35; color:var(--ink);}
+  .cx-opts{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px;}
+  .cx-opts li{display:flex; align-items:flex-start; gap:10px; padding:9px 10px; border-radius:10px; background:var(--bg-elevated); border:1px solid var(--border-soft); font-size:15px; line-height:1.4; color:var(--ink);}
+  .cx-opts li b{flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; font-size:12.5px; font-weight:800; background:var(--fs-purple-soft); color:var(--fs-purple-ink);}
+  .cx-opts li span{flex:1; min-width:0; padding-top:1px;}
+  .cx-opts li i{flex:none; display:grid; place-items:center; width:22px; height:22px; color:var(--success); font-style:normal;}
+  .cx-opts li i svg{width:18px; height:18px;}
+  .cx-opts li.ok{background:var(--success-soft); border-color:var(--success);}
+  .cx-opts li.ok b{background:var(--success); color:#fff;}
+  .cx-pin{display:block;}
+  .cx-pin .lx-eyebrow{display:block; margin-bottom:8px;}
+  .cx-pin .cx-mc{padding:0; background:none;}
+  .cx-pin .cx-stem{font-size:15.5px; margin-bottom:8px;}
+  .cx-pin .cx-opts li{padding:6px 9px; font-size:14px;}
+  .cx-pin .cx-opts li b{width:21px; height:21px; font-size:11.5px;}
+  .cx-heard{display:block; margin:0 0 12px; padding:10px 12px; border-radius:10px; background:var(--fs-purple-soft); border-left:3px solid var(--fs-purple, #7C5CFC); text-align:left;}
+  .cx-heardl{display:block; margin-bottom:3px; font-size:11px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:var(--fs-purple-ink);}
+  .cx-heardq{display:block; font-weight:600; font-size:15.5px; line-height:1.45; color:var(--ink);}
+  .cx-heards{font-weight:800; color:var(--ink);}
+  .cx-es{color:var(--fs-purple-ink); font-weight:700;}
+  .cx-tcode{display:inline-block; padding:1px 7px; margin-inline-end:7px; border-radius:6px; font-size:11px; font-weight:900; letter-spacing:.06em; background:var(--bg-sunken); color:var(--ink); vertical-align:1px;}
   /* DELE-CSS-END */
   /* AI-ENGINE (screens shape): one Learn screen at a time, judge pictures, writing routes, the tool guide sheet, the listening step. */
   .cl-top{margin:0 0 18px;}
@@ -42862,7 +42885,8 @@ Object.assign(HANDLERS, {
 
 /* DELE-ENGINE-BEGIN: DELE exams in the shared course engine (farin-app 2026-12-01; contract Claude/specs/lxd-course-dele/APP-CONTRACT.md).
    Source Claude/tools/dele/dele-engine.js + dele.css, put in by Claude/tools/dele/patch-dele.mjs (re-runnable); byte-identical in both apps.
-   Only the Spanish app has a DELE course (sync-dele.mjs writes its DELE-COURSE block); in the English app nothing here runs.
+   Only the Spanish app has a DELE course (sync-dele.mjs writes its DELE-COURSE block); in the English app nothing here runs, except the
+   exam text layout at the end (cxItemHtml & co., 12-03), which the shared Three Rounds exam screens call for IELTS too.
    - The course: DELE_COURSE (exam:true, rounds:true, lazy DELE_EXAMS per exam) is installed over the "soon" card only when DELE_LIVE is
      true, or for a preview: ?dele=1 on this device (?dele=0 off) or Farin's course review password (coursePreviewOn). deleSync() runs
      at the start of every render().
@@ -43455,6 +43479,50 @@ Object.assign(HANDLERS, {
     if(st && st.uid === uid && s) courseProg(cid).scores[uid+':sets'] = {parts:s.sets.filter((_, j)=>(st.parts[j] || {}).stage === 'review').length, ticks:s.sets.map((p, j)=>(p.selfCheck || []).map((_, x)=>!!((st.parts[j] || {}).ticks || [])[x])), t1:st.dl ? st.dl.t1 : null, t2:st.dl ? st.dl.t2 : null, date:todayISO()};
     courseIeSpLeave(); courseMarkDone(cid, uid, 'sets'); courseAdvance(cid, uid); }
 });
+/* ---------- exam text layout (Farin 2026-12-03: "when you ask sth and have a, b, c each should go in a separate line ... have it well so
+   the user that is learning also enjoys the design and the structure of the lesson"). Used by the shared Three Rounds exam screens, so
+   IELTS (English app) and DELE (Spanish app) both get it; hooks in patch-dele.mjs §11. Text that does not match a shape is drawn as before.
+   - cxItemParse: "stem A) x B) y C) z" -> {stem, opts:[{l, t}]} when the letters run A, B, C… in order (2 or more), else null.
+   - cxItemHtml: the question on its own line, then one row per option (letter disc + text); the right one green when `ans` is given.
+   - cxAnsHtml: the answer screen: the options with the right one marked and "Answer  B · text"; else the old pinned bar + answer box.
+   - cxPinHtml: the question pinned above the material: a lettered item stays open (the walk steps name A/B/C); other items stay one
+     collapsed line, as before.
+   - cxPromptHtml: a quick check that quotes its text ('Oyes: "…" El concierto…') -> the label, the quote in its own card, the question.
+   - cxRich: a quoted phrase ("…", “…”, «…») inside an explanation gets the target-phrase colour; Latin text inside «» is isolated (fa).
+   - cxTrapHtml: "WORD: …" -> the trap's code as a small chip, then the text. */
+function cxItemParse(item){
+  const s = String(item || ''), m = s.match(/(^|\s)A\)\s/); if(!m) return null;
+  const at = m.index + m[1].length, parts = s.slice(at).split(/\s+(?=[B-H]\)\s)/);
+  const opts = parts.map((p, i)=>{ const x = p.match(/^([A-H])\)\s+([\s\S]+)$/); return x && x[1] === 'ABCDEFGH'[i] ? {l:x[1], t:x[2].trim()} : null; });
+  return opts.length >= 2 && opts.every(Boolean) ? {stem:s.slice(0, at).trim(), opts} : null;
+}
+function cxItemHtml(item, ans){
+  const p = cxItemParse(item); if(!p) return `<div class="cx-item" dir="ltr" translate="no">${esc(item)}</div>`;
+  const a = (String(ans || '').trim().match(/^[A-H]\b/) || [''])[0];
+  return `<div class="cx-item cx-mc" dir="ltr" translate="no">${p.stem ? `<p class="cx-stem">${esc(p.stem)}</p>` : ''}<ol class="cx-opts">${p.opts.map(o=>`<li${o.l === a ? ' class="ok"' : ''}><b>${o.l}</b><span>${esc(o.t)}</span>${o.l === a ? `<i aria-hidden="true">${ICONS.check}</i>` : ''}</li>`).join('')}</ol></div>`;
+}
+function cxAnsHtml(item, answer){
+  const p = cxItemParse(item), a = (String(answer || '').trim().match(/^[A-H]\b/) || [''])[0], o = p && p.opts.find(x=>x.l === a), lbl = CL('Answer', 'Cevap', 'پاسخ', 'Respuesta');
+  if(!o) return cxPinHtml(item) + `<div class="cx-answer"><span>${lbl}</span><b dir="ltr" translate="no">${esc(answer)}</b></div>`;
+  return cxItemHtml(item, o.l) + `<div class="cx-answer"><span>${lbl}</span><b dir="ltr" translate="no">${esc(o.l)} · ${esc(o.t)}</b></div>`;
+}
+function cxPinHtml(item){
+  if(!cxItemParse(item)) return courseRPinQ(item);
+  return `<div class="card-flat tr-pin cx-pin"><span class="lx-eyebrow">${esc(CL('Question', 'Soru', 'سؤال', 'Pregunta'))}</span>${cxItemHtml(item)}</div>`;
+}
+function cxPromptHtml(prompt){
+  const s = String(prompt || ''), m = s.match(/^([^\s:"“«]{1,14}(?: [^\s:"“«]{1,10})?):\s*["“]([^"”]{12,})["”]\s*([^"“”]*)$/);
+  if(!m) return cxRich(esc(s));   // a quoted phrase inside the question still gets its colour
+  return `<div class="cx-heard"><span class="cx-heardl">${esc(m[1])}</span><span class="cx-heardq">“${esc(m[2])}”</span></div>${m[3] ? `<div class="cx-heards">${esc(m[3])}</div>` : ''}`;
+}
+function cxRich(h){
+  return String(h || '').replace(/&quot;([^&<>]{1,90}?)&quot;|“([^“”<>]{1,90})”/g, (x, a, b)=>`<span class="cx-es"${(a || b).length <= 28 ? ' style="white-space:nowrap"' : ''}>“${a || b}”</span>`)
+    .replace(/«([^«»<>]{1,90})»/g, (x, t)=>/[A-Za-zÀ-ÿ]/.test(t) && !/[؀-ۿ]/.test(t) ? `<span class="cx-es"${t.length <= 28 ? ' style="white-space:nowrap"' : ''}>«<bdi dir="ltr">${t}</bdi>»</span>` : x);
+}
+function cxTrapHtml(t){
+  const m = String(t || '').match(/^([A-Z]{2,6}):\s+([\s\S]+)$/);
+  return `<div class="ie-trap"><span aria-hidden="true">⚠️</span><span dir="${courseTD()}">${m ? `<b class="cx-tcode"><bdi dir="ltr">${m[1]}</bdi></b>` : ''}${cxRich(esc(m ? m[2] : t))}</span></div>`;
+}
 /* DELE-ENGINE-END */
 /* ---------- handlers ---------- */
 Object.assign(HANDLERS, {
@@ -44256,12 +44324,12 @@ function courseRIeCardHtml(cid, uid, scr, r){
     + (k.asks ? blk(lb.asks || {en:'What this part is about'}, `<p dir="${courseTD()}">${esc(cl(k.asks))}</p>`) : '') + (scr.fields && (k.fields || []).length ? blk(lb.fields || {en:'Headings you will see'}, chips(k.fields)) : '');
   else if(scr.part === 'fields') b = blk(lb.fields || {en:'Headings you will see'}, chips(k.fields || []));
   else if(scr.part === 'words') b = blk(lb.words || {en:'Words'}, `<table class="ie-wtbl"><thead><tr><th>${esc(cl(lb.a || {en:'On the paper'}))}</th><th>${esc(cl(lb.b || {en:'What you hear or read'}))}</th></tr></thead><tbody>${scr.rows.map(i=>{ const w = k.words[i]; return `<tr><td><span dir="ltr" translate="no">${esc(w.a)}</span>${LANG !== 'en' && w[LANG] ? `<small dir="${courseTD()}">${esc(w[LANG])}</small>` : ''}</td><td dir="ltr" translate="no">${esc(w.b)}</td></tr>`; }).join('')}</tbody></table>`);
-  else if(scr.part === 'traps') b = blk(lb.traps || {en:'Traps'}, scr.rows.map(i=>`<div class="ie-trap"><span aria-hidden="true">⚠️</span><span dir="${courseTD()}">${esc(cl(k.traps[i]))}</span></div>`).join(''));
+  else if(scr.part === 'traps') b = blk(lb.traps || {en:'Traps'}, scr.rows.map(i=>cxTrapHtml(cl(k.traps[i]))).join(''));
   else if(scr.part === 'ideas') b = blk(lb.ideas || {en:'Ideas'}, chips(scr.rows.map(i=>k.ideas[i])));
-  else if(scr.part === 'ex'){ const item = `<div class="cx-item" dir="ltr" translate="no">${esc(e.item)}</div>`;
-    b = blk(lb.example || {en:'Example'}, scr.show === 'item' ? item : scr.show === 'mat' ? courseRPinQ(e.item) + courseRIeMatHtml(e) : courseRIeMatHtml(e) + item);
+  else if(scr.part === 'ex'){ const item = cxItemHtml(e.item);   // cx: one line per option (12-03)
+    b = blk(lb.example || {en:'Example'}, scr.show === 'item' ? item : scr.show === 'mat' ? cxPinHtml(e.item) + courseRIeMatHtml(e) : courseRIeMatHtml(e) + item);
     if(scr.show !== 'item') btn = courseRBtn('course-r-next', CL('Show answer', 'Cevabı göster', 'جواب را نشان بده', 'Mostrar la respuesta')); }
-  else if(scr.part === 'exans') b = blk(lb.example || {en:'Example'}, courseRPinQ(e.item) + `<div class="cx-answer"><span>${CL('Answer', 'Cevap', 'پاسخ', 'Respuesta')}</span><b dir="ltr" translate="no">${esc(e.answer)}</b></div>${e.why && cl(e.why) ? `<div class="cx-fb ok"><span dir="${courseTD()}">${isoHtml(cl(e.why))}</span></div>` : ''}`);
+  else if(scr.part === 'exans') b = blk(lb.example || {en:'Example'}, cxAnsHtml(e.item, e.answer) + `${e.why && cl(e.why) ? `<div class="cx-fb ok"><span dir="${courseTD()}">${cxRich(isoHtml(cl(e.why)))}</span></div>` : ''}`);
   else if(scr.part === 'match') b = courseIeMatchHtml(uid, k, lb);
   return `<div class="tr-kp tr-iecard">${eye}<div class="lx-card cx-card ie-scope">${b}</div></div>${btn}`;
 }
@@ -44269,12 +44337,12 @@ function courseRIeCardHtml(cid, uid, scr, r){
 function courseRIeExHtml(cid, uid, scr, r){
   const e = (courseUnitItems(uid).explain || {}).example; if(!e) return '';
   const eye = courseREyebrow([trs('rn', {n:r + 1}), e.eyebrow ? cl(e.eyebrow) : CL('Worked example', 'Çözümlü örnek', 'مثال حل‌شده', 'Ejemplo resuelto')].concat(scr.part === 'mat' || scr.part === 'why' ? [cl(e.head)] : []));
-  const ans = `<div class="cx-answer"><span>${CL('Answer', 'Cevap', 'پاسخ', 'Respuesta')}</span><b dir="ltr" translate="no">${esc(e.answer)}</b></div>`, why = e.why && cl(e.why) ? `<p class="cx-body" dir="${courseTD()}">${isoHtml(cl(e.why))}</p>` : '';
+  const ans = `<div class="cx-answer"><span>${CL('Answer', 'Cevap', 'پاسخ', 'Respuesta')}</span><b dir="ltr" translate="no">${esc(e.answer)}</b></div>`, why = e.why && cl(e.why) ? `<p class="cx-body" dir="${courseTD()}">${cxRich(isoHtml(cl(e.why)))}</p>` : '';
   let b = '';
-  if(scr.part === 'item') b = `${e.instruction ? `<p class="cx-instr" dir="ltr" translate="no">${esc(e.instruction)}</p>` : ''}<div class="cx-item" dir="ltr" translate="no">${esc(e.item)}</div>`;
-  else if(scr.part === 'mat') b = courseRPinQ(e.item) + courseRIeMatHtml(e);
-  else if(scr.part === 'walk') b = courseRPinQ(e.item) + `<div class="cx-rules cx-walk"><div class="cx-rule"><span class="lx-n">${trN(scr.k + 1)}</span><div><p dir="${courseTD()}">${isoHtml(cl((e.walk || [])[scr.k]))}</p></div></div></div>`;
-  else if(scr.part === 'ans') b = courseRPinQ(e.item) + ans + (scr.why ? why : '');
+  if(scr.part === 'item') b = `${e.instruction ? `<p class="cx-instr" dir="ltr" translate="no">${esc(e.instruction)}</p>` : ''}${cxItemHtml(e.item)}`;   // cx (12-03)
+  else if(scr.part === 'mat') b = cxPinHtml(e.item) + courseRIeMatHtml(e);
+  else if(scr.part === 'walk') b = cxPinHtml(e.item) + `<div class="cx-rules cx-walk"><div class="cx-rule"><span class="lx-n">${trN(scr.k + 1)}</span><div><p dir="${courseTD()}">${cxRich(isoHtml(cl((e.walk || [])[scr.k])))}</p></div></div></div>`;
+  else if(scr.part === 'ans') b = (cxItemParse(e.item) ? cxAnsHtml(e.item, e.answer) : courseRPinQ(e.item) + ans) + (scr.why ? why : '');
   else if(scr.part === 'why') b = why;
   return `<div class="tr-wex">${eye}${scr.part === 'mat' || scr.part === 'why' ? '' : courseRH(cl(e.head))}<div class="lx-card cx-card">${b}</div></div>`;
 }
@@ -44543,10 +44611,10 @@ function courseRQuestionHtml(cid, uid, q, st, eye, foot, actions, note){
   let fb = '';
   if(!done && p.length === 1){ const h = courseRHint(cid, uid, q);
     fb = `<div class="tr-miss"><p class="tr-not" dir="${courseTD()}">${trsH('q.notThis', {pick:trIso('“' + p[0] + '”')})}</p>${h ? `<p class="tr-hint" dir="${courseTD()}">${isoHtml(h)}</p>` : ''}<p class="tr-again" dir="${courseTD()}">${trsH('q.again')}</p></div>`; }
-  if(done){ const why = q.why && cl(q.why) ? `<span dir="${courseTD()}">${isoHtml(cl(q.why))}</span>` : '';
+  if(done){ const why = q.why && cl(q.why) ? `<span dir="${courseTD()}">${courseIsExam(courseGet(cid)) ? cxRich(isoHtml(cl(q.why))) : isoHtml(cl(q.why))}</span>` : '';
     const lk = st.res === 'look' || st.res === 'soft' ? courseRLookLink(cid, uid, q, actions.look) : '';
     fb = `<div class="cx-fb ${st.res === 'right' ? 'ok' : st.res === 'soft' ? 'ok' : 'bad'} tr-fb"><b dir="${courseTD()}">${trsH('q.answer', {x:trIso(q.full || right)})}</b> ${why}</div>${st.res === 'look' ? lk : ''}`; }
-  return `<div class="tr-q">${eye}<div class="card-flat tr-qcard" dir="ltr" translate="no">${esc(q.prompt)}</div>
+  return `<div class="tr-q">${eye}<div class="card-flat tr-qcard" dir="ltr" translate="no">${courseIsExam(courseGet(cid)) ? cxPromptHtml(q.prompt) : esc(q.prompt)}</div>
     ${q.hint ? `<p class="tr-tip" dir="${courseTD()}">${esc(q.hint)}</p>` : ''}
     <div class="fs-opts tr-opts">${opts}</div>${fb}${note || ''}</div>${done ? foot : ''}`;
 }

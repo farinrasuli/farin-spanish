@@ -36,7 +36,7 @@
 'use strict';
 if(window.CozyChores) return;
 var W = window, D = document;
-var VERSION = '0.7.1';   // 0.7.1 2026-12-03 (Farin: the free-line mic "says mic didnt connect"): when Google's speech check can't be reached ('network'), the app's cloud ear records the line and its worker (fe-stt) writes it down; the mic shows wherever the app can record; stirring goes on after Captain's moment without lifting the finger, and a press anywhere on the pot counts (Farin: "in the lemon part I can't do anything"); the lemonade pot redrawn without the giant wave (plate-party-pot-close ?v=hf3); 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
+var VERSION = '0.7.2';   // 0.7.2 2026-12-03 (Farin: the lemonade stir "nothing moves at all"; "consider a skip button"): a ring fills around the stirring place as the learner stirs, a Skip chip after 8 s; 0.7.1 2026-12-03 (Farin: the free-line mic "says mic didnt connect"): when Google's speech check can't be reached ('network'), the app's cloud ear records the line and its worker (fe-stt) writes it down; the mic shows wherever the app can record; stirring goes on after Captain's moment without lifting the finger, and a press anywhere on the pot counts (Farin: "in the lemon part I can't do anything"); the lemonade pot redrawn without the giant wave (plate-party-pot-close ?v=hf3); 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
 var ABORT = {abort:true};
 var G = null;                       // the running game (one at a time, like chStage in the app)
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -1806,8 +1806,21 @@ GESTURE['stir-circles'] = function(g){
         var cur = states[state]; if(cur && g.spin !== false && (g.spin || (G.shot && G.shot.def.kind === 'top'))) cur.style.transform = 'rotate(' + (spin * 180 / Math.PI * .25) + 'deg)';
       }
       if(grow){ grow.style.transform = 'scale(' + (0.2 + 0.8 * k) + ') rotate(' + (spin * 180 / Math.PI * .5) + 'deg)'; grow.style.opacity = String(0.2 + 0.8 * k); }
+      paintProg(k);
       if(k >= 1) finish();
     }
+    // 0.7.2 (Farin 2026-12-03, the lemonade pot: "nothing moves at all"): seen from the side the surface stays level, so stirring showed
+    // nothing until a third of the way. A ring around the stirring place now fills as the learner stirs (no number), from the first move.
+    var prog = null, progArc = null, PC = 2 * Math.PI * 46;
+    function makeProg(){
+      if(prog) return;
+      var f = frameRect(), cr = camRect();
+      var cx = cr.left + cr.width * g.center[0] / 100 - f.left, cy = cr.top + cr.height * g.center[1] / 100 - f.top, r = cr.width * (g.r[0] + g.r[1]) / 200 + 10;
+      prog = el('div', 'oh-stirprog', '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" class="oh-sp-track"/><circle cx="50" cy="50" r="46" class="oh-sp-arc" transform="rotate(-90 50 50)" stroke-dasharray="' + PC.toFixed(1) + '" stroke-dashoffset="' + PC.toFixed(1) + '"/></svg>');
+      prog.style.left = (cx - r) + 'px'; prog.style.top = (cy - r) + 'px'; prog.style.width = prog.style.height = (2 * r) + 'px';
+      G.uiLayer.appendChild(prog); progArc = prog.querySelector('.oh-sp-arc');
+    }
+    function paintProg(k){ makeProg(); if(progArc) progArc.setAttribute('stroke-dashoffset', (PC * (1 - k)).toFixed(1)); }
     var tracking = false;
     var off = onPress(frame, {
       start:function(e){
@@ -1840,9 +1853,21 @@ GESTURE['stir-circles'] = function(g){
     frame.classList.add('oh-stirring');
     controls('<div class="oh-alt"><button type="button" class="oh-chip oh-alt-btn oh-stir-btn"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.2M17 3v3.5h-3.5"/></svg>' + esc(U('stir')) + '</button></div>');
     G.ctl.querySelector('.oh-stir-btn').addEventListener('click', function(){ add(Math.PI); hn.progress(); });
+    makeProg();
+    // 0.7.2 Skip (Farin 2026-12-03: "consider a skip button for these things. if the user cant do it they can skip"): after 8 s a Skip
+    // chip joins Stir; it ends the stirring with the lemonade done (Captain's moment is left out), and the story goes on as usual
+    var skipT = setTimeout(function(){
+      if(finished || !G || G.dead || !G.ctl) return;
+      var row = G.ctl.querySelector('.oh-alt'); if(!row) return;
+      var b = el('button', 'oh-chip oh-alt-btn oh-skip-btn', esc(U('skip'))); b.type = 'button';
+      b.addEventListener('click', function(){ if(finished) return; capDone = true; paused = false; tracking = false; add(Math.max(0, need - total) + .001); });
+      row.appendChild(b);
+      G.status.skip = '.oh-skip-btn';
+    }, 8000 * Math.max(G.pace || 1, .25));
     function finish(){
-      if(finished) return; finished = true; hn.stop(); offs.forEach(function(f){ f(); }); frame.classList.remove('oh-stirring');
+      if(finished) return; finished = true; clearTimeout(skipT); hn.stop(); offs.forEach(function(f){ f(); }); frame.classList.remove('oh-stirring');
       if(ringHint) ringHint.remove();
+      if(prog){ prog.remove(); prog = null; }
       if(grow){ grow.style.transform = 'scale(1)'; grow.style.opacity = '1'; }
       controls(''); cue(null); sfx('correct'); done();
     }

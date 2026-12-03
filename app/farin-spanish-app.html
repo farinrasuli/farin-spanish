@@ -19143,6 +19143,12 @@ function renderRoadmapCard(p){
     if(isReport){
       action = 'open-page-report';
       ariaLabel = reportTitle;
+    } else if(item.type === 'game' && !checked){
+      // the circle on a game card (Farin 2026-12-03: "for the game cards have the option if they tap on the circle above the card it can
+      // be done"): a learner who can't or won't play this game marks it done and moves on; the card itself still opens the game
+      action = 'game-mark-done';
+      dataAttrs = 'data-ref-id="'+esc(item.refId)+'"';
+      ariaLabel = L('Mark done','Tamamlandı say','علامت‌زدن به‌عنوان انجام‌شده','Marcar como hecho');
     } else if(item.type === 'game'){
       action = 'start-game';
       dataAttrs = 'data-set-id="'+(item.setId||'')+'" data-kind="'+(item.gameKind||'')+'" data-ref-id="'+item.refId+'" data-goal="'+(item.goal||'')+'"';
@@ -34932,6 +34938,16 @@ const HANDLERS = {
     charTipTimer = setTimeout(()=>{ hideCharTip(); scheduleCharTips(CHAR_TIP_MOTIV_GAP_MS, true); }, ms || 0);
   },
   // The earlier-cards bar on Home (2026-11-21): opens / folds the finished cards above the current card, no re-render.
+  // a game card's circle (2026-12-03): the game counts as done without playing it (progress.gamesSkipped keeps which ones, apart from
+  // the played ones); its card still replays it any time
+  'game-mark-done'(el){
+    const ref = el.dataset.refId; if(!ref) return;
+    const cg = state.progress.completedGames || (state.progress.completedGames = []);
+    if(!cg.includes(ref)) cg.push(ref);
+    const sk = Array.isArray(state.progress.gamesSkipped) ? state.progress.gamesSkipped : (state.progress.gamesSkipped = []);
+    if(!sk.includes(ref)){ sk.push(ref); if(sk.length > 300) sk.splice(0, sk.length - 300); }
+    markActivity(); save(); render();
+  },
   'toggle-roadmap-item'(el){
     const id = el.dataset.id;
     const rc = state.progress.roadmapChecked;

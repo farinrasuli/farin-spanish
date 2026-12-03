@@ -29,7 +29,7 @@
 if(window.CaseClosed) return;
 
 var W = window, D = document;
-var VERSION = '0.3.2';   // 0.3.2 (2026-12-03): a case-card stamp that finishes after the game was closed stops there (no 'G is null' error). 0.3.1 (2026-12-02): Take the case after the first opening line; the tell (A1-B1: a face slips while a line that will break is typed); the Case board answers a tap (fact / what the person said); smoother start: warm() fetches the episode's pictures in play order (also from the poster, CaseClosed.warm), the cold open's 3 s start once its panel is painted, the opening plate fades in decoded. 0.3.0: 2026-11-16 Games 2.0 phase 1: tap to hear, Moss's pins + Ask Moss + the wax seal, the all-at-once check (B1+), noir-light, beds
+var VERSION = '0.3.3';   // 0.3.3 (2026-12-03): run() never continues after the game was closed (the same 'G is null' errors at every other animation). 0.3.2 (2026-12-03): a case-card stamp that finishes after the game was closed stops there (no 'G is null' error). 0.3.1 (2026-12-02): Take the case after the first opening line; the tell (A1-B1: a face slips while a line that will break is typed); the Case board answers a tap (fact / what the person said); smoother start: warm() fetches the episode's pictures in play order (also from the poster, CaseClosed.warm), the cold open's 3 s start once its panel is painted, the opening plate fades in decoded. 0.3.0: 2026-11-16 Games 2.0 phase 1: tap to hear, Moss's pins + Ask Moss + the wax seal, the all-at-once check (B1+), noir-light, beds
 var ABORT = {abort:true};
 var G = null;
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -643,10 +643,11 @@ function warm(data, appRoot, max){   // max: only the first pictures (the poster
 }
 function run(node, frames, opts){
   return new Promise(function(res){
-    if(!node || !node.animate || RM() || !G) return res();
+    if(!G || G.dead) return;   // no game any more (closed): never settles, so nothing after it runs on a gone game (2026-12-03)
+    if(!node || !node.animate || RM()) return res();
     var a; try{ a = node.animate(frames, Object.assign({easing:'ease-out', fill:'none'}, opts, {duration:Math.max(1, (opts.duration || 300) * Math.max(G.pace, .25))})); }catch(e){ return res(); }
     var g = G; g.anims.add(a);
-    a.onfinish = a.oncancel = function(){ g.anims.delete(a); res(); };
+    a.onfinish = a.oncancel = function(){ g.anims.delete(a); if(!g.dead) res(); };   // the game was closed meanwhile: stop here (2026-12-03)
   });
 }
 function untilClick(node, sel){

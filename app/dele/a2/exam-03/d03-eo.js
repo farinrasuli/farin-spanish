@@ -830,24 +830,26 @@
       "opcion": 1,
       "title": "Hacer deporte",
       "photo": {
-       "brief": "Two friends in their thirties, a man and a woman, jogging along a path in a city park in the early morning, in sports clothes; she checks a watch on her wrist, he laughs; trees, a bench and other runners behind.",
+       "brief": "Two friends of about thirty, a man and a woman, jogging along a path in a city park in sports clothes; she checks the watch on her wrist, he smiles; trees, a bench and other runners behind.",
        "search": "two friends jogging park morning",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d03-eo-op1.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto hay dos personas que están corriendo en un parque. Son un hombre y una mujer de unos treinta y cinco años. Él es alto y delgado, tiene el pelo corto y lleva una camiseta verde y pantalones negros. Ella tiene el pelo largo y rubio, recogido en una coleta, y lleva ropa de deporte de color azul. Al fondo hay árboles, un banco y otras personas que también corren. Creo que es muy temprano, porque hay poca gente. La mujer está mirando su reloj, quizás para saber cuántos kilómetros han hecho, y el hombre se está riendo. Me parece que son amigos o compañeros de trabajo que corren juntos antes de ir a la oficina. Parecen contentos, aunque él está un poco cansado. Creo que antes se han levantado muy pronto y han quedado en la puerta del parque. Después van a desayunar en una cafetería y luego van a ir a trabajar."
+       "text": "En la foto hay dos personas que están corriendo en un parque. Son un hombre y una mujer de unos treinta años. Él tiene el pelo negro y rizado y barba, y lleva una camiseta gris de manga larga y pantalones cortos negros. Ella tiene el pelo castaño, recogido en una coleta, y lleva ropa de deporte negra y un reloj. Al fondo hay árboles, un banco y otras personas que también corren o pasean. Creo que es temprano, porque la luz es suave. La mujer está mirando su reloj, quizás para saber cuántos kilómetros han hecho, y el hombre está sonriendo. Me parece que son amigos o compañeros de trabajo que corren juntos antes de ir a la oficina. Parecen contentos y tranquilos. Creo que antes se han levantado muy pronto y han quedado en la puerta del parque. Después van a desayunar en una cafetería y luego van a ir a trabajar."
       }
      },
      {
       "opcion": 2,
       "title": "Clases para adultos",
       "photo": {
-       "brief": "An evening painting class for adults: six people aged about 30 to 70 at easels in a bright room with big windows; a woman teacher points at one canvas; an older man smiles at his painting; brushes and paint pots on a table.",
+       "brief": "An evening painting class for adults in a room with big windows: a woman (the teacher) paints at an easel on the left while five adults aged about 30 to 60 stand and watch; brushes and paint pots on a table in front.",
        "search": "adults painting class easels teacher",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d03-eo-op2.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En esta foto veo una clase de pintura para adultos. Hay seis alumnos de edades diferentes: algunos son jóvenes y uno es un señor mayor, con barba blanca y gafas. Lleva un jersey gris y parece muy simpático. La profesora es una mujer morena de unos cuarenta años; lleva un delantal lleno de pintura. Están en una sala grande con ventanas, y en las mesas hay pinceles, botes de pintura y papeles. Los alumnos están pintando un cuadro y la profesora le está explicando algo a una chica. Creo que no se conocen mucho: son compañeros de clase. El señor mayor está contento, porque le gusta mucho su cuadro. Me parece que todos están tranquilos y relajados. Creo que antes han salido del trabajo o de casa para venir a la clase. Después van a limpiar los pinceles y quizás van a tomar algo juntos."
+       "text": "En esta foto veo una clase de pintura para adultos. Hay seis personas de edades diferentes, de unos treinta a sesenta años. A la izquierda, una mujer con el pelo recogido, un jersey negro y vaqueros está pintando un cuadro en un caballete. Creo que es la profesora. Los otros cinco son los alumnos: están de pie y la miran. Una señora mayor con el pelo rubio y un vestido negro tiene una carpeta en la mano; una chica lleva un jersey verde y otra mujer, una camiseta de rayas. Están en una sala grande con ventanas, y es de noche. En la mesa hay pinceles, botes de pintura y papeles. La profesora está explicando cómo pintar y los alumnos están muy atentos. Creo que no se conocen mucho: son compañeros de clase. Todos parecen tranquilos y contentos, y una persona con gafas, a la derecha, está sonriendo. Creo que antes han salido del trabajo para venir a la clase. Después van a pintar sus cuadros y quizás van a tomar algo juntos."
       }
      }
     ],

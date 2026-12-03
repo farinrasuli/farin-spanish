@@ -830,24 +830,26 @@
       "opcion": 1,
       "title": "Regalos",
       "photo": {
-       "brief": "A young couple in a home-goods shop choosing a present: the woman holds a gift box with a set of wine glasses, the man looks at a price tag and frowns; shelves with plates and lamps behind; a shop assistant smiles in the background.",
+       "brief": "A young couple in a home-goods shop choosing a present: the man holds a gift box of wine glasses and frowns at the price tag, the woman looks at the glasses; shelves with plates and lamps behind; a smiling shop assistant in a black apron.",
        "search": "couple choosing gift shop",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d04-eo-op1.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto hay una pareja joven en una tienda de cosas para la casa. La chica tiene el pelo rizado y castaño, y lleva un abrigo amarillo. El chico es alto, con gafas, y lleva una chaqueta azul. Al fondo hay estanterías con platos, lámparas y vasos, y una dependienta que sonríe. La chica tiene en las manos una caja con copas de cristal, y el chico está mirando el precio. Creo que son novios o un matrimonio joven. Me parece que están eligiendo un regalo, quizás para una boda. La chica está contenta, porque le gustan mucho las copas, pero el chico parece un poco preocupado: seguramente son caras. Antes, creo que han visitado otras tiendas sin encontrar nada. Después van a pagar y van a pedir que les envuelvan el regalo."
+       "text": "En la foto hay una pareja joven en una tienda de cosas para la casa. La chica tiene el pelo castaño, recogido en una coleta, y lleva una camiseta azul clara sin mangas y vaqueros. El chico tiene el pelo rizado y barba, y lleva una camiseta roja. Al fondo hay estanterías con platos, lámparas y copas, y a la izquierda hay una dependienta con un delantal negro que sonríe. El chico tiene en las manos una caja con copas de cristal y está mirando el precio. Creo que son novios o un matrimonio joven. Me parece que están eligiendo un regalo, quizás para una boda. La chica está mirando las copas con atención, pero el chico parece un poco preocupado: seguramente son caras. Antes, creo que han visitado otras tiendas sin encontrar nada. Después van a pagar y van a pedir que les envuelvan el regalo."
       }
      },
      {
       "opcion": 2,
       "title": "Ver la televisión",
       "photo": {
-       "brief": "A family of four on a sofa in the evening watching TV: two children with a bowl of popcorn, the father holding the remote, the mother laughing; a lamp, a blanket and a sleeping cat on the sofa arm.",
+       "brief": "A family of four on a sofa in the evening watching TV and laughing: two small children with a bowl of popcorn, the father holding the remote, the mother laughing; a lamp, a blanket and a cat asleep on the sofa arm.",
        "search": "family watching tv sofa popcorn evening",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d04-eo-op2.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En esta foto veo a una familia en el salón de su casa. Hay un padre, una madre y dos niños, un niño y una niña de unos ocho o diez años. El padre tiene barba y lleva un jersey gris; la madre tiene el pelo corto y lleva una camiseta blanca. Están sentados en un sofá grande, con una manta, y en el brazo del sofá hay un gato durmiendo. También hay una lámpara encendida, así que creo que es de noche. Están viendo la televisión: el padre tiene el mando y los niños están comiendo palomitas. La madre se está riendo mucho; quizás están viendo una película de humor. Parecen muy relajados y contentos de estar juntos. Antes, seguramente, han cenado en casa. Después los niños van a ir a la cama y los padres van a ver otra película."
+       "text": "En esta foto veo a una familia en el salón de su casa. Hay un padre, una madre y dos niños, un niño y una niña de unos cinco años. El padre tiene el pelo corto y lleva una camiseta azul oscura; la madre tiene el pelo largo y lleva una camisa de rayas azules y vaqueros. Están sentados en un sofá grande, con una manta, y en el brazo del sofá hay un gato durmiendo. También hay una lámpara encendida, así que creo que es de noche. Están viendo la televisión: el padre tiene el mando y los niños están comiendo palomitas. Todos se están riendo mucho; quizás están viendo una película de humor. Parecen muy relajados y contentos de estar juntos. Antes, seguramente, han cenado en casa. Después los niños van a ir a la cama y los padres van a ver otra película."
       }
      }
     ],

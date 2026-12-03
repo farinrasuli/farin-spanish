@@ -831,24 +831,26 @@
       "opcion": 1,
       "title": "Antes de salir de casa",
       "photo": {
-       "brief": "Two flatmates in their twenties in a small kitchen at about a quarter to eight in the morning: a young woman in a white shirt drinks coffee standing up and looks at her phone; a young man in a grey T-shirt and slippers makes toast; keys, a backpack and two mugs on the table; a clock on the wall.",
+       "brief": "Two flatmates of about twenty in a kitchen early in the morning: a young woman in a white shirt drinks coffee standing up and looks at her phone; a young man in a grey T-shirt and slippers makes breakfast; a mug, toast, keys and a backpack on the table; a clock on the wall.",
        "search": "roommates kitchen morning breakfast rush",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d02-eo-op1.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto hay dos jóvenes en una cocina pequeña. Creo que tienen unos veinticinco años. La chica tiene el pelo largo y castaño y lleva una camisa blanca y pantalones negros: seguramente trabaja en una oficina. El chico lleva una camiseta gris y todavía va en zapatillas de casa. En la cocina hay una mesa con dos tazas, un plato con tostadas, unas llaves y una mochila. En la pared hay un reloj: son las ocho menos cuarto. La chica está tomando un café de pie y está mirando el móvil; el chico está preparando unas tostadas. Me parece que son compañeros de piso, no pareja. La chica parece un poco nerviosa, quizás porque va a llegar tarde; el chico está más tranquilo, creo que hoy empieza a trabajar más tarde. Antes se han levantado y se han duchado. Después ella va a salir corriendo al autobús y él va a recoger la cocina."
+       "text": "En la foto hay dos jóvenes en una cocina. Creo que tienen unos veinte años. La chica tiene el pelo castaño recogido y lleva una camisa blanca y pantalones cortos. El chico tiene el pelo negro y lleva una camiseta gris, pantalones cortos y zapatillas de casa con calcetines blancos. En la cocina hay una mesa con una taza, un plato con una tostada, unas llaves y una mochila. En la pared hay un reloj; creo que es temprano, más o menos las ocho de la mañana. La chica está tomando un café de pie y está mirando el móvil; el chico está preparando el desayuno. Me parece que son compañeros de piso, no pareja. La chica parece un poco nerviosa, quizás porque va a llegar tarde a clase; el chico está más tranquilo, creo que hoy empieza más tarde. Antes se han levantado y se han duchado. Después ella va a salir corriendo al autobús y él va a recoger la cocina."
       }
      },
      {
       "opcion": 2,
       "title": "De compras",
       "photo": {
-       "brief": "A woman and a man in their thirties (sister and brother) in a big supermarket with two children of about six; the trolley is full (water, apples, biscuits, juice, a clothes-shop bag); the girl holds a woolly hat; the woman reads a shopping list, the man checks a price.",
+       "brief": "A family in a big supermarket: a woman in a striped shirt and a man in glasses read a shopping list, another man reads a paper; two girls of about five, one holding a woolly hat; the trolley holds water, apples, juice and a paper bag.",
        "search": "family shopping supermarket trolley children",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d02-eo-op2.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En esta foto veo a cuatro personas en un supermercado grande: un hombre, una mujer y dos niños pequeños. El hombre es alto, tiene barba y lleva un abrigo azul. La mujer tiene el pelo corto y rubio y lleva un jersey rojo. Los niños tienen unos cinco o seis años; la niña lleva un gorro de lana en la mano. Están en el pasillo de la fruta y tienen un carro lleno: hay agua, manzanas, galletas y zumos. La mujer está leyendo una lista y el hombre está mirando un precio. Creo que son hermanos y que los niños son sus hijos. Parecen contentos, pero un poco cansados, porque el supermercado está lleno de gente. Creo que antes han ido a una tienda de ropa, porque hay una bolsa en el carro. Después van a pagar, van a poner todo en el coche y seguramente van a salir de viaje."
+       "text": "En esta foto veo a cinco personas en un supermercado grande: dos hombres, una mujer y dos niñas pequeñas. La mujer tiene el pelo corto y castaño y lleva una camisa de rayas rojas y blancas. El hombre de la derecha lleva gafas y una camisa azul; el de la izquierda lleva un polo negro. Las niñas tienen unos cinco años; la niña del vestido rosa lleva un gorro de lana en la mano. Están en el pasillo de las bebidas y tienen un carro lleno: hay agua, manzanas, zumos y una bolsa de papel. La mujer está leyendo una lista con el hombre de las gafas, y el otro hombre también está mirando un papel. Creo que son una familia: los padres, sus hijas y quizás el tío. Parecen tranquilos, pero un poco cansados, porque la compra es muy grande. Creo que antes han ido a una tienda de ropa, porque hay una bolsa en el carro. Después van a pagar, van a poner todo en el coche y seguramente van a salir de viaje."
       }
      }
     ],

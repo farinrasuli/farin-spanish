@@ -831,24 +831,26 @@
       "opcion": 1,
       "title": "En el mercado",
       "photo": {
-       "brief": "An indoor food market: a woman and a man in their thirties buy vegetables at a stall; a smiling older stall-keeper with a green apron hands them a bag of tomatoes; boxes of fruit, peppers and onions, prices on small chalkboards.",
+       "brief": "An indoor food market: a woman and a man in their thirties choose tomatoes at a stall; a smiling older stall-keeper in a checked shirt and green apron; boxes of tomatoes, peppers and onions, prices on a chalkboard.",
        "search": "couple buying vegetables market stall",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d06-eo-op1.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto hay tres personas en un mercado. A la derecha hay una pareja joven: creo que tienen unos treinta y cinco años. La mujer tiene el pelo rizado y lleva un jersey rojo; el hombre es alto y lleva una chaqueta vaquera. A la izquierda está el vendedor, un señor mayor con un delantal verde. Están en un mercado cubierto, con muchas cajas de fruta y verdura: hay tomates, pimientos, cebollas y naranjas, y los precios están en pizarras pequeñas. El vendedor les está dando una bolsa de tomates y la mujer está pagando. Me parece que la pareja son clientes de siempre, porque hablan con el vendedor como amigos. Todos parecen contentos y tranquilos. Creo que antes han hecho una lista de la compra en casa. Después van a comprar pan y seguramente van a cocinar algo especial para una cena."
+       "text": "En la foto hay tres personas en un mercado. Hay una pareja joven: creo que tienen unos treinta y cinco años. La mujer tiene el pelo castaño y gafas, y lleva una camiseta blanca, un bolso marrón y un delantal verde; el hombre tiene el pelo negro, gafas y una camiseta gris. En el centro está el vendedor, un señor mayor con una camisa de cuadros y un delantal verde. Están en un mercado cubierto, con muchas cajas de verdura: hay tomates, pimientos verdes, cebollas y otras verduras, y los precios están en una pizarra. La pareja está eligiendo tomates y la mujer tiene una bolsa con fruta. Me parece que son clientes de siempre, porque hablan con el vendedor como amigos. Todos parecen contentos y tranquilos; el vendedor se está riendo. Creo que antes han hecho una lista de la compra en casa. Después van a comprar pan y seguramente van a cocinar algo especial para una cena."
       }
      },
      {
       "opcion": 2,
       "title": "De viaje",
       "photo": {
-       "brief": "A young couple with backpacks on a train station platform, looking at a paper map together; a big clock and a departures board behind them; one of them holds two paper cups of coffee.",
+       "brief": "A young couple with backpacks on a train station platform, looking at a paper map together; she holds two paper cups of coffee; a big clock and a departures board behind them.",
        "search": "young couple backpacks train station map",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d06-eo-op2.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto veo a dos jóvenes en una estación de tren. Creo que son una pareja de unos veinticinco años. El chico tiene barba y lleva una gorra y una camiseta blanca; la chica lleva gafas de sol en la cabeza y unos pantalones cortos. Los dos llevan mochilas grandes. Detrás de ellos hay un reloj grande y un panel con los horarios de los trenes. Están mirando un mapa de papel y la chica tiene dos cafés en la mano. Creo que están decidiendo adónde ir o buscando su hotel. Parecen un poco cansados, pero también ilusionados, porque empiezan unas vacaciones. Antes, seguramente, han llegado en un tren de noche. Después van a buscar el hotel, van a dejar las mochilas y van a salir a conocer la ciudad."
+       "text": "En la foto veo a dos jóvenes en una estación de tren. Creo que son una pareja de unos veinticinco años. El chico tiene el pelo corto y castaño y lleva una sudadera negra y una camiseta blanca; la chica tiene el pelo largo y negro, recogido en una coleta, y lleva una camiseta blanca y vaqueros. Los dos llevan mochilas. Detrás de ellos hay un reloj grande y un panel con los horarios de los trenes. Están mirando un mapa de papel y la chica tiene dos cafés en la mano. Creo que están decidiendo adónde ir o buscando su hotel. Parecen contentos e ilusionados, porque empiezan unas vacaciones. Antes, seguramente, han llegado en tren. Después van a buscar el hotel, van a dejar las mochilas y van a salir a conocer la ciudad."
       }
      }
     ],

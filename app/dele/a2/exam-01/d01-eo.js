@@ -831,24 +831,26 @@
       "opcion": 1,
       "title": "Una mudanza",
       "photo": {
-       "brief": "Two friends in their late twenties (a man and a woman) carry cardboard boxes into an empty, sunny flat; a plant and a lamp on the floor; one smiles, one looks tired.",
+       "brief": "Two friends of about thirty, a man and a woman, both in white T-shirts and jeans, carry cardboard boxes into an empty flat with a wooden floor; a plant and a floor lamp; both smile.",
        "search": "young friends moving boxes new apartment",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d01-eo-op1.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto hay dos personas jóvenes, un chico y una chica. Creo que tienen unos treinta años. El chico es alto, tiene barba y lleva una camiseta azul y vaqueros. La chica tiene el pelo largo y lleva ropa cómoda. Están en un piso vacío, con mucha luz. En el suelo hay cajas, una planta y una lámpara. Están llevando cajas: creo que hoy se cambian de casa. Me parece que son amigos o compañeros de piso. La chica está contenta, pero el chico parece un poco cansado, porque las cajas pesan mucho. Creo que antes han alquilado una furgoneta y han cargado todas sus cosas. Después van a abrir las cajas, van a poner los muebles y, por la noche, seguramente van a pedir una pizza para celebrarlo."
+       "text": "En la foto hay dos personas jóvenes, un chico y una chica. Creo que tienen unos treinta años. El chico tiene el pelo corto y castaño y lleva una camiseta blanca, vaqueros y una bolsa marrón. La chica tiene el pelo corto y negro y también lleva una camiseta blanca y vaqueros. Están en un piso vacío, con el suelo de madera y las paredes blancas. En el suelo hay una planta y una lámpara. Están llevando cajas: el chico lleva dos y la chica, una. Creo que hoy se cambian de casa. Me parece que son amigos o compañeros de piso. Los dos están contentos y sonríen, aunque las cajas pesan mucho. Creo que antes han alquilado una furgoneta y han cargado todas sus cosas. Después van a abrir las cajas, van a poner los muebles y, por la noche, seguramente van a pedir una pizza para celebrarlo."
       }
      },
      {
       "opcion": 2,
       "title": "Una cena en un restaurante",
       "photo": {
-       "brief": "Five friends of mixed ages around a restaurant table at night, a birthday cake with candles in the middle, one woman about to blow them out, others clapping.",
+       "brief": "Five young friends (three women, two men) at a restaurant table at night; a birthday cake with coloured candles; a woman in a black dress blows them out while the others clap.",
        "search": "friends birthday dinner restaurant cake candles",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d01-eo-op2.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto veo a cinco amigos en un restaurante. Hay tres mujeres y dos hombres. Una de las mujeres está en el centro: es morena, tiene el pelo corto y lleva un vestido rojo. Están sentados alrededor de una mesa con platos, vasos y una tarta con velas. Es de noche y el restaurante es bonito, con luces pequeñas. La mujer del vestido rojo va a soplar las velas y los demás aplauden. Creo que es su cumpleaños y que son sus amigos del trabajo o de la universidad. Parecen muy contentos y relajados. Antes, seguramente, han cenado juntos y le han dado los regalos. Después van a comer la tarta y quizás van a ir a bailar."
+       "text": "En la foto veo a cinco amigos en un restaurante. Hay tres mujeres y dos hombres; todos son jóvenes, de unos veinticinco o treinta años. Una de las mujeres está en el centro: tiene el pelo castaño recogido y lleva un vestido negro y pendientes. Los chicos llevan camisas claras. Están sentados alrededor de una mesa con platos, vasos y una tarta con velas de colores. Es de noche y el restaurante es bonito, con cuadros en las paredes y lámparas. La chica del vestido negro está soplando las velas y los demás aplauden. Creo que es su cumpleaños y que son sus amigos del trabajo o de la universidad. Parecen muy contentos y relajados. Antes, seguramente, han cenado juntos y le han dado los regalos. Después van a comer la tarta y quizás van a ir a bailar."
       }
      }
     ],

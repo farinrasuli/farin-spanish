@@ -831,24 +831,26 @@
       "opcion": 1,
       "title": "Una comida familiar en el jardín",
       "photo": {
-       "brief": "Three generations of a family at a long table in a sunny garden: grandparents in the middle (grey hair; he in a blue shirt, she in a flowered dress), a young woman bringing a cake, two children with balloons, plates, glasses and a jug of lemonade.",
+       "brief": "Three generations at a long table in a sunny garden: grandparents in the middle (white hair; he in a blue shirt, she in a flowered dress), a young woman in a dark blue dress standing behind, three small children and balloons; a cake with strawberries, plates, glasses and a jug.",
        "search": "family celebration garden table grandparents cake",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d05-eo-op1.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto hay una familia grande en un jardín. Creo que son tres generaciones: los abuelos, sus hijos y sus nietos. Los abuelos están sentados en el centro de la mesa. El abuelo tiene el pelo blanco y lleva una camisa azul; la abuela es bajita y lleva un vestido de flores. Están en un jardín con árboles y flores, y en la mesa hay platos, vasos, una jarra de limonada y muchas cosas de comer. Una mujer joven está trayendo una tarta y dos niños están jugando con globos. Creo que es una celebración especial, quizás el cumpleaños del abuelo o el aniversario de los abuelos. Todos parecen muy contentos y relajados, y la abuela está un poco emocionada. Antes, seguramente, han preparado la comida juntos y han decorado el jardín. Después van a cantar, van a comer la tarta y los niños van a dormir la siesta."
+       "text": "En la foto hay una familia grande en un jardín. Creo que son tres generaciones: los abuelos, una hija y los nietos. Los abuelos están sentados en el centro de la mesa. El abuelo tiene el pelo blanco, lleva gafas y una camisa azul; la abuela tiene el pelo largo y gris y lleva un vestido de flores. Detrás de ellos hay una mujer joven con un vestido azul oscuro que mira a los niños y sonríe. Hay tres niños: una niña con un globo, un bebé y un niño pequeño. Están en un jardín con árboles, y en la mesa hay platos, vasos, una jarra de limonada, flores y una tarta con fresas. Creo que es una celebración especial, quizás el cumpleaños del abuelo o el aniversario de los abuelos. Todos parecen muy contentos y relajados, y la abuela está sonriendo. Antes, seguramente, han preparado la comida juntos y han decorado el jardín con globos. Después van a cantar, van a comer la tarta y los niños van a dormir la siesta."
       }
      },
      {
       "opcion": 2,
       "title": "Un día de campo",
       "photo": {
-       "brief": "Four friends in their twenties (two men, two women) having a picnic on a big blanket on the grass by a lake: sandwiches, fruit, water bottles, a guitar and a ball; one woman takes a photo with her phone, the others laugh.",
+       "brief": "Four friends in their twenties (one man, three women) having a picnic on a green checked blanket by a lake: sandwiches, apples, water bottles, a guitar and two balls; one woman holds up her phone, the others laugh.",
        "search": "friends picnic lake blanket guitar",
-       "status": "to source (Pexels, free licence) or draw"
+       "img": "photos/d05-eo-op2.jpg",
+       "status": "generated (Higgsfield Soul 2, 2026-12-03, Farin approved)"
       },
       "model": {
-       "text": "En la foto veo a cuatro amigos jóvenes en el campo, al lado de un lago. Hay dos chicos y dos chicas. Uno de los chicos tiene barba y lleva una gorra; una de las chicas tiene el pelo rizado y lleva una camiseta amarilla. Están sentados en una manta grande, encima de la hierba. Hay bocadillos, fruta, botellas de agua, una guitarra y una pelota. Una chica está haciendo una foto con el móvil y los otros se están riendo. Me parece que son compañeros de la universidad o amigos del barrio. Parecen muy felices y tranquilos, porque hace buen tiempo y no tienen prisa. Creo que antes han caminado por el bosque y han preparado la comida en casa. Después van a jugar con la pelota y, por la tarde, seguramente van a cantar con la guitarra."
+       "text": "En la foto veo a cuatro amigos jóvenes en el campo, al lado de un lago. Hay un chico y tres chicas. El chico tiene el pelo largo y lleva gafas de sol y una camiseta gris; una de las chicas lleva una camisa de rayas moradas y vaqueros. Están sentados en una manta de cuadros verdes, encima de la hierba. Hay bocadillos, manzanas, botellas de agua, una guitarra y dos pelotas. Una chica está mirando el móvil, quizás para hacer una foto, y los otros están hablando y riéndose. Me parece que son compañeros de la universidad o amigos del barrio. Parecen muy felices y tranquilos, porque hace buen tiempo y no tienen prisa. Creo que antes han caminado por el bosque y han preparado la comida en casa. Después van a jugar con la pelota y, por la tarde, seguramente van a cantar con la guitarra."
       }
      }
     ],

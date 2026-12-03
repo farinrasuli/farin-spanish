@@ -4704,7 +4704,14 @@
   var fsDirect = false;   // this page's road to Firestore: false = the proxy, true = googleapis.com
   function fsUrl(url){ try{ return new URL(url, location.href).hostname === FS_HOST; }catch(e){ return false; } }
   function fsRepeatable(init, url){ var m = String((init && init.method) || 'GET').toUpperCase(); return m !== 'POST' || /:runQuery(\?|$)/.test(url); }
-  function fsRoadDown(resp){ return resp.status === 429 || resp.status >= 500; }
+  // 2026-12-03: an error answer that is not Firestore's own JSON (a sanctions or filter page: googleapis.com can answer a learner in Iran
+  // with a 403 page) means this road is down, not a refusal. Before, a proxy blip moved the page to that road and every save failed with 403.
+  function fsRoadDown(resp){
+    if(resp.status === 429 || resp.status >= 500) return true;
+    if(resp.status < 400) return false;
+    var ct = ''; try{ ct = resp.headers.get('content-type') || ''; }catch(e){}
+    return !/json/i.test(ct);
+  }
   var origFetch = window.fetch;
   window.fetch = function(input, init){
     if(typeof input === 'string' && fsUrl(input)){
@@ -12050,7 +12057,7 @@ function openRoadmapNode(n){
   if(n.type === 'starter') return HANDLERS['starter-open']({dataset:{id:n.refId}});
   if(n.type === 'grammar') return nav({view:'grammar-trap', id:n.refId, goal:n.goal||''});
   if(n.type === 'story') return nav({view:'story-detail', id:n.refId});
-  if(n.type === 'writing' || n.type === 'speaking') return nav({view:'studio-setup', mode:n.type, goal:n.goal||'', difficulty:n.difficulty||''});
+  if(n.type === 'writing' || n.type === 'speaking') return nav({view:'studio-setup', mode:n.type, goal:n.goal||'', difficulty:n.difficulty||'', nid:roadmapNodeId(n)});
   if(n.type === 'media') return nav({view:'media-session', id:n.refId});
   if(n.type === 'song') return nav({view:'song-session', id:n.refId});
   if(n.type === 'dialogue') return nav({view:'dialogue', id:n.refId});
@@ -19167,7 +19174,7 @@ function renderRoadmapCard(p){
       studyOpenTag = '<button class="roadmap-study" data-action="nav" data-view="story-detail" data-id="'+item.refId+'" style="'+studyStyle+'">';
       studyCloseTag = '</button>';
     } else if(item.type==='writing' || item.type==='speaking'){
-      studyOpenTag = '<button class="roadmap-study" data-action="nav" data-view="studio-setup" data-mode="'+item.type+'" data-goal="'+(item.goal||'')+'" data-difficulty="'+(item.difficulty||'')+'" style="'+studyStyle+'">';
+      studyOpenTag = '<button class="roadmap-study" data-action="nav" data-view="studio-setup" data-mode="'+item.type+'" data-goal="'+(item.goal||'')+'" data-difficulty="'+(item.difficulty||'')+'" data-nid="'+esc(roadmapNodeId(item))+'" style="'+studyStyle+'">';
       studyCloseTag = '</button>';
     } else if(isGame){
       studyOpenTag = '<button class="roadmap-study" data-action="start-game" data-set-id="'+(item.setId||'')+'" data-kind="'+(item.gameKind||'')+'" data-ref-id="'+item.refId+'" data-goal="'+(item.goal||'')+'" style="'+studyStyle+'">';
@@ -29680,7 +29687,7 @@ function studioStraightIn(ds){
   const goal = ds.goal && (goals.includes(ds.goal) || (all && ds.goal === 'all')) ? ds.goal : (all ? 'all' : goals[0]);
   const vp0 = {mode, goal, difficulty:dif};
   const round = withSpeakingTopic(withWritingTask(buildPracticeRound(goal, state.profile.level, dif), vp0), vp0);
-  go(lpOn('studioRounds') ? 'studio-rounds' : 'studio-round', {mode, goal, difficulty:dif, round, transcript:'', checked:false, result:null, reflection:null, rm:1});   // pass 4: in three rounds
+  go(lpOn('studioRounds') ? 'studio-rounds' : 'studio-round', {mode, goal, difficulty:dif, round, transcript:'', checked:false, result:null, reflection:null, rm:1, nid:(ds && ds.nid) || ''});   // pass 4: in three rounds; nid = the card it came from
   return true;
 }
 
@@ -30752,6 +30759,7 @@ function studioRoadmapTick(vp){
   if(!vp || !vp.rm || !state.progress || (vp.mode !== 'writing' && vp.mode !== 'speaking')) return false;
   const n = currentRoadmap().find(x=>rmRequired(x) && !isRoadmapNodeDone(x));
   if(!n || n.type !== vp.mode || (n.difficulty && vp.difficulty && n.difficulty !== vp.difficulty)) return false;
+  if(vp.nid && roadmapNodeId(n) !== vp.nid) return false;   // a replayed done card ticks nothing, not the current card of the same kind (2026-12-03)
   const rc = state.progress.roadmapChecked || (state.progress.roadmapChecked = {});
   rc[roadmapNodeId(n)] = true;
   return true;
@@ -47243,7 +47251,12 @@ function adminSeenLoad(){
     adminSeenN = d.seenN && typeof d.seenN === 'object' ? Object.assign({}, d.seenN) : {};
     adminInvited = d.invited && typeof d.invited === 'object' ? Object.assign({}, d.invited) : {};   // Insights: group-class invitations
     renderAdminPage();
-  }).catch(()=>{ adminSeen = {}; renderAdminPage(); });
+  }).catch(()=>{
+    // 2026-12-03: a failed read keeps adminSeen null and tries again. It used to set adminSeen = {}, and the next save (opening any
+    // section with waiting items) then wrote empty seen / contacted / invited over the stored ones (the REST merge replaces each top-level field).
+    renderAdminPage();
+    setTimeout(()=>{ if(adminSeen === null && adminLoadedFor) adminSeenLoad(); }, 15000);
+  });
 }
 function adminSeenAt(k){ return adminSeen && adminSeen[k] ? Number(adminSeen[k]) : Date.now() - 7*DAY_MS; }
 // Rows newer than the time before this visit keep their "New" mark while you are in the section.

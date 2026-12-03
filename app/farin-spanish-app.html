@@ -21345,6 +21345,7 @@ function studioMicFail(vp, kind){
   if(kind !== 'quiet') vp.speakShadow = true;
 }
 function studioMicNoteText(kind, shadow){
+  if(kind === 'busy') return L('Writing down what you said…','Söylediğini yazıyorum…','دارم چیزی را که گفتی می‌نویسم…','Escribiendo lo que has dicho…');   // the cloud ear (2026-12-03)
   if(kind === 'blocked') return L('The microphone is blocked for this app. To use it, allow the microphone in your browser or phone settings. For now, say it out loud.','Bu uygulama için mikrofon engelli. Kullanmak için tarayıcının ya da telefonunun ayarlarından mikrofona izin ver. Şimdilik yüksek sesle söyle.','میکروفون برای این برنامه بسته است. برای استفاده، در تنظیمات مرورگر یا گوشی‌ات به میکروفون اجازه بده. فعلاً بلند بگو.','El micrófono está bloqueado para esta app. Para usarlo, permite el micrófono en los ajustes del navegador o del móvil. Por ahora, dilo en voz alta.');
   if(kind === 'nomic') return L('No microphone was found, so say it out loud.','Mikrofon bulunamadı, o yüzden yüksek sesle söyle.','میکروفونی پیدا نشد، پس بلند بگو.','No se ha encontrado ningún micrófono, así que dilo en voz alta.');
   if(kind === 'lang') return L("This device can't check speech in this language, so say it out loud.",'Bu cihaz bu dilde konuşmayı kontrol edemiyor, o yüzden yüksek sesle söyle.','این دستگاه نمی‌تواند صحبت به این زبان را بررسی کند، پس بلند بگو.','Este dispositivo no puede comprobar la voz en este idioma, así que dilo en voz alta.');
@@ -21385,6 +21386,23 @@ function toggleStudioMic(){
     if(redraw && studioMicScreen(vp0)) render();
   };
   const fail = kind=>{ if(n === 0 || kind === 'nomic') studioMicFail(vp0, kind); ctl.finish(true); };
+  // the cloud ear (2026-12-03): Google's speech check can't be reached on this network, so one recording is written down by fe-stt.
+  // A tap, the screen going or the app going to the background writes down what was said (drop() -> stop), like the words kept above.
+  const ear = ()=>{
+    const e = cloudEar({lang:TTS_LANG.slice(0, 2), maxMs:45000, quietMs:2500,
+      onBusy:()=>{ if(studioRecognition === ctl) ctl.finish(false); vp0.micNote = 'busy'; if(studioMicScreen(vp0)) render(); },   // it ended by itself (a pause): the mic button is off
+      done:(text, why)=>{
+        if(studioRecognition === ctl) ctl.finish(false);
+        if(vp0.micNote === 'busy') vp0.micNote = '';
+        if(text){ sess.push(text); any = true; vp0.micFails = 0; vp0.transcript = words(); }
+        else studioMicFail(vp0, why === 'empty' ? 'quiet' : why);
+        save();
+        if(studioMicScreen(vp0)){ render(); if(text) speakLive(words()); }
+      }});
+    if(!e) return false;
+    rec = {abort:()=>e.stop()};
+    return true;
+  };
   const begin = ()=>{
     const r = new SR();
     r.lang = TTS_LANG; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
@@ -21411,7 +21429,11 @@ function toggleStudioMic(){
       if(code === 'not-allowed' || code === 'service-not-allowed') fail('blocked');
       else if(code === 'audio-capture') fail('nomic');
       else if(code === 'language-not-supported') fail('lang');
-      else if(code === 'network') fail('network');
+      else if(code === 'network'){
+        // nothing heard yet in the first session: the cloud ear listens instead (and this session goes to it straight away from now on)
+        if(n === 0 && !any && cloudEarCan()){ rec = null; r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(err){} cloudEarMark(); if(ear()){ render(); return; } }
+        fail('network');
+      }
       else if(code === 'aborted') ctl.finish(true);   // another app or listener took the microphone
       // 'no-speech': onend follows and counts a silent session
     };
@@ -21428,6 +21450,7 @@ function toggleStudioMic(){
     try{ r.start(); }catch(err){ rec = null; throw err; }
   };
   studioRecognition = ctl;
+  if(cloudEarFirst() && ear()){ render(); return; }   // Google's speech check failed earlier this session: straight to the cloud ear
   try{ begin(); }
   catch(err){ studioRecognition = null; done = true; studioMicFail(vp0, 'start'); save(); render(); return; }
   render();
@@ -29777,16 +29800,99 @@ function rlSay(text){ try{ ttsSpeak(text, 0.92, null, {natural:true}); }catch(e)
 function rlMicStop(){ const r = rlMic; rlMic = null; if(r){ try{ r.onresult = r.onerror = r.onend = null; r.abort(); }catch(e){} if(r.onDrop) try{ r.onDrop(); }catch(e){} } }
 // A second tap on a listening "Say it" chip: the mic stops now and the chip's done() gets what it heard.
 function rlMicFinish(){ const r = rlMic; if(r && r.finish) r.finish(); else rlMicStop(); }
+/* The cloud ear (2026-12-03, Farin: "when i try to use mic for it to write my sentence it says mic didnt connect. fix it"). The browser's
+   speech recognition sends the voice to Google's speech servers, which are filtered on some networks in Iran: SpeechRecognition then ends
+   with 'network'. The three tested mic helpers (rlListen, toggleStudioMic, Open House's micListen through window.farinCloudEar) then
+   record the learner with MediaRecorder and send the clip to our own worker (Claude/tools/fe-stt: Workers AI Whisper, nothing stored),
+   which answers with the words. After one 'network' this session goes straight to the cloud ear (no second failed try).
+   cloudEar({lang, maxMs, quietMs, onStart, onBusy, done(text, why)}) -> {stop() = transcribe what was said, cancel() = drop it} or null (no recorder
+   here). why: 'ok' / 'empty' (heard nothing) / 'network' (the worker can't be reached either) / 'blocked' / 'nomic' / 'start'.
+   It ends by itself after ~1.3 s of quiet once the voice started, or at maxMs; the microphone is released every time it ends. */
+const CLOUD_EAR_URL = 'https://fe-stt.farinrasuli.workers.dev/stt';
+let cloudEarLive = null;   // the one recording at a time (micStopAll drops it)
+function cloudEarCan(){ try{ return typeof MediaRecorder !== 'undefined' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }catch(e){ return false; } }
+function cloudEarFirst(){ try{ return sessionStorage.getItem('farinEarCloud') === '1' && cloudEarCan(); }catch(e){ return false; } }
+function cloudEarMark(){ try{ sessionStorage.setItem('farinEarCloud', '1'); }catch(e){} }
+function cloudEar(o){
+  if(!cloudEarCan()) return null;
+  if(cloudEarLive) cloudEarLive.cancel();
+  let stream = null, rec = null, ac = null, raf = 0, tm = 0, fin = false, cancelled = false, voice = false, quiet = 0;
+  const parts = [], types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  const mime = types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }) || '';
+  const report = (text, why)=>{ if(cancelled) return; try{ o.done(text, why); }catch(e){} };
+  const release = ()=>{ clearTimeout(tm); cancelAnimationFrame(raf); if(stream) stream.getTracks().forEach(t=>t.stop()); try{ if(ac) ac.close(); }catch(e){} if(cloudEarLive === ctl) cloudEarLive = null; };
+  const send = blob=>{
+    if(cancelled) return;
+    if(!blob || blob.size < 1500){ report('', 'empty'); return; }
+    if(o.onBusy) try{ o.onBusy(); }catch(e){}
+    const ab = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(()=>{ if(ab) ab.abort(); }, 20000);
+    fetch(CLOUD_EAR_URL + '?lang=' + (o.lang === 'es' ? 'es' : 'en'), {method:'POST', headers:{'Content-Type':blob.type || 'audio/webm'}, body:blob, signal:ab ? ab.signal : undefined})
+      .then(r=>r.ok ? r.json() : Promise.reject(new Error('stt ' + r.status)))
+      .then(j=>{ clearTimeout(to); const t = String((j && j.text) || '').replace(/\s+/g, ' ').trim(); report(t, t ? 'ok' : 'empty'); })
+      .catch(()=>{ clearTimeout(to); report('', 'network'); });
+  };
+  const finish = keep=>{
+    if(fin) return; fin = true;
+    if(!keep) cancelled = true;
+    const type = ((rec && rec.mimeType) || mime || 'audio/webm').split(';')[0];
+    if(rec && rec.state !== 'inactive'){ rec.onstop = ()=>{ release(); send(new Blob(parts, {type})); }; try{ rec.stop(); }catch(e){ release(); send(new Blob(parts, {type})); } }
+    else { release(); if(rec) send(new Blob(parts, {type})); }
+  };
+  const ctl = {stop:()=>finish(true), cancel:()=>{ cancelled = true; finish(false); }};
+  cloudEarLive = ctl;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
+    if(fin){ s.getTracks().forEach(t=>t.stop()); return; }
+    stream = s;
+    try{ rec = new MediaRecorder(s, mime ? {mimeType:mime} : undefined); }catch(err){ fin = true; release(); report('', 'start'); return; }
+    rec.ondataavailable = e=>{ if(e.data && e.data.size) parts.push(e.data); };
+    rec.start(250);
+    if(o.onStart) try{ o.onStart(); }catch(e){}
+    // the end of a sentence: a simple level meter, ~1.3 s of quiet after the voice started
+    try{
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(s).connect(an);
+      const d = new Uint8Array(an.fftSize);
+      const tick = ()=>{
+        if(fin) return;
+        an.getByteTimeDomainData(d); let sum = 0; for(let i = 0; i < d.length; i++){ const v = (d[i] - 128) / 128; sum += v * v; }
+        const lvl = Math.sqrt(sum / d.length), now = Date.now();
+        if(lvl > 0.035){ voice = true; quiet = 0; } else if(voice){ if(!quiet) quiet = now; else if(now - quiet > (o.quietMs || 1300)){ finish(true); return; } }
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    }catch(e){}
+    tm = setTimeout(()=>finish(true), o.maxMs || 12000);
+  }).catch(err=>{ fin = true; release(); const n = err && err.name; report('', n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked' : (n === 'NotFoundError' || n === 'OverconstrainedError') ? 'nomic' : 'start'); });
+  return ctl;
+}
+window.farinCloudEar = (o)=>cloudEar(Object.assign({lang:TTS_LANG.slice(0, 2)}, o || {}));   // Open House's micListen (games/cozy-chores/engine.js)
 /* The "Say it" chips of the lesson rounds (dialogue Round 3, story Round 2, a speaking card's Round 2), Farin 2026-11-25 "fix the
    speaking microphone". A tap starts the mic, a second tap stops it and keeps what it heard (before, the chip was disabled while it
    listened), the words can show while the learner talks (onWords), and it ends by itself at the first full sentence, at a pause or
    after maxMs, even when the browser never sends onend. done(heard, why): 'ok'; 'empty' = the mic worked but heard nothing (the
    chip asks once more, then counts the line); 'blocked' / 'nomic' / 'network' / 'lang' / 'start' = it can't listen here (the line
    counts, never blocked). Returns false when done() already ran (no speech recognition, or a start that threw). */
+// rlListen's cloud ear (2026-12-03): the same contract as the speech recognition below: rlMic holds it, a second tap (rlMicFinish) writes
+// down what was said, rlMicStop drops it, done(heard, why) once. null = no recorder on this device.
+function rlEar(maxMs, onWords, done, onDrop){
+  const h = {onDrop:onDrop || null};
+  const ear = cloudEar({lang:TTS_LANG.slice(0, 2), maxMs:Math.max(maxMs || 0, 6000), done:(text, why)=>{
+    if(rlMic !== h) return;   // stopped from outside (another screen, another mic): nothing to report
+    rlMic = null;
+    if(text && onWords) try{ onWords(text); }catch(err){}
+    done(text, why);
+  }});
+  if(!ear) return null;
+  h.finish = ()=>ear.stop();
+  h.abort = ()=>ear.cancel();
+  rlMic = h;
+  return true;
+}
 function rlListen(maxMs, onWords, done, onDrop){   // onDrop: the mic was stopped from outside (navigation, background, another mic)
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){ done('', 'nomic'); return false; }
   rlMicStop(); stopStudioMic(); echoStopRec(); ttsStop();
+  if(cloudEarFirst() && rlEar(maxMs, onWords, done, onDrop)) return true;   // Google's speech check failed this session: straight to the cloud ear
   const r = new SR(); r.lang = TTS_LANG; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
   let fin = false, got = '', live = '', bad = '', tm = 0;
   const end = ()=>{
@@ -29805,6 +29911,13 @@ function rlListen(maxMs, onWords, done, onDrop){   // onDrop: the mic was stoppe
     if(f && !im) end();   // a whole sentence is in
   };
   r.onerror = e=>{ const c = e && e.error;
+    // Google's speech check can't be reached (filtered networks): the cloud ear takes over and listens again (2026-12-03)
+    if(c === 'network' && !got && !live && rlMic === r && cloudEarCan()){
+      fin = true; clearTimeout(tm); r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(err){}
+      rlMic = null; cloudEarMark();
+      if(!rlEar(maxMs, onWords, done, onDrop)) done('', 'network');
+      return;
+    }
     bad = c === 'not-allowed' || c === 'service-not-allowed' ? 'blocked' : c === 'audio-capture' ? 'nomic' : c === 'network' ? 'network' : c === 'language-not-supported' ? 'lang' : bad;
     if(bad) end(); };
   r.onend = end;
@@ -33839,7 +33952,7 @@ function theatreExit(){
    their nodes, Cozy Chores and Case Closed play the old way. Set GAMES_V2_LIVE.radio / .mystery / .chores to true (both apps) to put that game live; bump GAMES_VER
    whenever a games/ engine changes. (var, not const: SHELF_GAMES reads the flag earlier in the file.) */
 // (GAMES_V2_LIVE, the per-game switch, is declared above SHELF_GAMES)
-var GAMES_VER = '22';   // 22: smoother start (2026-12-02): Harbour Files 0.3.1 (pictures in play order, Take the case after the first line, the Case board answers a tap, the tell) and Mini Radio 0.6.1 (the room decoded before it is drawn, an honest live catch); was 21:   // 21: Open House 0.7.0 (every object back in its place on the 3D art at all bands, what can be touched glows from the start, a tap on an empty spot shows where to go, hints at 6 / 18 / 35 s, taps queue, the next triangle under the bubble, ask cards fit a phone, Captain + bed cut-outs cleaned ?v=oh7) (2026-12-02); 20: the games' town is FEtown (Harbour Files content + engine fallback, 2026-11-27); 19: Open House in 3D (the redrawn rooms + 193 cut-outs under the same names, manifest ?v=hf2, 51 layers re-boxed, the cake on the new turntable, the machine door under Ollie) (2026-11-26); 18: Harbour Files redrawn in 3D (manifest -> *-hf.webp, two find boxes moved, 2026-11-26); 17: Open House full page (the scene as wide as the column, up under the polaroid strip, no panel outline; the dock takes the rest) (2026-11-26); 16: 3D portraits in Open House and Harbour Files (manifest ?v=hf1), the Red Suitcase painterly panels (2026-11-26); 15: Captain in 3D, pinned to his box's floor in Open House (chores.css, 2026-11-26); 14: Open House 0.6.2 (the free line's microphone: no lost taps, tap to stop, says why, 2026-11-26); 13: the 3D Open House and Harbour Files posters (games/posters/chores.webp, mystery.webp, Higgsfield 2026-11-26); 12: Open House 0.6.1 (the ask chips' pictures contained, 2026-11-19); 11: Games 2.0 phase 1 for Harbour Files / Open House / Mini Radio (2026-11-16)
+var GAMES_VER = '23';   // 23: Open House 0.7.1 (2026-12-03): the free-line mic falls back to the cloud ear when Google's speech check can't connect, stirring goes on after Captain's moment without lifting the finger, the lemonade pot redrawn without the giant wave; 22: smoother start (2026-12-02): Harbour Files 0.3.1 (pictures in play order, Take the case after the first line, the Case board answers a tap, the tell) and Mini Radio 0.6.1 (the room decoded before it is drawn, an honest live catch); was 21:   // 21: Open House 0.7.0 (every object back in its place on the 3D art at all bands, what can be touched glows from the start, a tap on an empty spot shows where to go, hints at 6 / 18 / 35 s, taps queue, the next triangle under the bubble, ask cards fit a phone, Captain + bed cut-outs cleaned ?v=oh7) (2026-12-02); 20: the games' town is FEtown (Harbour Files content + engine fallback, 2026-11-27); 19: Open House in 3D (the redrawn rooms + 193 cut-outs under the same names, manifest ?v=hf2, 51 layers re-boxed, the cake on the new turntable, the machine door under Ollie) (2026-11-26); 18: Harbour Files redrawn in 3D (manifest -> *-hf.webp, two find boxes moved, 2026-11-26); 17: Open House full page (the scene as wide as the column, up under the polaroid strip, no panel outline; the dock takes the rest) (2026-11-26); 16: 3D portraits in Open House and Harbour Files (manifest ?v=hf1), the Red Suitcase painterly panels (2026-11-26); 15: Captain in 3D, pinned to his box's floor in Open House (chores.css, 2026-11-26); 14: Open House 0.6.2 (the free line's microphone: no lost taps, tap to stop, says why, 2026-11-26); 13: the 3D Open House and Harbour Files posters (games/posters/chores.webp, mystery.webp, Higgsfield 2026-11-26); 12: Open House 0.6.1 (the ask chips' pictures contained, 2026-11-19); 11: Games 2.0 phase 1 for Harbour Files / Open House / Mini Radio (2026-11-16)
 var g2Flag = null, g2Game = null, g2KeepNow = null, g2Pending = null;
 var G2_KINDS = ['chores', 'mystery', 'radio'];
 var G2_COZY = {A1:'movein', A2:'cake', B1:'bouquet', B2:'laundry', C1:'party'};   // the anchor project per level (Cozy GDD 0)

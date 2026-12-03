@@ -36,7 +36,7 @@
 'use strict';
 if(window.CozyChores) return;
 var W = window, D = document;
-var VERSION = '0.7.0';   // 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
+var VERSION = '0.7.1';   // 0.7.1 2026-12-03 (Farin: the free-line mic "says mic didnt connect"): when Google's speech check can't be reached ('network'), the app's cloud ear records the line and its worker (fe-stt) writes it down; the mic shows wherever the app can record; stirring goes on after Captain's moment without lifting the finger, and a press anywhere on the pot counts (Farin: "in the lemon part I can't do anything"); the lemonade pot redrawn without the giant wave (plate-party-pot-close ?v=hf3); 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
 var ABORT = {abort:true};
 var G = null;                       // the running game (one at a time, like chStage in the app)
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -109,6 +109,8 @@ var UI = {
   mic_network:{en:"The speech check couldn't connect. Try again, or type it.", tr:'Konuşma kontrolü bağlanamadı. Tekrar dene ya da yaz.', fa:'بررسی صدا وصل نشد. دوباره امتحان کن، یا بنویسش.', es:'La comprobación de voz no se ha podido conectar. Inténtalo otra vez o escríbelo.'},
   mic_start:{en:"The microphone didn't start. Tap it again, or type it.", tr:'Mikrofon başlamadı. Tekrar dokun ya da yaz.', fa:'میکروفون روشن نشد. دوباره بزن، یا بنویسش.', es:'El micrófono no se ha encendido. Tócalo otra vez o escríbelo.'},
   mic_quiet:{en:"I didn't hear anything. Tap the microphone and speak.", tr:'Hiçbir şey duymadım. Mikrofona dokun ve konuş.', fa:'چیزی نشنیدم. میکروفون رو بزن و حرف بزن.', es:'No he oído nada. Toca el micrófono y habla.'},
+  mic_again:{en:"Say it again now. I'm listening.", tr:'Şimdi tekrar söyle. Dinliyorum.', fa:'حالا دوباره بگو. دارم گوش می‌دم.', es:'Dilo otra vez ahora. Te escucho.'},   // 0.7.1: the cloud ear took over
+  mic_busy:{en:'Writing down what you said…', tr:'Söylediğini yazıyorum…', fa:'دارم چیزی رو که گفتی می‌نویسم…', es:'Escribiendo lo que has dicho…'},
   next:{en:'Next', tr:'Devam', fa:'بعدی', es:'Siguiente'},
   said:{en:'I said it', tr:'Söyledim', fa:'گفتمش', es:'Ya lo he dicho'},
   skip:{en:'Skip', tr:'Geç', fa:'رد شو', es:'Saltar'},
@@ -1811,16 +1813,20 @@ GESTURE['stir-circles'] = function(g){
       start:function(e){
         if(finished) return false;
         var q = geo(), dx = e.clientX - q.cx, dy = e.clientY - q.cy, d = Math.sqrt(dx * dx + dy * dy);
-        if(d > q.r1 * 1.35) return false;
+        if(d > q.r1 * 1.8) return false;   // 0.7.1: a press anywhere on a wide pot counts (its edges were refused)
         tracking = true; lastA = Math.atan2(dy, dx);
         // the guide (h45): each tap on the ring adds a quarter turn
         if(hn.guide){ add(Math.PI / 2); hn.progress(); }
       },
       move:function(e){
-        if(!tracking) return;
+        // 0.7.1 (Farin 2026-12-03 "in the lemon part I can't do anything"): Captain's moment stops the tracking; a finger that kept circling
+        // through it (or pressed while he was there) goes on stirring at once, without lifting and pressing again
+        if(!tracking){ if(paused || finished) return; tracking = true; lastA = null; }
         var q = geo(), dx = e.clientX - q.cx, dy = e.clientY - q.cy, d = Math.sqrt(dx * dx + dy * dy);
-        if(d < q.r0 * .5 || d > q.r1 * 1.6){ lastA = Math.atan2(dy, dx); return; }
-        var a = Math.atan2(dy, dx), da = a - lastA;
+        if(d < q.r0 * .5 || d > q.r1 * 2.1){ lastA = Math.atan2(dy, dx); return; }
+        var a = Math.atan2(dy, dx);
+        if(lastA == null){ lastA = a; return; }
+        var da = a - lastA;
         if(da > Math.PI) da -= 2 * Math.PI; if(da < -Math.PI) da += 2 * Math.PI;
         lastA = a;
         if(Math.abs(da) > .9) return;
@@ -2632,7 +2638,7 @@ async function evFreeLine(o){
     controls('<div class="oh-free">' +
       '<div class="oh-chips oh-chips-sm oh-starters">' + (sp.starters || []).map(function(st, i){ return '<button type="button" class="oh-chip oh-starter" data-i="' + i + '" lang="' + G.lang + '" dir="ltr">' + esc(st) + '</button>'; }).join('') + '</div>' +
       '<div class="oh-freebox"><textarea class="oh-freein" rows="2" lang="' + G.lang + '" dir="ltr" placeholder="' + esc(U('typeHere')) + '" autocomplete="off" spellcheck="false"></textarea>' +
-      (SR ? '<button type="button" class="oh-tool oh-mic" aria-pressed="false" aria-label="' + esc(U('mic')) + '"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4"/></svg></button>' : '') + '</div>' +
+      ((SR || W.farinCloudEar) ? '<button type="button" class="oh-tool oh-mic" aria-pressed="false" aria-label="' + esc(U('mic')) + '"><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 013 3v6a3 3 0 01-6 0V6a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v4"/></svg></button>' : '') + '</div>' +
       '<p class="oh-micnote" role="status" dir="' + uiDir() + '" hidden style="margin:6px 2px 0; font-size:13px; line-height:1.4; opacity:.85;"></p>' +
       '<div class="oh-askrow"><button type="button" class="oh-chip oh-help" hidden>' + esc(U('helpMe')) + '</button><button type="button" class="oh-chip oh-primary oh-send" disabled>' + esc(U('send')) + '</button></div></div>');
     var inp = G.ctl.querySelector('.oh-freein'), send = G.ctl.querySelector('.oh-send'), help = G.ctl.querySelector('.oh-help');
@@ -2674,10 +2680,41 @@ async function evFreeLine(o){
    nothing, a line under the box says so; typing always works. Same rules as the app's own mic (rlListen in the app files;
    Claude/qa/speaking-mic-check.mjs tests both). */
 function micStop(){ var m = G && G.mic; if(m) m.finish(); }
+// The cloud ear (0.7.1, 2026-12-03; Farin: "when i try to use mic for it to write my sentence it says mic didnt connect. fix it"): the
+// browser's speech recognition needs Google's speech servers, filtered on some networks in Iran ('network'). The app then records the line
+// and its worker (fe-stt) writes it down: window.farinCloudEar (the app's cloudEar). After one 'network' this session goes straight to it
+// (sessionStorage farinEarCloud, shared with the app's own mics). No app (the dev harness) = the old note.
+function earFirst(){ try{ return !!W.farinCloudEar && sessionStorage.getItem('farinEarCloud') === '1'; }catch(e){ return false; } }
+function earMark(){ try{ sessionStorage.setItem('farinEarCloud', '1'); }catch(e){} }
+function earListen(btn, inp, noteEl, after, again){
+  var g = G; if(!g) return;
+  var base = inp.value.trim(), done = false, ctl = null;
+  var note = function(k){ if(!noteEl) return; var t = k ? U('mic_' + k) : ''; noteEl.textContent = t; noteEl.hidden = !t; };
+  var off = function(){ btn.classList.remove('oh-on'); btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', U('mic')); };
+  var vis = function(){ if(D.hidden) m.finish(); };
+  var stopUi = function(){ if(done) return false; done = true; D.removeEventListener('visibilitychange', vis); if(g.mic === m) g.mic = null; off(); return true; };
+  // a second tap, Send, Show me one, leaving the game: what was said is written down (never thrown away)
+  var m = {finish:function(){ if(stopUi() && ctl) ctl.stop(); }};
+  g.mic = m;
+  note(again ? 'again' : '');
+  btn.classList.add('oh-on'); btn.setAttribute('aria-pressed', 'true'); btn.setAttribute('aria-label', U('micStop'));
+  D.addEventListener('visibilitychange', vis);
+  ctl = W.farinCloudEar({lang:g.lang === 'es' ? 'es' : 'en', maxMs:12000,
+    onBusy:function(){ if(G !== g) return; stopUi(); note('busy'); },
+    done:function(text, why){
+      if(G !== g) return;
+      stopUi();
+      if(text){ inp.value = (base ? base + ' ' : '') + text; note(''); }
+      else note(why === 'empty' ? 'quiet' : why);
+      if(after) try{ after(); }catch(e){}
+    }});
+  if(!ctl){ stopUi(); note('network'); }
+}
 function micListen(btn, inp, noteEl, after){
   var SR = W.SpeechRecognition || W.webkitSpeechRecognition;
-  if(!SR || !G) return;
+  if((!SR && !W.farinCloudEar) || !G) return;
   micStop(); stopSpeech();
+  if(!SR || earFirst()) return earListen(btn, inp, noteEl, after);
   var g = G, r = null, done = false, base = inp.value.trim(), got = '', live = '', bad = '', tm = 0;
   var note = function(k){ if(!noteEl) return; var t = k ? U('mic_' + k) : ''; noteEl.textContent = t; noteEl.hidden = !t; };
   var show = function(t){ inp.value = (base ? base + ' ' : '') + t; };
@@ -2703,7 +2740,13 @@ function micListen(btn, inp, noteEl, after){
       if(live){ show(live); if(after) try{ after(); }catch(e){} }
       if(f && !im) finish();   // a whole sentence is in
     };
-    r.onerror = function(e){ var c = e && e.error; bad = c === 'not-allowed' || c === 'service-not-allowed' ? 'blocked' : c === 'audio-capture' ? 'nomic' : c === 'network' ? 'network' : c === 'language-not-supported' ? 'lang' : bad; if(bad) finish(); };
+    r.onerror = function(e){ var c = e && e.error;
+      // Google's speech check can't be reached and nothing was heard yet: the app's cloud ear listens again (0.7.1)
+      if(c === 'network' && W.farinCloudEar && !got && !live && !done && g.mic === m){
+        done = true; clearTimeout(tm); D.removeEventListener('visibilitychange', vis); r.onresult = r.onerror = r.onend = null; try{ r.abort(); }catch(err){}
+        g.mic = null; earMark(); earListen(btn, inp, noteEl, after, true); return;
+      }
+      bad = c === 'not-allowed' || c === 'service-not-allowed' ? 'blocked' : c === 'audio-capture' ? 'nomic' : c === 'network' ? 'network' : c === 'language-not-supported' ? 'lang' : bad; if(bad) finish(); };
     r.onend = finish;
     D.addEventListener('visibilitychange', vis);
     tm = setTimeout(finish, 12000);

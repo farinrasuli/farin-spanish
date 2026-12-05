@@ -3828,6 +3828,24 @@
   .rr-shelf-chip b{font-family:'Fredoka',-apple-system,sans-serif; font-weight:700; font-size:15px;}
   .rr-shelf-chip span::after{content:" \2192";}
   html[dir="rtl"] .rr-shelf-chip span::after{content:" \2190";}
+  /* Profile › Page reports (2026-12-05): the report screen's page chips, Profile's Certificates row, the waiting screen, the plain
+     page-complete card (no souvenirs) */
+  .rr-pick{display:flex; gap:8px; overflow-x:auto; margin:14px 0 0; padding:2px; scrollbar-width:none;}
+  .rr-pick::-webkit-scrollbar{display:none;}
+  .rr-pick-chip{all:unset; flex:none; cursor:pointer; box-sizing:border-box; border-radius:999px; padding:6px 15px; background:var(--bg-sunken); color:var(--ink-soft); font-family:'Fredoka',-apple-system,sans-serif; font-weight:700; font-size:14.5px; -webkit-tap-highlight-color:transparent;}
+  .rr-pick-chip.on{background:var(--fs-purple); color:#fff;}
+  .rr-pick-chip:focus-visible, .pf-cert-chip:focus-visible{outline:2px solid var(--fs-purple); outline-offset:2px;}
+  .pf-certs{cursor:default; align-items:flex-start;}
+  .pf-cert-row{display:flex; flex-wrap:wrap; gap:8px; margin-top:8px;}
+  .pf-cert-chip{all:unset; cursor:pointer; display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:6px 13px; background:var(--fs-purple-soft); color:var(--fs-purple-ink); font-size:13px; font-weight:800; -webkit-tap-highlight-color:transparent;}
+  .pf-cert-chip b{font-family:'Fredoka',-apple-system,sans-serif; font-weight:700; font-size:15px;}
+  .pf-cert-chip i{display:inline-flex;} .pf-cert-chip i svg{width:14px; height:14px;}
+  .pf-cert-chip::after{content:"\2192";} html[dir="rtl"] .pf-cert-chip::after{content:"\2190";}
+  .pf-certs .item-sub{margin-top:8px;}
+  .pf-rw-chips span{font-size:13px; padding:6px 12px;}
+  .pc-page-plain{padding:16px 16px 190px;}
+  .pc-page-plain .pc-stamp{top:auto; bottom:-62px;}
+  .pc-line{margin:8px 0 0; text-align:center; font-size:14.5px; line-height:1.5; color:var(--ink-soft);}
   @media (prefers-reduced-motion: reduce){ .rr-stage{animation:none;} }
   .fs-scr .cl-rows{padding:2px 14px 10px;}
   .fs-scr .cl-no{width:32px; height:32px; border:none; background:var(--fs-purple-soft); color:var(--fs-purple-ink);}
@@ -12158,7 +12176,7 @@ function replaySet(){
 }
 function replayKind(set){ return (set.cards.length >= 9 && Math.random() < .5) ? 'bingo' : 'match'; }
 function buildTodayPlan(choice){
-  const steps = [], due = readyToShineCount() > 0;
+  const steps = [], due = false;   // no "ready to shine" step since 2026-12-05 (the journal is gone); the review cards sit on the roadmap
   if(choice === 'quick'){
     steps.push(due ? {t:'shuffle'} : {t:'replay'});
   } else {
@@ -12216,7 +12234,7 @@ function runPlanStep(s){
   if(n) openRoadmapNode(n);
 }
 function planStepLabel(s){
-  if(s.t === 'shuffle'){ const n = readyToShineCount(); return [L(`Next: shine ${n} souvenir${n===1?'':'s'}`, `Sırada: ${n} hatırayı parlat`, `بعدی: ${n} یادگاری را بدرخشان`, `Ahora: haz brillar ${n} recuerdo${n===1?'':'s'}`), L('Start','Başla','شروع','Empezar')]; }
+  if(s.t === 'shuffle') return [L('Next: a quick review','Sırada: kısa bir tekrar','بعدی: یک مرور کوتاه','Ahora: un repaso rápido'), L('Start','Başla','شروع','Empezar')];
   if(s.t === 'replay'){ const set = replaySet(); return [L('One quick game','Kısa bir oyun','یک بازی کوتاه','Un juego rápido') + (set ? ': ' + setTitle(set) : ''), L('Play','Oyna','بازی کن','Jugar')]; }
   const n = currentRoadmap().find(x=>roadmapNodeId(x)===s.id);
   return [L('Next','Sırada','بعدی','Ahora') + ': ' + (n ? nodeTitle(n) : ''), n && n.type === 'game' ? L('Play','Oyna','بازی کن','Jugar') : L('Go','Git','برو','Ir')];
@@ -12227,7 +12245,7 @@ function tomorrowPreview(){
   const k = Math.min(5, Object.keys(srs).filter(id=>srs[id] && srs[id].due && srs[id].due <= t && srsSource(id, srs[id].kind)).length);
   const parts = [];
   if(n) parts.push(L('Tomorrow: ','Yarın: ','فردا: ','Mañana: ') + nodeTitle(n) + '.');
-  if(k) parts.push(L(`${k} souvenir${k===1?'':'s'} will be ready to shine.`, `${k} hatıra parlamaya hazır olacak.`, `${k} یادگاری آماده درخشیدن می‌شود.`, `${k} recuerdo${k===1?' estará listo':'s estarán listos'} para brillar.`));
+
   return parts.join(' ');
 }
 // The plan part of the companion bubble (also used on the old Review screen).
@@ -12242,9 +12260,7 @@ function companionPlanHtml(){
   }
   const plan = todayPlan();
   if(!plan){
-    const n = readyToShineCount();
-    return (n ? (companionLine('readyToShine') || L(`${n} souvenir${n===1?' is':'s are'} ready to shine.`, `${n} hatıra parlamaya hazır.`, `${n} یادگاری آماده درخشیدن است.`, `${n} recuerdo${n===1?' está listo':'s están listos'} para brillar.`)) + ' <span class="cb-small">(' + n + ')</span> ' : '')
-      + (companionLine('planOffer') || L('Quick stop or full stop today?','Bugün kısa mı uzun mu?','امروز توقف کوتاه یا کامل؟','¿Parada corta o completa hoy?'))
+    return(companionLine('planOffer') || L('Quick stop or full stop today?','Bugün kısa mı uzun mu?','امروز توقف کوتاه یا کامل؟','¿Parada corta o completa hoy?'))
       + `<div class="cb-btns"><button class="cb-btn alt" data-action="plan-choose" data-choice="quick">${L('Quick stop · 5 min','Kısa · 5 dk','کوتاه – ۵ دقیقه','Corta · 5 min')}</button><button class="cb-btn" data-action="plan-choose" data-choice="full">${L('Full stop · 20 min','Tam · 20 dk','کامل – ۲۰ دقیقه','Completa · 20 min')}</button></div>`;
   }
   const step = planNextStep();
@@ -16882,17 +16898,7 @@ function celebrationExtras(view, vp, kind){
       const fresh = awardSouvenirs(ctx);
       extra.souvenir = fresh[0] || null;
       extra.fresh = !!fresh[0];
-      if(!extra.souvenir){
-        // A replay: a perfect round or a new best upgrades this game's record souvenir.
-        const sv = (state.progress.souvenirs||[]).slice().reverse().find(s=>s.type==='game' && s.nodeId.split('#')[0]==='game:'+vp.refId);
-        const marks = sv ? svRoundMarks(Object.assign({}, sv), vp.round) : null, more = !!(sv && marks && ((marks.anchor && !sv.anchor) || (marks.ribbon && !sv.ribbon) || (marks.hidden && !sv.hidden)));
-        if(sv && (st.perfect && !sv.golden || extra.newBest || more)){
-          if(more) svRoundMarks(sv, vp.round);   // a replay that found the golden pair / the bookmark / the hidden word adds its mark
-          if(st.perfect) sv.golden = true;
-          if(extra.newBest){ sv.text = gameRecordText(gk, st); sv.date = todayISO(); }
-          extra.souvenir = sv;
-        }
-      }
+      // (until 2026-12-05 a replay upgraded the game's record souvenir here; the journal is gone, the record stays as it was)
       return extra;
     }
     const fresh = awardSouvenirs(ctx);
@@ -17042,8 +17048,10 @@ function showCelebration(kind, detail, low, extra){
   if(document.querySelector('.celebrate-overlay')) return;
   hideCharTip(true);
   clearCelebrateSeq();
-  const sv = extra.souvenir || null;
-  const alt = sv && extra.fresh ? souvenirAltContent(sv) : null;   // "Take the other one" (tobT7nwI)
+  // Farin 2026-12-05 ("these reminding cards (passports) dont have a point, no need for that system"): no souvenir card flies in and
+  // nothing says "Added to your journal". extra.fresh still opens the page-complete moment when the page's last card is done.
+  const sv = null;
+  const alt = null;
   const stickers = (extra.stickers || []).map(t=>({t, hot:false}));
   if(extra.newBest) stickers.push({t:L('New best!','Yeni rekor!','رکورد تازه!','¡Nuevo récord!'), hot:true});
   (extra.badges || []).forEach(id=>{ const b = BADGES.find(x=>x.id===id); if(b) stickers.push({t:L('New badge','Yeni rozet','نشان تازه','Insignia nueva') + ': ' + (b.title[LANG] || b.title.en), hot:true}); });
@@ -18124,12 +18132,12 @@ function profileHeaderCard(p){
 function renderReviewHome(){
   const ready = readyToShineCount();
   return `<div class="fade-in">
-    ${sectionHead(L('Review','Tekrar','مرور','Repaso'), L('Your souvenirs and today’s plan.','Hatıraların ve bugünün planı.','یادگاری‌هایت و برنامه امروز.','Tus recuerdos y el plan de hoy.'), 'dashboard')}
+    ${sectionHead(L('Review','Tekrar','مرور','Repaso'), L('Your review and today’s plan.','Tekrarın ve bugünün planı.','مرورت و برنامه‌ی امروز.','Tu repaso y el plan de hoy.'), 'dashboard')}
     <div class="screen" style="padding-top:0;">
       <div class="card-flat" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
         <div>
-          <div style="font-weight:700; font-size:14px;">${L('Souvenir Shuffle','Hatıra turu','مرور یادگاری‌ها','Repaso de recuerdos')}</div>
-          <div style="font-size:12px; color:var(--ink-soft);">${ready ? L(`${ready} ready to shine`, `${ready} parlamaya hazır`, `${ready} آماده درخشیدن`, `${ready} listos para brillar`) : L('Nothing to review right now.','Şu an tekrar edecek bir şey yok.','الان چیزی برای مرور نیست.','Nada que repasar ahora.')}</div>
+          <div style="font-weight:700; font-size:14px;">${L('Review','Tekrar','مرور','Repaso')}</div>
+          <div style="font-size:12px; color:var(--ink-soft);">${ready ? L(`${ready} ready to review`, `${ready} tekrar için hazır`, `${ready} آماده‌ی مرور`, `${ready} listos para repasar`) : L('Nothing to review right now.','Şu an tekrar edecek bir şey yok.','الان چیزی برای مرور نیست.','Nada que repasar ahora.')}</div>
         </div>
         ${ready ? `<button class="btn btn-primary btn-sm" data-action="start-shuffle">${L('Start','Başla','شروع','Empezar')}</button>` : `<span style="color:var(--success);">${ICONS.check}</span>`}
       </div>
@@ -18153,6 +18161,87 @@ function profileHeadHtml(){
     <h1 class="display">${esc(L('Your Profile','Profilin','پروفایل تو','Tu perfil'))}</h1>
     <p>${esc(L('Your level, your plan, your progress.','Seviyen, planın, ilerlemen.','سطحت، برنامه‌ات، پیشرفتت.','Tu nivel, tu plan, tu progreso.'))}</p>
   </div>`;
+}
+/* Profile › Page reports + Certificates (Farin 2026-12-05: "the report part is good and that you have that in profile is great when the user
+   taps on it go directly to that and as it says next show that they have to have a plus to see this"). The row opens the latest finished
+   page's report straight away; the report screen switches between the pages (rrPickHtml). Free: the teaser (the page + the superpower),
+   then the Plus step (membership block); the Cafe Bazaar app shows no price or buy button there. No finished page yet: the row says when
+   the first report comes and opens 'report-wait'. The level certificates (Plus perk, 2026-12-03) moved here from the journal: Free sees
+   them locked, as before. Small helpers on purpose, so a later Profile layout can drop them in as they are. */
+// The pages with a report, oldest first: the kept reports + pages finished before reports existed (built from their record on open).
+function rrLevelsAvailable(){
+  const out = [];
+  try{ const all = rrReports(); Object.keys(all).forEach(k=>{ const r = all[k]; if(r && r.lv && out.indexOf(r.lv) < 0) out.push(r.lv); }); }catch(e){}
+  try{ finishedJournalLevels().filter(rrAvailable).forEach(lv=>{ if(out.indexOf(lv) < 0) out.push(lv); }); }catch(e){}
+  const at = lv=>LEVEL_STAGES.indexOf(lv);
+  return out.sort((a, b)=>at(a) - at(b));
+}
+function profileReportRowHtml(){
+  const lvs = rrLevelsAvailable(), last = lvs[lvs.length - 1];
+  const sub = last
+    ? esc(L('Your latest: page ', 'Son karnen: ', 'آخرین کارنامه: صفحه‌ی ', 'El último: página ')) + '<bdi>' + esc(last) + '</bdi>' + (LANG === 'tr' ? esc(' sayfası') : '')
+    : esc(L('Your first report comes when you finish this page','İlk karnen bu sayfayı bitirince gelir','اولین کارنامه‌ات وقتی این صفحه را تمام کنی می‌رسد','Tu primer informe llega cuando terminas esta página'));
+  return `<button class="item-row" data-action="pf-report" style="margin-top:10px; cursor:pointer;">
+        <span class="item-ic" style="background:var(--cat-story); color:#fff;">${ICONS.chart}</span>
+        <div class="item-body">
+          <div class="item-title">${L('Page reports','Sayfa karneleri','کارنامه‌ی صفحه‌ها','Informes de página')}</div>
+          <div class="item-sub">${sub}</div>
+        </div>
+        <span class="chevron">${ICONS.chev}</span>
+      </button>`;
+}
+function profileCertRowHtml(){
+  if(typeof mbCertList !== 'function') return '';
+  const free = typeof mbPlan === 'function' && mbPlan() === 'free';
+  try{ if(!free && typeof mbCertSync === 'function') mbCertSync(); }catch(e){}   // earlier levels' certificates come with Plus (as on the old shelf)
+  const list = mbCertList();
+  if(!list.length) return '';
+  return `<div class="item-row pf-certs" style="margin-top:10px;">
+        <span class="item-ic" style="background:var(--clay-orange); color:#fff;">${ICONS.gradcap}</span>
+        <div class="item-body">
+          <div class="item-title">${L('Certificates','Sertifikalar','گواهی‌ها','Certificados')}</div>
+          <div class="pf-cert-row">${list.map(lv=>`<button class="pf-cert-chip" data-action="mb-cert-open" data-lv="${esc(lv)}">${free ? `<i aria-hidden="true">${ICONS.lock || ''}</i>` : ''}<b>${esc(typeof mbCertLvName === 'function' ? mbCertLvName(lv) : lv)}</b></button>`).join('')}</div>
+          ${free ? `<div class="item-sub">${esc(L('Saved for you. They open with Plus.','Senin için kaydedildi. Plus ile açılır.','برایت ذخیره شده‌اند و با Plus باز می‌شوند.','Guardados para ti. Se abren con Plus.'))}</div>` : ''}
+        </div>
+      </div>`;
+}
+// 'report-wait': the first page is not finished yet. What the report is and when it comes, never an empty screen.
+function renderReportWait(){
+  const lv = roadmapLevelKey() || '', left = currentRoadmap().filter(n=>rmRequired(n) && !isRoadmapNodeDone(n)).length;
+  const lvH = '<bdi>' + esc((lv === 'A0' && typeof starterLevelName === 'function') ? starterLevelName() : lv) + '</bdi>', fa = n=>Number(n).toLocaleString('fa-IR');
+  const line = left > 0
+    ? L(`It comes when you finish page ${lvH}: ${left} card${left === 1 ? '' : 's'} to go.`, `${lvH} sayfasını bitirince gelir: ${left} kart kaldı.`, `وقتی صفحه‌ی ${lvH} را تمام کنی می‌رسد: ${fa(left)} کارت مانده.`, `Llega cuando terminas la página ${lvH}: ${left === 1 ? 'te queda 1 tarjeta' : 'te quedan ' + left + ' tarjetas'}.`)
+    : L(`Every card on page ${lvH} is done. Your report is waiting on your roadmap.`, `${lvH} sayfasındaki bütün kartlar bitti. Karnen yol haritanda seni bekliyor.`, `همه‌ی کارت‌های صفحه‌ی ${lvH} تمام شد. کارنامه‌ات در نقشه‌ی راهت منتظرت است.`, `Todas las tarjetas de la página ${lvH} están hechas. Tu informe te espera en tu hoja de ruta.`);
+  const inside = [L('What you learned','Neler öğrendin','چه یاد گرفتی','Lo que aprendiste'), L('Your superpower','Süper gücün','ابرقدرتت','Tu superpoder'), L('Tricky spots','Zorlandığın yerler','جاهای سخت','Puntos difíciles'), L('Next stop','Sıradaki durak','ایستگاه بعدی','Próxima parada')];
+  return `<div class="fade-in lx-page fs-scr pf-rw">
+    <div class="cp-head"><button class="cp-back" data-action="back">${LANG === 'fa' ? '›' : '‹'} ${L('Back','Geri','برگشت','Atrás')}</button></div>
+    <div class="screen" style="padding-top:0;">
+      <header class="fs-hero rr-hero">
+        ${claySparkles()}
+        <span class="fs-pill">${L('Page report','Sayfa karnesi','کارنامه‌ی صفحه','Informe de la página')}</span>
+        <h1 class="display" dir="auto">${L('Your first report is on its way','İlk karnen yolda','اولین کارنامه‌ات در راه است','Tu primer informe está en camino')}<span class="dot">.</span></h1>
+        <p class="fs-sub" dir="auto">${line}</p>
+        <div class="fs-art"><div class="fs-disc" style="--g:${ARCHETYPE_COLOR[learnerCharKey()] || 'var(--fs-orange)'};"></div><img src="${feSrc('p-walk')}" alt=""></div>
+      </header>
+      <div class="rr-sub">${L('Inside','İçinde','داخلش','Dentro')}</div>
+      <div class="fs-chips pf-rw-chips">${inside.map(t=>`<span dir="auto">${esc(t)}</span>`).join('')}</div>
+      <button class="btn btn-primary fs-cta" style="width:100%; justify-content:center; margin-top:22px;" data-action="nav" data-view="dashboard">${L('Back to my roadmap','Yol haritama dön','برگرد به نقشه‌ی راهم','Volver a mi hoja de ruta')}</button>
+    </div>
+  </div>`;
+}
+// The report screen opened from Profile switches between the finished pages: one chip per page (only when there are two or more).
+function rrPickHtml(lv){
+  if(!(state.viewParams || {}).pick) return '';
+  const lvs = rrLevelsAvailable();
+  if(lvs.length < 2) return '';
+  return `<div class="rr-pick">${lvs.map(l=>`<button class="rr-pick-chip${l === lv ? ' on' : ''}" data-action="rr-open" data-level="${esc(l)}" aria-pressed="${l === lv}" dir="ltr">${esc(l)}</button>`).join('')}</div>`;
+}
+// The same chips on the Free teaser and on the Plus step (both built in the membership block).
+function rrWithPick(html, lv){
+  const c = rrPickHtml(lv); if(!c) return html;
+  const a = '<div class="rr-stage" id="rr-stage">', b = '<div class="screen" style="padding-top:0;">';
+  if(html.indexOf(a) >= 0) return html.replace(a, ()=>c + a);
+  return html.indexOf(b) >= 0 ? html.replace(b, ()=>b + c) : html;
 }
 function renderProfile(){
   const p = state.profile, pr = state.progress;
@@ -18182,14 +18271,8 @@ function renderProfile(){
         </div>
         <span class="chevron">${ICONS.chev}</span>
       </button>
-      <button class="item-row" data-action="nav" data-view="journal" style="margin-top:10px; cursor:pointer;">
-        <span class="item-ic" style="background:var(--cat-story); color:#fff;">${ICONS.book}</span>
-        <div class="item-body">
-          <div class="item-title">${esc(journalName())}</div>
-          <div class="item-sub">${(()=>{ const n = (pr.souvenirs || []).length; return n ? (n === 1 ? L('1 souvenir','1 hatıra','۱ یادگاری','1 recuerdo') : L(n+' souvenirs',n+' hatıra',n.toLocaleString('fa-IR')+' یادگاری',n+' recuerdos')) : L('Your first souvenir is waiting','İlk hatıran seni bekliyor','اولین یادگاری‌ات منتظرت است','Tu primer recuerdo te espera'); })()}</div>
-        </div>
-        <span class="chevron">${ICONS.chev}</span>
-      </button>
+      ${profileReportRowHtml()}
+      ${profileCertRowHtml()}
       <button class="item-row" data-action="nav" data-view="studio-lab" style="margin-top:10px; cursor:pointer;">
         <span class="item-ic" style="background:var(--clay-sky); color:#fff;">${ICONS.mic}</span>
         <div class="item-body">
@@ -18400,15 +18483,11 @@ function companionCoverHtml(){
   if(!(state.progress.souvenirs||[]).length) return '';
   return `<span class="cmp-cover" style="${journalCoverStyle()}" aria-hidden="true"></span>`;
 }
-function companionPinRowHtml(){
-  const pins = companionLevelPins();
-  const cover = journalCoverKey();
-  const coverName = cover === 'foil' ? L('Foil cover','Yaldızlı kapak','جلد فویلی','Tapa metalizada') : (cover === 'plain' ? L('First cover','İlk kapak','جلد اول','Primera tapa') : L('New cover','Yeni kapak','جلد جدید','Tapa nueva'));
-  return (pins.length ? `<div class="cmp-pin-row">${pins.map(lv=>`<span class="cmp-pin">${esc(lv)}</span>`).join('')}</div>` : '')
-    + ((state.progress.souvenirs||[]).length ? `<span class="cmp-cover-tag"><span class="cmp-cover" style="${journalCoverStyle()}"></span>${esc(journalName())} · ${esc(coverName)}</span>` : '');
-}
+// The profile card's journal cover tag and level pins went with the journal (Farin 2026-12-05).
+function companionPinRowHtml(){ return ''; }
+// The companion no longer opens the journal (2026-12-05): a plain picture.
 function roadmapCompanionHtml(size, extraCls){
-  return `<button class="rm2-companion ${extraCls||''}" data-action="nav" data-view="journal" aria-label="${esc(journalName())}" style="width:${size}px; height:${size}px;"><img src="${feGoalSrc(learnerCharKey())}" alt="" class="roadmap-char-portrait" style="width:${size}px; height:${size}px;">${companionCoverHtml()}${companionPinsHtml(3)}</button>`;
+  return `<span class="rm2-companion ${extraCls||''}" aria-hidden="true" style="width:${size}px; height:${size}px;"><img src="${feGoalSrc(learnerCharKey())}" alt="" class="roadmap-char-portrait" style="width:${size}px; height:${size}px;"></span>`;
 }
 // Called from renderRoadmapCard: decides whether this draw is a "return after a node".
 function roadmapAdvanceFrom(currentIndex){
@@ -18661,18 +18740,7 @@ function companionEntryHtml(levelBase, i){
 function pendingReflection(){
   // Story Path's reflection (page 1 after chapter 2, the arc-end 100% prompt after chapter 6) comes first
   const spr = pathPendingReflection();
-  if(spr) return spr;
-  const cur = companionLevelBase(roadmapLevelKey());
-  const upto = LEVELS.indexOf(cur);
-  for(let k = upto; k >= 0; k--){
-    const lv = LEVELS[k];
-    if(pathOnLevel(lv)) continue;   // one reflection per level: Story Path's arc-end prompt replaces the 100% entry's (for a learner who meets it there)
-    const st = companionStory(lv);
-    if(!st || !st.entries[4] || !st.entries[4].reflection) continue;
-    if(!companionEntryUnlocked(lv, 4) || storyChoices()[lv + ':reflected']) continue;
-    return {levelBase:lv, text:companionPick(st.entries[4].reflection), translation:svText(st.entries[4].reflection)};
-  }
-  return null;
+  return spr || null;   // the companion journal's 100% prompt went with the journal (Farin 2026-12-05)
 }
 function studioReflection(vp){
   if(!vp || vp.mode !== 'writing') return null;
@@ -18683,7 +18751,7 @@ function studioReflection(vp){
 }
 function studioReflectionCardHtml(rf){
   return `<div class="card-flat" style="background:var(--cat-story-soft); border-color:var(--cat-story-soft); margin-bottom:10px;">
-    <div class="eyebrow" style="color:var(--cat-story);">${L('Your journal asks','Günlüğün soruyor','دفترت می‌پرسد','Tu diario pregunta')}</div>
+    <div class="eyebrow" style="color:var(--cat-story);">${L('Write about it','Bunun hakkında yaz','درباره‌اش بنویس','Escribe sobre esto')}</div>
     <p style="margin-top:6px; font-size:14.5px; font-weight:600; line-height:1.5;" dir="ltr">${esc(rf.text)}</p>
     ${rf.translation && rf.translation !== rf.text ? `<p style="margin-top:4px; font-size:12.5px; color:var(--ink-soft); line-height:1.45;">${esc(rf.translation)}</p>` : ''}
   </div>`;
@@ -18819,15 +18887,7 @@ function clubAwardSessions(d){
   return n;
 }
 // The Home bubble line, once per arrival (then cleared).
-function clubArrivalHtml(){
-  const pr = state.progress;
-  if(!pr || !(Number(pr.clubArrival) > 0)) return '';
-  pr.clubArrival = 0;
-  save();
-  const j = journalName();
-  return esc(L(`Your teacher left something in your ${j}.`, `Öğretmenin ${j} içine sana bir şey bıraktı.`, `معلمت یک چیزی برایت در ${j} گذاشته.`, `Tu profe te ha dejado algo en tu ${j}.`))
-    + `<div class="cb-btns"><button class="cb-btn" data-action="nav" data-view="journal">${L('Open','Aç','باز کن','Abrir')}</button></div>`;
-}
+function clubArrivalHtml(){ return ''; }   // "Your teacher left something in your journal": gone with the journal (Farin 2026-12-05)
 function clubRefresh(){
   const code = (studentPanelData && studentPanelData.code) || (state.profile && state.profile.clubCode);
   if(!code || typeof firebase === 'undefined') return;
@@ -18863,20 +18923,7 @@ function clubPackWhy(why){
   if(why === 'words') return L('Your own words','Kendi sözlerin','حرف‌های خودت','Tus propias palabras');
   return L('Newest souvenir','En yeni hatıran','تازه‌ترین یادگاری‌ات','Tu recuerdo más nuevo');
 }
-function clubPackHtml(){
-  const packed = pinnedList(), cands = clubPackCandidates();
-  if(!packed.length && !cands.length) return '';
-  const full = packed.length >= PIN_MAX;
-  return `<div class="club-pack" id="club-pack">
-    <div class="row between" style="align-items:center;">
-      <div class="eyebrow" style="color:var(--cat-lis); margin:0;">🎒 ${L('Pack for class','Derse götür','برای کلاس ببر','Para llevar a clase')}</div>
-      <span class="club-pack-n">${packed.length}/${PIN_MAX}</span>
-    </div>
-    <p class="club-pack-sub">${full ? L('All packed. Your teacher can see these.','Hepsi hazır. Öğretmenin bunları görebilir.','همه‌چیز آماده است. معلمت این‌ها را می‌بیند.','Todo listo. Tu profe puede verlos.') : L('Tap what you want to bring to your next lesson. Your teacher sees it too.','Bir sonraki derse götürmek istediğine dokun. Öğretmenin de görür.','روی چیزی که می‌خواهی به کلاس بعدی ببری بزن. معلمت هم می‌بیندش.','Toca lo que quieras llevar a tu próxima clase. Tu profe también lo ve.')}</p>
-    ${packed.map(p=>`<button class="club-pack-item packed" data-action="club-pack" data-op="remove" data-key="${esc(p.key)}" aria-label="${esc(L('Take it out of your bag','Çantandan çıkar','از کیفت دربیار','Sácalo de la mochila'))}"><span class="club-pack-ic">✓</span><span class="club-pack-text" dir="ltr">${esc(String(p.text || ''))}</span></button>`).join('')}
-    ${cands.map(c=>`<button class="club-pack-item" data-action="club-pack" data-op="add" data-key="${esc(pinKey(c.sv))}"><span class="club-pack-ic">+</span><span><span class="club-pack-why">${esc(clubPackWhy(c.why))}</span><span class="club-pack-text" dir="ltr">${esc(String(c.sv.text || ''))}</span></span></button>`).join('')}
-  </div>`;
-}
+function clubPackHtml(){ return ''; }   // Pack for class packed souvenirs (pins); gone with the journal (Farin 2026-12-05). progress.pinned stays.
 function fxClubPacked(key){
   const el = Array.from(document.querySelectorAll('.club-pack-item.packed')).find(b=>b.dataset && b.dataset.key === key);
   if(!el) return;
@@ -18932,24 +18979,9 @@ function journalPageKept(level){
   return mine.length > 0 && mine.every(sv=>souvenirShine(sv) >= SRS_KEPT_BOX);
 }
 // Finished pages only (the open page keeps gaining souvenirs). Returns the newly kept levels.
-function checkPagesKept(){
-  const j = journalState();
-  const fresh = [];
-  const cur = roadmapLevelKey();
-  const pages = finishedJournalLevels().concat(cur && roadmapAllDone() ? [cur] : []);
-  pages.forEach(lv=>{ if(!j.pagesKept.includes(lv) && journalPageKept(lv)){ j.pagesKept.push(lv); fresh.push(lv); } });
-  if(fresh.length){ j.cover = 'foil'; j.keptPending = fresh[0]; }
-  return fresh;
-}
+function checkPagesKept(){ return []; }   // the journal's KEPT pages are no longer tracked or stamped (2026-12-05); progress.journal stays as it was
 // Shows the pending KEPT stamp when nothing else is on screen (called from render()).
-function maybeShowPageKept(){
-  const j = state.progress && state.progress.journal;
-  if(!j || !j.keptPending) return;
-  if(state.view !== 'dashboard' && state.view !== 'journal') return;
-  if(document.querySelector('.celebrate-overlay')) return;
-  const lv = j.keptPending; j.keptPending = null; save();
-  showPageKept(lv);
-}
+function maybeShowPageKept(){}   // no KEPT page stamp: the journal is gone (Farin 2026-12-05)
 function showPageKept(level){
   if(document.querySelector('.celebrate-overlay')) return;
   hideCharTip(true);
@@ -19008,31 +19040,9 @@ function journalPageHtml(lv, closable){
     <div class="jr-grid">${journalPageSlots(lv).map(s=>journalSlotHtml(s, 'mini')).join('')}</div>
   </div>`;
 }
-function renderJournal(){
-  const cur = roadmapLevelKey();
-  const count = (state.progress.souvenirs||[]).length;
-  const openVol = state.viewParams && state.viewParams.volume;
-  const ready = readyToShineCount();
-  const readyBanner = ready ? `<button class="sh-banner" data-action="start-shuffle">
-        <span class="sparkle" style="top:8px; left:12px; color:#fff;"></span><span class="sparkle" style="bottom:10px; right:90px; left:auto; width:6px; height:6px; color:#fff; animation-delay:.7s;"></span>
-        <div><b>${L(`${ready} souvenir${ready===1?' is':'s are'} ready to shine`, `${ready} hatıra parlamaya hazır`, `${ready} یادگاری آماده درخشیدن است`, `${ready} recuerdo${ready===1?' está listo':'s están listos'} para brillar`)}</b><small>${L('A 2-minute Souvenir Shuffle','2 dakikalık bir hatıra turu','یک مرور ۲ دقیقه‌ای یادگاری‌ها','Un repaso de recuerdos de 2 minutos')}</small></div>
-        <span class="pill">${L('Start','Başla','شروع','Empezar')}</span>
-      </button>` : '';
-  return `<div class="fade-in">
-    ${sectionHead(journalName(), count ? L(count+' souvenirs collected — tap one to flip it', count+' hatıra toplandı — çevirmek için birine dokun', count+' یادگاری جمع شده — برای برگرداندن روی یکی بزن', count+' recuerdos reunidos — toca uno para darle la vuelta') : L('Finish a step on your roadmap to collect your first souvenir.','İlk hatıranı toplamak için yol haritanda bir adımı bitir.','برای جمع‌کردن اولین یادگاری، یک قدم از نقشه‌ی راهت را تمام کن.','Termina un paso de tu hoja de ruta para reunir tu primer recuerdo.'))}
-    <div class="screen" style="padding-top:0;">
-      ${journalCoverHtml()}
-      ${count ? '' : `<div class="card-flat" style="text-align:center; margin-top:14px;">${farinImg('scene-planning', 'farin-empty farin-empty-scene')}<p dir="auto" style="margin:0; font-size:14.5px; line-height:1.6; color:var(--ink-soft);">${L('Finish a card on your roadmap and your first souvenir lands here.','Yol haritandaki bir kartı bitir, ilk hatıran buraya gelsin.','یک کارت از نقشه‌ی راهت را تمام کن تا اولین یادگاری‌ات اینجا بیاید.','Termina una tarjeta de tu ruta y tu primer recuerdo llegará aquí.')}</p></div>`}
-      ${readyBanner}
-      ${journalShelfHtml(openVol)}
-      ${rrShelfHtml()}
-      ${typeof mbCertShelfHtml === 'function' ? mbCertShelfHtml() : ''}
-      ${captainShelfHtml()}
-      ${openVol && openVol !== cur ? journalPageHtml(openVol, true) : ''}
-      ${cur ? journalPageHtml(cur, false) : ''}
-    </div>
-  </div>`;
-}
+// The Journey Journal screen is gone (Farin 2026-12-05: "these reminding cards (passports) dont have a point, no need for that system").
+// Nothing opens it any more; an old link or a saved view lands on Profile, where the page reports and certificates live now.
+function renderJournal(){ state.view = 'profile'; state.viewParams = {}; return renderProfile(); }
 // Tap a souvenir: it grows to full size and flips to its meaning, with a speaker button.
 function openSouvenirModal(i){
   const sv = (state.progress.souvenirs||[])[i];
@@ -19082,21 +19092,20 @@ function roadmapAllDone(){
   const r = currentRoadmap();
   return r.length > 0 && r.every(it=>!rmRequired(it) || isRoadmapNodeDone(it));
 }
-/* Level complete ("page complete", §6): the journal page opens, the souvenirs drop
-   into their slots, the "{LEVEL} COMPLETE" stamp slams on (the app's only screen
-   shake), the companion celebrates and gains a level pin. Tap skips to the end. */
+/* Level complete ("page complete", §6): the "{LEVEL} COMPLETE" stamp slams on the page card (the app's only screen shake), the companion
+   celebrates and gains a level pin. Tap skips to the end. Since 2026-12-05 (Farin: "these reminding cards (passports) dont have a point")
+   the page card holds no souvenirs and no journal cover changes: the page's name and one line. */
 function showPageComplete(){
   if(document.querySelector('.celebrate-overlay')) return;
   hideCharTip(true);
-  const level = roadmapLevelKey();
-  journalPageCompleted(); checkPagesKept(); save();
-  const slots = journalPageSlots(level);
+  const level = roadmapLevelKey(), lvName = (level === 'A0' && typeof starterLevelName === 'function') ? starterLevelName() : level;   // the Spanish Starter page by its name
+  const slots = [];
   const el = document.createElement('div');
   el.className = 'celebrate-overlay pc-overlay';
   el.innerHTML = `<div class="pc-stack">
-    <div class="pc-page">
-      <div class="eyebrow" style="color:var(--ink-soft); text-align:center;">${esc(journalPageTitle(level))}</div>
-      <div class="pc-grid">${slots.map(s=>`<div class="pc-slot">${journalSlotHtml(Object.assign({}, s, {i:undefined, start:true}), 'tiny')}</div>`).join('')}</div>
+    <div class="pc-page pc-page-plain">
+      <div class="eyebrow" style="color:var(--ink-soft); text-align:center;">${esc(L('Page ' + lvName, lvName + ' sayfası', 'صفحه‌ی ' + lvName, 'Página ' + lvName))}</div>
+      <p class="pc-line" dir="auto">${esc(L('Every card on this page is done.','Bu sayfadaki bütün kartlar bitti.','همه‌ی کارت‌های این صفحه تمام شد.','Todas las tarjetas de esta página están hechas.'))}</p>
       <div class="pc-stamp" id="pc-stamp"><span>${esc(level)}</span><small>${L('COMPLETE','TAMAM','کامل شد','COMPLETO')}</small></div>
     </div>
     <div class="pc-char-wrap" id="pc-char"><img src="roadmap-goal-clay.png" alt=""><span class="pc-pin" id="pc-pin">${esc(level)}</span></div>
@@ -20415,17 +20424,9 @@ function renderStudentClub(){
           <span class="tile-featured-ic">${ICONS.star}</span>
         </div>
       </button>
-      <button class="tile-featured" data-action="nav" data-view="my-groups" style="background:var(--clay-orange);">
-        ${claySparkles()}
-        <div class="row between" style="align-items:flex-start;">
-          <div>
-            <div class="hero-eyebrow">${L('Speaking clubs · Thursdays','Konuşma kulüpleri · Perşembe','باشگاه‌های مکالمه · پنجشنبه‌ها','Clubes de conversación · jueves')}</div>
-            <div class="tile-featured-title">${L('My Groups','Gruplarım','گروه‌های من','Mis grupos')}</div>
-            <p style="font-size:12px; color:rgba(255,255,255,.85); margin-top:6px;">${L('Live groups for your level, goals and interests. 8 seats each.','Seviyene, hedeflerine ve ilgi alanlarına uygun canlı gruplar. Her grupta 8 kişilik yer.','گروه‌های زنده برای سطح، هدف‌ها و علاقه‌هایت. هر گروه ۸ جا.','Grupos en directo para tu nivel, tus objetivos y tus intereses. 8 plazas cada uno.')}</p>
-          </div>
-          <span class="tile-featured-ic">${ICONS.users}</span>
-        </div>
-      </button>
+      ${/* Farin 2026-12-05: "the orange box lets instead of that have our clubs straight on when they open the club secton": the speaking
+         groups (spk-block.js spkGroupsHtml: confirmed seats, a waiting request, 1-3 groups with time and seats) sit here, no tile first. */ ''}
+      ${typeof spkGroupsHtml === 'function' ? `<div class="spk-club-groups" style="margin-top:22px;">${spkGroupsHtml()}</div>` : ''}
     </div>
   </div>`;
 }
@@ -21775,7 +21776,7 @@ function renderStudioSetup(){
   return `<div class="fade-in">
     ${sectionHead(
       mode==='writing' ? L('Writing Practice','Yazma Pratiği','تمرین نوشتن', 'Práctica de escritura') : L('Speaking Practice','Konuşma Pratiği','تمرین صحبت‌کردن', 'Práctica de conversación'),
-      (mode==='writing' && pendingReflection() ? L('Your journal asks a question. Pick a difficulty and answer it in writing.','Günlüğün bir soru soruyor. Bir zorluk seç ve yazarak cevapla.','دفترت یک سؤال دارد. یک سطح انتخاب کن و نوشتاری جواب بده.','Tu diario te hace una pregunta. Elige una dificultad y respóndela por escrito.') : L('Pick a goal and a difficulty to start a round.','Bir hedef ve zorluk seç, tura başla.','یک هدف و سطح دشواری انتخاب کن و تمرین را شروع کن.', 'Elige una meta y una dificultad para empezar una ronda.'))
+      (mode==='writing' && pendingReflection() ? L('A question is waiting for you. Pick a difficulty and answer it in writing.','Seni bir soru bekliyor. Bir zorluk seç ve yazarak cevapla.','یک سؤال منتظرت است. یک سطح انتخاب کن و نوشتاری جواب بده.','Te espera una pregunta. Elige una dificultad y respóndela por escrito.') : L('Pick a goal and a difficulty to start a round.','Bir hedef ve zorluk seç, tura başla.','یک هدف و سطح دشواری انتخاب کن و تمرین را شروع کن.', 'Elige una meta y una dificultad para empezar una ronda.'))
     )}
     <div class="screen" style="padding-top:0;">
       ${(()=>{ const rf = studioReflection({mode, reflection:vp.reflection}); return rf ? studioReflectionCardHtml(rf) : ''; })()}
@@ -28801,7 +28802,7 @@ function yourTurnHtml(t){
       ${watch}
       ${yt.model ? `<div class="gx-tip" style="margin-top:12px;"><button type="button" class="icon-btn" data-action="speak-sentence" data-text="${esc(yt.model)}" style="flex:0 0 auto; background:var(--cat-gram-soft); color:var(--cat-gram); border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border:none;">${ICONS.soundOn}</button><div style="min-width:0;"><div class="gx-label" style="margin-bottom:4px;">${L('One way to say it','Söylemenin bir yolu','یک راه برای گفتنش','Una forma de decirlo')}</div><div dir="ltr" translate="no" style="font-size:14.5px; font-weight:700; line-height:1.5;">${esc(yt.model)}</div></div></div>` : ''}
       ${yt.selfCheck ? `<p dir="auto" style="margin:12px 0 0; font-size:13.5px; color:var(--ink-soft); line-height:1.5;"><b>${esc(L('Look again','Tekrar bak','دوباره نگاه کن','Mira otra vez'))}:</b> ${esc(trLine(yt.selfCheck))}</p>` : ''}
-      ${yourTurnSouvenirs(t.id).length ? `<p class="yt-saved">${ICONS.star} ${esc(L('Saved as this step’s souvenir.','Bu adımın hatırası olarak kaydedildi.','به‌عنوان یادگاری این قدم ذخیره شد.','Guardada como recuerdo de este paso.'))}</p>` : ''}
+
       <button class="btn btn-ghost" style="margin-top:10px;" data-action="yt-edit" data-id="${esc(t.id)}">${L('Change my sentence','Cümlemi değiştir','جمله‌ام را عوض کن','Cambiar mi frase')}</button>
     </div>`;
 }
@@ -29006,7 +29007,7 @@ function useItHtml(s){
       <div class="phrase-mean" dir="ltr" translate="no" style="margin-top:8px; font-style:italic; white-space:pre-line;">${esc(rec.text)}</div>
       ${chips}${usedLine}${watch}
       ${ut.model ? `<div class="gx-tip" style="margin-top:12px;"><button type="button" class="icon-btn" data-action="speak-sentence" data-text="${esc(ut.model)}" style="flex:0 0 auto; background:var(--cat-voc-soft); color:var(--cat-voc); border-radius:50%; width:30px; height:30px; display:flex; align-items:center; justify-content:center; border:none;">${ICONS.soundOn}</button><div style="min-width:0;"><div class="gx-label" style="margin-bottom:4px;">${L('One way to say it','Söylemenin bir yolu','یک راه برای گفتنش','Una forma de decirlo')}</div><div dir="ltr" translate="no" style="font-size:14.5px; font-weight:700; line-height:1.5;">${esc(ut.model)}</div></div></div>` : ''}
-      ${useItSouvenirs(s.id).length ? `<p class="yt-saved" style="color:var(--cat-voc);">${ICONS.star} ${esc(L('Saved on the back of this step’s souvenir.','Bu adımın hatırasının arkasına kaydedildi.','پشت یادگاری این قدم ذخیره شد.','Guardado en el reverso del recuerdo de este paso.'))}</p>` : ''}
+
       <button class="btn btn-ghost" style="margin-top:10px;" data-action="use-edit" data-id="${esc(s.id)}">${L('Change my sentences','Cümlelerimi değiştir','جمله‌هایم را عوض کن','Cambiar mis frases')}</button>
     </div>`;
 }
@@ -31828,7 +31829,7 @@ function renderShuffle(){
       ${gameTopHtml(title)}
       <div class="game-card tight badge-unlock-shine">
         <div class="game-result-title">${sh.mode === 'warm' ? L('Warmed up!','Isındın!','گرم شدی!','¡Calentamiento hecho!') : L('All shined up!','Hepsi parlıyor!','همه درخشیدند!','¡Todo brilla!')}</div>
-        <p class="game-result-line">${L(`${n} souvenir${n===1?'':'s'} reviewed`, `${n} hatıra tekrar edildi`, `${n} یادگاری مرور شد`, `${n} recuerdo${n===1?'':'s'} repasado${n===1?'':'s'}`)}${kept ? ' · ' + shuffleKeptLine(kept) : ''}</p>
+        <p class="game-result-line">${L(`${n} card${n===1?'':'s'} reviewed`, `${n} kart tekrar edildi`, `${n} کارت مرور شد`, `${n} tarjeta${n===1?'':'s'} repasada${n===1?'':'s'}`)}${kept ? ' · ' + shuffleKeptLine(kept) : ''}</p>
         <div class="sh-grid${sweep ? ' sh-sweep' : ''}" id="sh-grid" data-action="shuffle-sweep-skip">${sh.cards.map((c,i)=>`<div class="sh-lit" id="sh-lit-${i}">${souvenirCardHtml(c.sv, 'mini')}</div>`).join('')}</div>
         <button class="btn btn-primary game-cta" style="margin-top:14px;" data-action="back-to-roadmap">${L('Back to roadmap','Yol haritasına dön','بازگشت به نقشه‌ی راه','Volver a la hoja de ruta')}</button>
       </div>
@@ -31862,7 +31863,7 @@ function renderShuffle(){
   return `<div class="fade-in game-screen">
     ${gameTopHtml(title)}
     <div class="game-status">
-      <span class="game-status-text">${step.retry ? L('One more look','Bir kez daha','یک نگاه دیگر','Otro vistazo') : L(`Souvenir ${a} of ${b}`, `Hatıra ${a}/${b}`, `یادگاری ${a} از ${b}`, `Recuerdo ${a} de ${b}`)}</span>
+      <span class="game-status-text">${step.retry ? L('One more look','Bir kez daha','یک نگاه دیگر','Otro vistazo') : L(`Card ${a} of ${b}`, `Kart ${a}/${b}`, `کارت ${a} از ${b}`, `Tarjeta ${a} de ${b}`)}</span>
       <span class="game-status-end">${left ? `<span class="game-chip" id="sh-left">${esc(shuffleLeftLabel(left))}</span>` : ''}${quizStreakChip({streak:sh.streak, correct:sh.cards.reduce((n,c)=>n + c.first.filter(x=>x===true).length, 0)})}</span>
     </div>
     <div class="sh-stage"><div class="sh-deck" id="sh-deck">${deckGhostsHtml(Math.min(2, left), 'var(--cat-review-soft)')}${souvenirCardHtml(card.sv, 'tiny', souvenirBackHtml(card.sv))}</div></div>
@@ -32634,7 +32635,7 @@ function renderRoadmapReport(){
   const vp = state.viewParams || {}, lv = vp.lv || '';
   const rep = rrReports()[rrStageKey(lv)];
   if(!rep) return renderNotFound();
-  if(!mbHasReport() && !mbRrTeaserShow(+vp.i || 0)) return mbReportLockedHtml(rep);   // Membership: the report is Plus (2026-11-25); Free sees a teaser first (2026-12-03)
+  if(!mbHasReport() && !mbRrTeaserShow(+vp.i || 0)) return rrWithPick(mbReportLockedHtml(rep), lv);   // Membership: the report is Plus (2026-11-25); Free sees a teaser first (2026-12-03)
   const i = Math.max(0, Math.min(RR_SLIDES - 1, +vp.i || 0));
   const n = rep.n || {}, name = String((state.profile && state.profile.name) || '').trim().split(/\s+/)[0] || '';
   const archColor = ARCHETYPE_COLOR[learnerCharKey()] || 'var(--fs-orange)';
@@ -32646,7 +32647,7 @@ function renderRoadmapReport(){
   };
   let body = '';
   if(i === 0){
-    const tiles = [[rep.days, L('Days','Gün','روز','Días')], [n.cards, L('Cards','Kart','کارت','Tarjetas')], [n.gm, L('Games','Oyun','بازی','Juegos')], [n.sv, L('Souvenirs','Hatıra','یادگاری','Recuerdos')]]
+    const tiles = [[rep.days, L('Days','Gün','روز','Días')], [n.cards, L('Cards','Kart','کارت','Tarjetas')], [n.gm, L('Games','Oyun','بازی','Juegos')]]   // no Souvenirs tile (2026-12-05)
       .filter(x=>x[0] > 0).slice(0, 3);
     body = `<div class="fs-hero rr-hero">
         ${claySparkles()}
@@ -32688,17 +32689,13 @@ function renderRoadmapReport(){
           : L('A clean page! Your review will still bring a few back now and then, so they stay yours.', 'Tertemiz bir sayfa! Tekrarın yine de ara sıra birkaçını geri getirecek, böylece hep senin kalacaklar.', 'یک صفحهٔ تمیز! مرورت باز هم گاهی چندتایی را برمی‌گرداند تا برای همیشه مال تو بمانند.', '¡Una página limpia! Tu repaso aún traerá algunos de vez en cuando, para que sigan siendo tuyos.')}</div></div>`
       + (any && rrPractiseIds(rep).length ? `<button class="btn rr-soft" data-action="rr-practise">${L('Practise them now','Şimdi çalış','همین حالا تمرینشان کن','Practícalos ahora')}</button>` : '');
   } else if(i === 4){
-    const all = (state.progress && state.progress.souvenirs) || [];
-    const svs = (rep.svIds || []).map(id=>{ const k = all.findIndex(s=>s && s.level === rep.lv && s.nodeId === id); return k >= 0 ? [k, all[k]] : null; }).filter(Boolean);
-    const facts = [];
-    if(n.gold) facts.push(L(`${n.gold} golden souvenir${n.gold === 1 ? '' : 's'}`, `${n.gold} altın hatıra`, `${n.gold} یادگاری طلایی`, `${n.gold} recuerdo${n.gold === 1 ? '' : 's'} dorado${n.gold === 1 ? '' : 's'}`));
+    const facts = [];   // no souvenir cards or counts here since 2026-12-05 (the journal is gone)
     if(rep.game) facts.push(rep.gameN > 1 ? L(`Your go-to game: ${gameDisplayName(rep.game)}, played ${rep.gameN} times`, `En çok oynadığın oyun: ${gameDisplayName(rep.game)}, ${rep.gameN} kez`, `بازی محبوبت: ${gameDisplayName(rep.game)}، ${rep.gameN} بار`, `Tu juego favorito: ${gameDisplayName(rep.game)}, ${rep.gameN} veces`)
       : L(`You played ${gameDisplayName(rep.game)}`, `${gameDisplayName(rep.game)} oynadın`, `${gameDisplayName(rep.game)} بازی کردی`, `Jugaste a ${gameDisplayName(rep.game)}`));
-    if(n.sv) facts.push(L(`${n.sv} souvenir${n.sv === 1 ? '' : 's'} in your Journal`, `Günlüğünde ${n.sv} hatıra`, `${n.sv} یادگاری در دفترچه‌ات`, `${n.sv} recuerdo${n.sv === 1 ? '' : 's'} en tu diario`));
     body = head(L('Your moments','Anların','لحظه‌هایت','Tus momentos'), L('The best bits','En güzel kısımlar','بهترین تکه‌ها','Lo mejor'))
       + (rep.moment ? `<div class="rr-quote"><small>${L('A line you wrote','Senin yazdığın bir cümle','جمله‌ای که خودت نوشتی','Una frase que escribiste')}</small><p dir="auto">“${esc(rep.moment)}”</p></div>` : '')
-      + (svs.length ? `<div class="rr-svs">${svs.map(([k, sv])=>`<button class="rr-sv" data-action="open-souvenir" data-i="${k}" aria-label="${esc(svText(sv.text))}">${souvenirCardHtml(sv, 'mini')}</button>`).join('')}</div>` : '')
-      + (facts.length ? `<ul class="rr-facts">${facts.map(f=>`<li dir="auto"><i>${ICONS.star}</i><span>${esc(f)}</span></li>`).join('')}</ul>` : '');
+      + (facts.length ? `<ul class="rr-facts">${facts.map(f=>`<li dir="auto"><i>${ICONS.star}</i><span>${esc(f)}</span></li>`).join('')}</ul>` : '')
+      + (!rep.moment && !facts.length ? `<p class="rr-quiet" dir="auto">${L('You kept coming back and finished every card. That is the best moment of all.','Geri gelmeye devam ettin ve her kartı bitirdin. En güzel an bu.','هر بار برگشتی و همه‌ی کارت‌ها را تمام کردی. بهترین لحظه همین است.','Seguiste volviendo y terminaste todas las tarjetas. Ese es el mejor momento.')}</p>` : '');
   } else {
     const th = rep.next && STAGE_THEMES[rrStageKey(rep.next)], thName = th && th.theme ? (L(th.theme.en, th.theme.tr, th.theme.fa, th.theme.es) || th.theme.en) : '';
     const li = LEVEL_STAGES.indexOf(rep.lv);
@@ -32707,13 +32704,13 @@ function renderRoadmapReport(){
         <span class="fs-pill">${rep.next ? L('Next stop','Sıradaki durak','ایستگاه بعدی','Próxima parada') : L('The top','Zirve','قله','La cima')}</span>
         <h1 class="display">${esc(rep.next || rep.lv)}<span class="dot">.</span></h1>
         <p class="fs-sub" dir="auto">${esc(rep.next ? (thName ? thName : L('New words, new grammar, new games.','Yeni kelimeler, yeni dilbilgisi, yeni oyunlar.','کلمه‌های تازه، گرامر تازه، بازی‌های تازه.','Palabras nuevas, gramática nueva, juegos nuevos.'))
-          : L('You finished the whole path. Keep your souvenirs shining in the Journal.','Bütün yolu bitirdin. Hatıralarını Günlük’te parlak tut.','کل مسیر را تمام کردی. یادگاری‌هایت را در دفترچه درخشان نگه دار.','Has terminado todo el camino. Mantén tus recuerdos brillando en el diario.'))}</p>
+          : L('You finished the whole path. Your reviews keep every word fresh.','Bütün yolu bitirdin. Tekrarların her kelimeyi taze tutar.','کل مسیر را تمام کردی. مرورهایت همه‌ی کلمه‌ها را تازه نگه می‌دارند.','Has terminado todo el camino. Tus repasos mantienen frescas todas las palabras.'))}</p>
       </div>
       <div class="fs-chips rr-track">${LEVEL_STAGES.map((s, k)=>`<span class="${k <= li ? 'done' : (s === rep.next ? 'cur' : '')}">${k <= li ? ICONS.check : ''}${esc(s)}</span>`).join('')}</div>
       <p class="rr-sign" dir="auto">${esc(rep.next ? L('See you on the next page!','Bir sonraki sayfada görüşürüz!','صفحهٔ بعد می‌بینمت!','¡Nos vemos en la próxima página!') : L('So proud of you!','Seninle gurur duyuyorum!','به تو افتخار می‌کنم!','¡Qué orgullo!'))} <b>Farin</b></p>`;
   }
   queueFx(rrBindDom);
-  if(!mbHasReport()) return mbRrTeaserHtml(rep, i, body);   // Free: the teaser's 3 steps (membership, 2026-12-03)
+  if(!mbHasReport()) return rrWithPick(mbRrTeaserHtml(rep, i, body), lv);   // Free: the teaser's 3 steps (membership, 2026-12-03)
   const last = i === RR_SLIDES - 1;
   const cta = last ? ((vp.fresh && rep.next) ? L(`Start ${rep.next}`, `${rep.next} başlasın`, `${rep.next} را شروع کن`, `Empezar ${rep.next}`) : L('Done','Tamam','تمام','Listo')) : L('Next','Devam','بعدی','Siguiente');
   return `<div class="fs-scr rr" data-rr="${i}">
@@ -32721,6 +32718,7 @@ function renderRoadmapReport(){
       <div class="rr-segs" role="progressbar" aria-valuemin="1" aria-valuemax="${RR_SLIDES}" aria-valuenow="${i + 1}">${Array.from({length:RR_SLIDES}, (_, k)=>`<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
       <button class="icon-btn rr-x" data-action="rr-close" aria-label="${L('Close','Kapat','بستن','Cerrar')}">✕</button>
     </div>
+    ${rrPickHtml(lv)}
     <div class="rr-stage" id="rr-stage">${body}</div>
     <div class="rr-bar">
       ${i > 0 ? `<button class="btn btn-ghost rr-prev" data-action="rr-go" data-i="${i - 1}" aria-label="${L('Back','Geri','برگشت','Atrás')}">${ICONS.back}</button>` : ''}
@@ -33229,6 +33227,7 @@ const screens = {
   'privacy-policy': renderPrivacyPolicy,
   'dashboard': renderDashboard,
   'journal': renderJournal,
+  'report-wait': renderReportWait,
   'diag-intro-review': renderDiagReview,
   'session-prep': ()=>renderSessionPrep(state.viewParams.idx),
   'review-home': renderReviewHome,
@@ -35233,7 +35232,14 @@ const HANDLERS = {
     const lv = el && el.dataset && el.dataset.level;
     if(!lv || !rrEnsure(lv)) return;
     save();
-    go('roadmap-report', {lv, i:0});
+    if(state.view === 'roadmap-report'){ state.viewParams = {lv, i:0, pick:1}; render(); window.scrollTo(0, 0); return; }   // a page chip on the report screen: same place in the history (2026-12-05)
+    go('roadmap-report', {lv, i:0, pick:1});
+  },
+  // Profile › Page reports (2026-12-05): straight to the latest finished page's report, else the waiting screen.
+  'pf-report'(){
+    const lvs = rrLevelsAvailable();
+    for(let k = lvs.length - 1; k >= 0; k--){ if(rrEnsure(lvs[k])){ save(); go('roadmap-report', {lv:lvs[k], i:0, pick:1}); return; } }
+    go('report-wait');
   },
   'rr-practise'(){
     const rep = rrReports()[rrStageKey((state.viewParams || {}).lv)];
@@ -38310,13 +38316,13 @@ function spkPendingBoxHtml(id){
 }
 
 /* ---------- screens ---------- */
-function renderMyGroups(){
+// The groups part of My Groups: the confirmed seats, a waiting request, then 1-3 groups for this learner. Also the Student Club screen's
+// own body (Farin 2026-12-05: "the orange box lets instead of that have our clubs straight on when they open the club secton").
+function spkGroupsHtml(){
   queueFx(spkRefresh);
   const mine = spkMine().filter(b=>b.live), pend = spkPendingChat(), list = spkMatches().slice();
   mine.slice().reverse().forEach(b=>{ if(!list.some(m=>m.g.id === b.g.id)) list.unshift({g:b.g, s:0, why:[]}); });
-  return `<div class="fade-in spk-scr">
-    ${sectionHead(L('My Groups','Gruplarım','گروه‌های من','Mis grupos'), L('Speaking clubs picked for your level, goals and interests.','Seviyene, hedeflerine ve ilgi alanlarına göre seçilmiş konuşma kulüpleri.','باشگاه‌های مکالمه‌ای که برای سطح، هدف‌ها و علاقه‌هایت انتخاب شده‌اند.','Clubes de conversación elegidos para tu nivel, tus objetivos y tus intereses.'))}
-    <div class="screen" style="padding-top:0;">
+  return `<div class="spk-groups">
       ${mine.map(spkBookedBoxHtml).join('')}
       ${pend ? spkPendingBoxHtml(pend) : ''}
       <div class="spk-eb">${esc(L('Every Thursday','Her perşembe','هر پنجشنبه','Cada jueves') + ' · ' + spkZoneWord())}</div>
@@ -38325,6 +38331,13 @@ function renderMyGroups(){
       <p class="spk-note">${spkGuided() ? esc(L('Each group has 8 seats and meets for one hour. Your seats are free with Guided; Farin confirms them in Messages.','Her grupta 8 kişilik yer var ve her oturum bir saat sürer. Yerlerin Guided paketinle ücretsiz; Farin onları Mesajlar\'da onaylar.','هر گروه ۸ جا دارد و هر جلسه یک ساعت است. جاهایت با پکیج Guided رایگان است؛ فرین آن‌ها را در پیام‌ها قطعی می‌کند.','Cada grupo tiene 8 plazas y dura una hora. Tus plazas son gratis con Guided; Farin las confirma en Mensajes.'))
         : spkPlusFree() ? esc(L('Each group has 8 seats and meets for one hour. One seat this month is free with your Plus; Farin confirms your seats in Messages.','Her grupta 8 kişilik yer var ve her oturum bir saat sürer. Bu ay bir yerin Plus üyeliğinle ücretsiz; Farin yerlerini Mesajlar\'da onaylar.','هر گروه ۸ جا دارد و هر جلسه یک ساعت است. این ماه یک جایت با Plus رایگان است؛ فرین جاهایت را در پیام‌ها قطعی می‌کند.','Cada grupo tiene 8 plazas y dura una hora. Este mes una plaza es gratis con tu Plus; Farin confirma tus plazas en Mensajes.'))
         : esc(L('Each group has 8 seats and meets for one hour. A seat is yours once Farin confirms your payment.','Her grupta 8 kişilik yer var ve her oturum bir saat sürer. Farin ödemeni onayladığında yer senindir.','هر گروه ۸ جا دارد و هر جلسه یک ساعت است. وقتی فرین پرداختت را تأیید کند، جا مال توست.','Cada grupo tiene 8 plazas y dura una hora. La plaza es tuya cuando Farin confirma tu pago.'))}</p>
+  </div>`;
+}
+function renderMyGroups(){
+  return `<div class="fade-in spk-scr">
+    ${sectionHead(L('My Groups','Gruplarım','گروه‌های من','Mis grupos'), L('Speaking clubs picked for your level, goals and interests.','Seviyene, hedeflerine ve ilgi alanlarına göre seçilmiş konuşma kulüpleri.','باشگاه‌های مکالمه‌ای که برای سطح، هدف‌ها و علاقه‌هایت انتخاب شده‌اند.','Clubes de conversación elegidos para tu nivel, tus objetivos y tus intereses.'))}
+    <div class="screen" style="padding-top:0;">
+      ${spkGroupsHtml()}
     </div>
   </div>`;
 }
@@ -38601,7 +38614,7 @@ function spkRefresh(){
    (spkNextDate). For screens that stay open, a minute tick redraws a club screen, Home's promo lines or admin › Speaking clubs as
    soon as a session has started (the next Thursday moved on), club screens read the seats again every minute, and coming back to the
    app does both at once. Admin writes drop bookings that ended more than 4 weeks ago (adminSpkWrite). */
-const SPK_VIEWS = {'my-groups':1, 'spk-group':1, 'spk-pay':1, 'spk-invite':1};
+const SPK_VIEWS = {'my-groups':1, 'spk-group':1, 'spk-pay':1, 'spk-invite':1, 'student-club':1};   // student-club: the groups list sits there too (2026-12-05)
 function spkDatesNow(){ return SPK_GROUPS.map(g=>spkNextDate(g)).join(','); }
 let spkDateSig = spkDatesNow();
 function spkTick(force){

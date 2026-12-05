@@ -50210,7 +50210,9 @@ function deleteAdminStudent(code, course){
    - The IELTS writing review is Guided only (like DELE). Kept by a Plus membership paid before MB_REVIEW_GUIDED_FROM (until the end of
      that period) and by an old per-course password.
    Free learners meet Plus at three moments only: the end of a course's free lesson, the locked report, the end of a level (the locked
-   certificate). No lock icons on the roadmap, no labels on cards. The Bazaar app shows none of the buy buttons. */
+   certificate). No lock icons on the roadmap, no labels on cards. The Bazaar app shows none of the buy buttons.
+   Shorter cards (Farin 2026-12-05): Plus / Guided cards have no blurb line and no course names, only the short bullets (mbFeatures); a
+   tap on a package goes straight to step 2 "Billing" (step 1 "Package" shown as done), then step 3 "Pay". */
 const MB_PRICES = {   // [regular, 48-hour intro price]; Iran in toman (never rial)
   tr:{plus:{month:[319, 249], year:[2290, 1790]}, guided:{month:[3190, 2490], year:[28900, 22410]}},
   ir:{plus:{month:[629000, 499000], year:[5690000, 4499000]}, guided:{month:[2490000, 1990000], year:[22490000, 17910000]}}
@@ -50469,27 +50471,26 @@ function mbTopHtml(){
 
 /* ---------- what each package includes ---------- */
 function mbLiveCourses(){ try{ return COURSES.filter(c=>!c.hidden && c.status === 'live' && courseHasContent(c.id)); }catch(e){ return []; } }
+// Farin 2026-12-05: short bullets, no course count or names ("just saying access to all premium courses"), "a full report of your
+// progress", "a certification for each level"; Guided: "2 sessions of private coaching", seats in the Student Club sessions (not "free"),
+// private homework and checking, direct contact with a tutor. The exam writing review stays Guided in the logic (mbReviewOk), it is
+// just not a bullet any more.
 function mbFeatures(plan){
-  const n = mbLiveCourses().length;
   if(plan === 'free') return [
     CL('Personal level test and roadmap','Kişisel seviye testi ve yol haritası','تعیین سطح و نقشه‌ی راه شخصی','Prueba de nivel y hoja de ruta personal'),
     CL('All learning goals','Bütün öğrenme hedefleri','همه‌ی هدف‌های یادگیری','Todos los objetivos de aprendizaje'),
     CL('Games, lessons, exercises and practice','Oyunlar, dersler, alıştırmalar ve pratik','بازی‌ها، درس‌ها، تمرین‌ها و پرکتیس','Juegos, lecciones, ejercicios y práctica'),
     CL('The first lesson of every premium course','Her premium kursun ilk dersi','درس اول همه‌ی دوره‌های ویژه','La primera lección de cada curso premium')];
-  const plus = [
-    n ? CL('All premium courses (' + n + ')','Bütün premium kurslar (' + n + ')','همه‌ی دوره‌های ویژه (' + mbFa(n) + ' دوره)','Todos los cursos premium (' + n + ')')
-      : CL('Every premium course, as each one opens','Her premium kurs, açıldıkça','همه‌ی دوره‌های ویژه، هر کدام که منتشر شود','Todos los cursos premium, a medida que se abran')]   // the Spanish app has none live yet
+  const plus = [CL('Access to all premium courses','Bütün premium kurslara erişim','دسترسی به همه‌ی دوره‌های ویژه','Acceso a todos los cursos premium')]
     .concat(mbClubsOn() ? [CL('1 free speaking club seat a month (Thursdays)','Ayda 1 ücretsiz konuşma kulübü yeri (perşembe)','ماهی ۱ جای رایگان در باشگاه مکالمه‌ی پنجشنبه','1 plaza gratis al mes en los clubs de conversación de los jueves')] : [])   // 2026-12-03
-    .concat([CL('A page report each time you finish a roadmap page','Her yol haritası sayfasını bitirince sayfa karnen','کارنامه‌ی صفحه، هر بار که یک صفحه‌ی نقشه‌ی راه را تمام می‌کنی','Un informe cada vez que terminas una página de tu hoja de ruta'),
-    CL('A certificate each time you finish a level','Her seviyeyi bitirdiğinde bir sertifika','یک گواهی، هر بار که یک سطح را تمام می‌کنی','Un certificado cada vez que terminas un nivel')]);   // 2026-12-03
+    .concat([CL('A full report of your progress','İlerlemenin tam karnesi','کارنامه‌ی کامل پیشرفتت','Un informe completo de tu progreso'),
+    CL('A certificate for each level','Her seviye için bir sertifika','یک گواهی برای هر سطح','Un certificado por cada nivel')]);
   if(plan === 'plus') return plus;
-  return [
-    CL('2 one-to-one coaching sessions a month, on your learning path','Ayda 2 birebir koçluk seansı, öğrenme yoluna göre','ماهی ۲ جلسه‌ی کوچینگ خصوصی، بر اساس مسیر یادگیری‌ات','2 sesiones de coaching individuales al mes, sobre tu camino de aprendizaje'),
-  ].concat(mbClubsOn() ? [CL('Thursday speaking clubs, free','Perşembe konuşma kulüpleri ücretsiz','باشگاه‌های مکالمه‌ی پنجشنبه، رایگان','Clubs de conversación de los jueves, gratis')] : []).concat([
-    CL('Homework made for you','Sana özel ödevler','تکلیف‌هایی که مخصوص تو طراحی می‌شوند','Deberes hechos para ti'),
-    CL('Your teacher checks your homework and gives you feedback','Öğretmenin ödevlerini kontrol edip geri bildirim verir','معلمت تکلیف‌هایت را بررسی می‌کند و بازخورد می‌دهد','Tu profesor revisa tus deberes y te da feedback')]).concat(mbReviewExam() ? [
-    CL('Farin reviews your ' + mbReviewExam() + ' writing','Farin ' + mbReviewExam() + ' yazılarını inceler','فرین نوشته‌های ' + mbReviewExam() + ' تو را بررسی می‌کند','Farin revisa tus textos del ' + mbReviewExam())] : []).concat([   // 2026-12-03: the exam course's writing review is Guided
-    CL('Message your teacher on WhatsApp','Öğretmenine WhatsApp\'tan yaz','در واتس‌اپ به معلمت پیام بده','Escribe a tu profesor por WhatsApp')]);
+  // the Student Club = the club screen's own name in the app (view 'student-club')
+  return [CL('2 private coaching sessions a month','Ayda 2 özel koçluk seansı','ماهی ۲ جلسه‌ی کوچینگ خصوصی','2 sesiones de coaching privadas al mes')]
+    .concat(mbClubsOn() ? [CL('Seats in Student Club sessions','Öğrenci Kulübü oturumlarında yer','جا در جلسه‌های باشگاه دانش‌آموزان','Plazas en las sesiones del Club de estudiantes')] : [])
+    .concat([CL('Private homework and checking','Sana özel ödevler ve ödev kontrolü','تکلیف خصوصی و بررسی آن','Deberes personalizados y su corrección'),
+    CL('Direct contact with a tutor','Bir eğitmenle doğrudan iletişim','ارتباط مستقیم با یک معلم','Contacto directo con un tutor')]);
 }
 // Thursday speaking clubs (farin-c7's SPK block, EN v36): a separate buy for Free / Plus, free for Guided (Farin 2026-11-25:
 // "the speaking club is seperaated but guided package have those for free"). Shown only where the app has them.
@@ -50567,14 +50568,14 @@ function renderMembership(){
     else btn = `<button class="cu-btn ${pl === 'plus' ? 'cu-orange' : 'cu-purple'} mb-btn" data-action="mb-buy" data-plan="${pl}" data-period="${period}">${CL('Choose ' + mbPlanName(pl), mbPlanName(pl) + '\'u seç', 'انتخاب ' + mbPlanName(pl), 'Elegir ' + mbPlanName(pl))} →</button>`;
     // A Plus / Guided card the learner can choose opens the next step wherever it is tapped, not only on its button (Farin 2026-12-01).
     const tap = !bz && pl !== 'free' && !cur && !(pl === 'plus' && plan === 'guided') ? ` data-action="mb-buy" data-plan="${pl}" data-period="${period}"` : '';
+    // Plus / Guided: no blurb line and no list of course names under the bullets (Farin 2026-12-05: "you have already said them in bullets").
     return `<article class="mb-plan mb-plan-${pl}${cur ? ' is-cur' : ''}${tap ? ' is-tap' : ''}"${tap}>
       <div class="mb-plan-top">${mbTagHtml(pl)}${cur ? `<span class="mb-you">${CL('Your plan','Senin planın','پلن فعلی تو','Tu plan')}</span>` : ''}</div>
       <h3 class="display">${mbPlanName(pl)}<span class="dot">.</span></h3>
-      <p class="mb-blurb" dir="auto">${esc(mbBlurb(pl))}</p>
+      ${pl === 'free' ? `<p class="mb-blurb" dir="auto">${esc(mbBlurb(pl))}</p>` : ''}
       ${pl === 'free' ? '' : prices ? mbPriceHtml(pl, period, zone) : ''}
       ${pl !== 'free' ? `<p class="mb-every">${esc(mbEverythingIn(pl))}</p>` : ''}
       ${mbFeatListHtml(pl)}
-      ${pl === 'plus' && mbLiveCourses().length ? `<p class="mb-courses" dir="auto">${esc(mbLiveCourses().map(c=>courseHeroTitleParts(c)[1] && courseHeroTitleParts(c)[0] ? courseHeroTitleParts(c)[0] : cl(c.title)).join(' · '))}</p>` : ''}
       ${btn || !bz ? `<div class="mb-plan-btns">${btn}</div>` : ''}
     </article>`;
   };
@@ -50706,9 +50707,12 @@ function mbStepsHtml(step){
   const names = [CL('Package','Paket','پکیج','Paquete'), CL('Billing','Ödeme dönemi','دوره‌ی پرداخت','Facturación'), CL('Pay','Ödeme','پرداخت','Pago')];
   return `<ol class="mb-steps">${names.map((n, k)=>`<li class="${k < i ? 'done' : k === i ? 'cur' : ''}"><i>${k < i ? ICONS.check : (LANG === 'fa' ? mbFa(k + 1) : k + 1)}</i><span>${esc(n)}</span></li>`).join('')}</ol>`;
 }
+// Every way in (a package card or its button, Get Plus, Renew, a pop-up, Try again) opens step 2 "Billing", with step 1 "Package" shown as
+// done (Farin 2026-12-05: "when the user clicks on the package dont explain all these again go to step 2 and then step 3"). The 'plan' step
+// below stays only for an old saved screen; nothing opens it any more.
 function renderMbBuy(){
   const vp = state.viewParams || {}, plan = vp.plan === 'guided' ? 'guided' : 'plus', period = vp.period === 'year' ? 'year' : 'month', zone = mbZone();
-  let step = vp.step || 'plan';
+  let step = vp.step || 'period';
   if(mbBazaar() || !(state.profile && state.profile.completedDiagnostic)) return renderMembership();   // Bazaar app: no buying steps
   if(step === 'pay' && !(vp.id && mbPays()[vp.id])){ const d = mbDraftFor(plan, period); if(d) vp.id = d; else step = 'period'; }
   const head = `<div class="cp-head"><button class="cp-back" data-action="back">${LANG === 'fa' ? '›' : '‹'} ${CL('Back','Geri','برگشت','Atrás')}</button></div>`;
@@ -51200,7 +51204,7 @@ Object.assign(HANDLERS, {
     const plan = el.dataset.plan === 'guided' ? 'guided' : 'plus', period = el.dataset.period === 'year' ? 'year' : 'month';
     if(mbBazaar()){ go('membership', {}); return; }   // Bazaar app: never the buying steps (no button leads here; a safety net)
     if(el.dataset.step === 'pay'){ HANDLERS['mb-step']({dataset:{step:'pay'}}, null, {plan, period}); return; }
-    go('mb-buy', {plan, period, step:'plan'});
+    go('mb-buy', {plan, period, step:'period'});   // straight to Billing: the package was chosen with this tap (Farin 2026-12-05)
   },
   'mb-period'(el){
     const per = el.dataset.period === 'year' ? 'year' : 'month';

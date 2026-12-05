@@ -4790,7 +4790,7 @@
   try{ saved = JSON.parse(localStorage.getItem('farinSpanishApp.v1') || 'null'); if(saved && T[saved.lang]) lang = saved.lang; }catch(e){}
   // FE in the learner's goal outfit, as learnerCharKey() picks it (FE_GOAL; 'everyday' when there is no goal)
   var ch = saved && saved.profile && saved.profile.motivationTag;
-  document.getElementById('fe-boot-char').src = 'art/fe/fe-' + {career:'l-laptop', everyday:'p-mug', exam:'l-books', immigration:'t-binoculars', travel:'t-explorer'}[/^(career|everyday|exam|immigration|travel)$/.test(ch || '') ? ch : 'everyday'] + '.webp';
+  document.getElementById('fe-boot-char').src = 'art/fe/fe-' + {career:'l-laptop', everyday:'p-mug', exam:'l-books', immigration:'t-binoculars', travel:'p-walk'}[/^(career|everyday|exam|immigration|travel)$/.test(ch || '') ? ch : 'everyday'] + '.webp';
   if(!lang){ var q = /[?&]lang=(tr|en|fa|es)\b/.exec(location.search); if(q) lang = q[1]; }
   if(!lang){ var nav = String(navigator.language || '').slice(0, 2).toLowerCase(); lang = T[nav] ? nav : 'tr'; }
   var t = T[lang], $ = function(id){ return document.getElementById(id); };
@@ -16174,7 +16174,7 @@ const FE_ART = 'art/fe/fe-';
 // Home bubble avatar, the roadmap's "You're here" circle, lesson / course results and hints (never in game screens), the Portfolio
 // cover, one Roadmap Report slide, the phone-notification pictures. Everywhere else he is gone (no other character in his place).
 const FE_SET = new Set(['p-hooray', 'p-cheer', 'm-trophy', 'm-medal', 'm-heart', 'p-idea', 'p-mug', 'p-walk', 'p-read', 'l-books', 'l-laptop', 't-explorer', 't-binoculars', 'l-teacher']);
-const FE_GOAL = {career:'l-laptop', everyday:'p-mug', exam:'l-books', immigration:'t-binoculars', travel:'t-explorer'};
+const FE_GOAL = {career:'l-laptop', everyday:'p-mug', exam:'l-books', immigration:'t-binoculars', travel:'p-walk'};   // travel was t-explorer (the suitcase) until 2026-12-05, Farin: blurry, change it everywhere
 // The old drawn-Farin pose names the remaining places still use: hints, results, the hello. Any other name = no picture.
 const FE_FOR_FARIN = {'mood-thinking':'p-idea', 'face-laugh':'p-cheer', 'face-proud':'m-medal', 'face-content':'m-heart', 'body-front':'p-hooray'};
 function feSrc(p){ return FE_ART + (FE_SET.has(p) ? p : 'p-hooray') + '.webp'; }
@@ -18134,9 +18134,9 @@ function renderReviewHome(){
   </div>`;
 }
 /* Profile FE (Farin 2026-11-26: "in profile put a FE character too. use special the ones or travel and adventure ones"): FE from the new
-   art (his 11-21 white sheet) on the character card: the king and the wizard, the traveller with his suitcase and the one with binoculars,
+   art (his 11-21 white sheet) on the character card: the king and the wizard, the traveller walking with his backpack and the one with binoculars,
    a new one each day (the same all day, the phone's date). */
-const PROFILE_FE = ['w-king', 't-explorer', 'w-wizard', 't-binoculars'];
+const PROFILE_FE = ['w-king', 'p-walk', 'w-wizard', 't-binoculars'];   // p-walk replaced the suitcase FE (t-explorer) 2026-12-05
 function profileFeSrc(d){
   const t = d || new Date(), day = Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400000);
   return FE_ART + PROFILE_FE[day % PROFILE_FE.length] + '.webp';

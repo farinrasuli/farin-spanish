@@ -2196,6 +2196,24 @@
   .src-tbl th[scope="row"], .src-tbl thead th:first-child{text-align:start; white-space:normal; min-width:118px;}
   .src-tbl tfoot th, .src-tbl tfoot td{font-weight:900; border-bottom:0; color:var(--ink);}
   .src-tbl td small{display:block; font-size:10.5px; font-weight:700; color:var(--ink-faint);}
+  /* P7 (2026-12-05): Insights › First weeks + Home's Members tile */
+  .fw-tbl{min-width:0; font-size:12.5px;}
+  .fw-tbl th, .fw-tbl td{padding:8px 4px;}
+  .fw-tbl th[scope="row"], .fw-tbl thead th:first-child{min-width:0; width:27%;}
+  .fw-tbl td b{font-size:13.5px;}
+  .fw-nm{font-size:11.5px; font-weight:700; color:var(--ink-faint); white-space:normal;}
+  .fw-tbl td[colspan]{text-align:center;}
+  .ap-goal{all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-direction:column; gap:8px; width:calc(100% - 20px); margin:12px 10px 0; padding:12px 14px; border-radius:16px; background:var(--bg-elevated); border:1px solid var(--border-soft); box-shadow:var(--shadow);}
+  .ap-goal:hover{border-color:var(--border);}
+  .ap-goal:focus-visible{outline:2px solid var(--fs-purple); outline-offset:2px;}
+  .ap-goal-t{display:flex; align-items:baseline; gap:6px 10px; flex-wrap:wrap; min-width:0;}
+  .ap-goal-t > span{font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-faint);}
+  .ap-goal-t b{font-size:20px; line-height:1.2; color:var(--ink); font-variant-numeric:tabular-nums;}
+  .ap-goal-t b small{font-family:'Nunito',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:13px; font-weight:700; color:var(--ink-soft);}
+  .ap-goal-t > small{margin-inline-start:auto; font-size:12px; font-weight:700; color:var(--ink-soft);}
+  .ap-goal-bar{display:block; height:8px; border-radius:999px; background:var(--bg-sunken); overflow:hidden;}
+  .ap-goal-bar i{display:block; height:100%; background:var(--fs-purple); border-radius:999px;}
+  @media (min-width:600px){ .ap .fs-stats + .ap-goal{margin-inline-end:156px; width:calc(100% - 166px);} }
   .src-ch{all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:800; color:var(--ink); line-height:1.25;}
   button.src-ch{cursor:pointer;}
   .src-ch i{flex:none; width:10px; height:10px; border-radius:50%; background:var(--c);}
@@ -5100,10 +5118,15 @@
   // first screen used to wait forever (its busy flag stayed on, so tapping again did nothing); now it shows its "network" message.
   // Writes keep no limit, so a slow save is never cut off.
   var READ_TIMEOUT_MS = 30000;
-  function req(method, url, headers, body){
+  // keepalive (P7, 2026-12-05): the backup sent as the page goes hidden may outlive a closing page, but browsers refuse a keepalive body
+  // over 64 KB, so it is asked for only under KEEPALIVE_MAX bytes; a bigger backup goes as a normal request.
+  var KEEPALIVE_MAX = 60000;
+  function bodyBytes(t){ try{ return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(t).length : t.length * 3; }catch(e){ return Infinity; } }
+  function req(method, url, headers, body, keep){
     var ctl = (method === 'GET' && typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer = ctl ? setTimeout(function(){ ctl.abort(); }, READ_TIMEOUT_MS) : null;
     var init = {method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined};
+    if(keep && init.body && bodyBytes(init.body) < KEEPALIVE_MAX) init.keepalive = true;
     if(ctl) init.signal = ctl.signal;
     return fetch(url, init)
       .then(function(resp){ clearTimeout(timer); return resp; }, function(err){ clearTimeout(timer); throw (ctl && ctl.signal.aborted) ? new Error('Network timeout') : err; })
@@ -5141,7 +5164,7 @@
     var url = self.url + (qs ? '?' + qs : '');
     return authHeaders().then(function(h){
       h = Object.assign({'Content-Type': 'application/json'}, h);
-      return req('PATCH', url, h, {fields: encodeFields(data)});
+      return req('PATCH', url, h, {fields: encodeFields(data)}, !!(opts && opts.keepalive));
     }).then(function(json){ return {updateTime: (json && json.updateTime) || ''}; });   // the server time of the write (membership offer clock, 2026-11-25)
   };
   DocRef.prototype.update = function(data){
@@ -11329,6 +11352,7 @@ function srcNow(){
     const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
     o.plat = o.ref && o.ref.indexOf('android-app://' + SRC_TWA) === 0 ? 'android-app' : standalone ? 'installed' : 'browser';
     o.os = deviceInfo().os;
+    const ib = p7InApp(); if(ib) o.ib = ib;   // P7: opened inside Instagram / Facebook / Telegram
   }catch(e){}
   return o;
 }
@@ -11578,20 +11602,37 @@ function generateRecoveryCode(){
 let cloudSyncTimer = null;
 function syncToCloud(){
   if(cloudSyncTimer) clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = setTimeout(()=>{
-    try{
-      const code = state.profile.recoveryCode;
-      if(!code || typeof firebase === 'undefined') return;
-      // Never back up a half-finished "Redo my diagnostic" (roadmap cleared,
-      // completedDiagnostic false): it used to overwrite the cloud copy, so
-      // the next login came back with no roadmap.
-      if(!state.profile.completedDiagnostic) return;
-      firebase.firestore().collection('progress').doc(code).set({
-        app: 'es', profile: state.profile, progress: state.progress, roadmap: state.roadmap || null, savedAt: Date.now()
-      }).catch(()=>{});
-    }catch(e){}
-  }, 1500);
+  cloudSyncTimer = setTimeout(()=>cloudBackup(false), 1500);
 }
+// The backup itself: syncToCloud's timer, or at once when the page goes hidden with one still waiting (cloudBackupOnHide).
+function cloudBackup(hiding){
+  cloudSyncTimer = null;
+  try{
+    const code = state.profile.recoveryCode;
+    if(!code || typeof firebase === 'undefined') return;
+    // Never back up a half-finished "Redo my diagnostic" (roadmap cleared,
+    // completedDiagnostic false): it used to overwrite the cloud copy, so
+    // the next login came back with no roadmap.
+    if(!state.profile.completedDiagnostic) return;
+    const ref = firebase.firestore().collection('progress').doc(code), data = {
+      app: 'es', profile: state.profile, progress: state.progress, roadmap: state.roadmap || null, savedAt: Date.now()
+    };
+    // keepalive asked for when hiding (the REST client uses it only under ~60 KB); a browser that refuses it gets a normal fetch at once
+    ref.set(data, hiding ? {keepalive: true} : undefined).catch(()=>hiding ? ref.set(data) : null).catch(()=>{});
+  }catch(e){}
+}
+/* P7 (2026-12-05): a backup waiting in syncToCloud's 1.5 s timer was lost when the learner left right after a card (a phone freezes or
+   closes a hidden page before the timer fires), so the cloud missed what they had just done. When the page goes hidden, a waiting backup
+   is sent at once with a normal fetch, and keepalive (the request outlives a closing page) only when its body is under about 60 KB, the
+   browser's keepalive limit being 64 KB (the REST client checks: DocRef.set(data, {keepalive})). Nothing waiting = nothing sent, so going
+   away never writes a stale device's account over a newer cloud copy. The pagehide handler that stops the mic is separate and unchanged.
+   When the page is shown again (a tab left open since yesterday), today's day number goes into the first-weeks record (p7Open). */
+function cloudBackupOnHide(){ if(cloudSyncTimer){ clearTimeout(cloudSyncTimer); cloudBackup(true); } }
+document.addEventListener('visibilitychange', ()=>{
+  if(location.hash === '#admin') return;
+  if(document.visibilityState === 'hidden'){ cloudBackupOnHide(); return; }
+  try{ if(state.profile && state.profile.completedDiagnostic && p7Open()) save(); }catch(e){}
+});
 /* ---------- Name + password login (2026-10-01) ----------
    Learners pick a password next to their name in onboarding, so they can get
    back into their account with name + password instead of the recovery code
@@ -12139,6 +12180,54 @@ function deviceInfo(){
   }catch(e){}
   return {os, mode};
 }
+/* P7 · first weeks (Farin 2026-12-05: "the activities of the users should get started to record"; Claude/specs/growth-plan-2026-12-05,
+   Claude/tools/p7-activity/patch-p7.mjs). Kept in the learner's own progress doc (profile.activity). The record starts at a first sign-up
+   (p7Begin) on this version of the app; older accounts get none of it (nothing is filled in backwards) and admin shows them as "not measured".
+     d0  the base date: the learner's local joining day, 'YYYY-MM-DD', stored once
+     dl  the day numbers on which the app was opened (a page load, or the page shown again), first 60 days only (0-59)
+     dd  the day numbers with a finished learning activity: markActivity() without {noStreak:true} (the streak spec's list: a message to Farin,
+         a receipt, opening a report, the level offer, a skipped game or stage check, a review with nothing due, writing sent to Farin, a check
+         inside a lesson). No 60-day cap: the latest 400 are kept (the streak calendar reads them)
+     fd  the time (ms) the first learning activity was finished
+     ib  the in-app browser the app was first opened in, from the user agent: 'instagram' | 'facebook' | 'telegram' | '' (none)
+   Day numbers (the same as the streak's): dn(iso) = days from d0 to that local calendar day, todayISO() on the learner's phone, midnight to
+   midnight; a card finished at 00:02 counts for the new day. Day 0 = the joining day.
+   profile.notif.res (every account, from now on): the last answer to the notifications question (notifRes). */
+const P7_DL_DAYS = 60, P7_DD_KEEP = 400;
+function dn(iso){ const a = state.profile && state.profile.activity; return a && a.d0 ? daysBetweenISO(a.d0, iso) : -1; }
+// d0 once: the local date of joinedAt, else of activity.first, else today (the streak's migration calls it for every account)
+function p7EnsureD0(){ const p = state.profile, a = p.activity || (p.activity = {}); if(!a.d0) a.d0 = localDateStr(new Date(Number(p.joinedAt) || Number(a.first) || Date.now())); return a.d0; }
+function p7InApp(){
+  try{
+    const ua = navigator.userAgent || '';
+    if(/Instagram/i.test(ua)) return 'instagram';
+    if(/FBAN|FBAV|FB_IAB|FBIOS|FB4A|\bFBSV/.test(ua)) return 'facebook';
+    if(/Telegram/i.test(ua) || window.TelegramWebviewProxy || window.TelegramWebview) return 'telegram';
+  }catch(e){}
+  return '';
+}
+// A first sign-up (Go!): the record starts on day 0, with the in-app browser of this app's first open (srcNow keeps it on the device).
+function p7Begin(p){
+  const a = p.activity = Object.assign({}, p.activity);
+  if(Array.isArray(a.dl)) return;
+  let ib = '';
+  try{ const r = srcRead(SRC_KEY + '.' + ONB_APP.self); ib = r && typeof r.ib === 'string' ? r.ib : p7InApp(); }catch(e){ ib = p7InApp(); }
+  a.d0 = localDateStr(new Date(Number(p.joinedAt) || Date.now())); a.dl = [0]; a.ib = ib;
+}
+// An open, or the page shown again (a tab left open since yesterday): today into dl. True on a new day.
+function p7Open(){
+  const a = state.profile && state.profile.activity, t = dn(todayISO());
+  if(!a || !Array.isArray(a.dl) || !(t >= 0 && t < P7_DL_DAYS) || a.dl.indexOf(t) >= 0) return false;
+  a.dl.push(t); a.dl.sort((x, y)=>x - y); return true;
+}
+// A finished learning activity on day t: fd once (a measured account), t into dd (dd also grows once the streak has made it for an older account).
+function p7RecordFinished(t){
+  const a = state.profile && state.profile.activity;
+  if(!a || !(t >= 0) || !(Array.isArray(a.dl) || Array.isArray(a.dd))) return;
+  if(Array.isArray(a.dl) && !a.fd) a.fd = Date.now();
+  if(!Array.isArray(a.dd)) a.dd = [];
+  if(a.dd.indexOf(t) < 0){ a.dd.push(t); a.dd.sort((x, y)=>x - y); if(a.dd.length > P7_DD_KEEP) a.dd = a.dd.slice(-P7_DD_KEEP); }
+}
 function trackAppOpen(){
   try{
     const now = Date.now(), today = todayISO(), dev = deviceInfo();
@@ -12148,14 +12237,20 @@ function trackAppOpen(){
     if(a.lastDay !== today){ a.days = (a.days || 0) + 1; a.lastDay = today; }
     a.last = now; a.os = dev.os; a.mode = dev.mode; a.ui = LANG;
     state.profile.activity = a;
+    const newDay = p7Open();   // P7: a new day in the first-weeks record goes to the cloud too (the first open of a calendar day backs up anyway)
+    if(Array.isArray(a.dl) && !notifSupported() && notifIsIOS()) notifRes('ios-browser');
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if(newDay) syncToCloud();
   }catch(e){}
 }
-function markActivity(){
+// opts.noStreak: not a learning activity (the streak spec's list, §1.1); everything else here still runs for it.
+function markActivity(opts){
   markDailyVisit();
   recordActiveDay();
   state.progress.lastPlayedAt = Date.now();   // admin Users › Insights: when they last played (2026-11-15)
   state.progress.sessionsExplored += 1;
+  // P7: a finished learning activity. A receipt sent from a membership screen is not one either (the module passes nothing yet).
+  if(!(opts && opts.noStreak) && !/^mb-/.test(String(state.view || ''))) p7RecordFinished(dn(todayISO()));
   checkBadges();
   notifAfterActivity();   // phone notifications: fresh plan, or the question after a card (2026-11-15)
 }
@@ -17969,7 +18064,7 @@ function renderPrivacyPolicy(){
   const MAIL = `<a href="mailto:farinrasuli@gmail.com" dir="ltr" style="color:inherit;">farinrasuli@gmail.com</a>`;
   const ielts = LOGIN_APP === 'en';
   return `<div class="fade-in">
-    ${sectionHead(L('Privacy Policy','Gizlilik Politikası','حریم خصوصی','Política de Privacidad'), CL('Last updated: December 3, 2026','Son güncelleme: 3 Aralık 2026','آخرین به‌روزرسانی: ۳ دسامبر ۲۰۲۶','Última actualización: 3 de diciembre de 2026'))}
+    ${sectionHead(L('Privacy Policy','Gizlilik Politikası','حریم خصوصی','Política de Privacidad'), CL('Last updated: December 5, 2026','Son güncelleme: 5 Aralık 2026','آخرین به‌روزرسانی: ۵ دسامبر ۲۰۲۶','Última actualización: 5 de diciembre de 2026'))}
     <div class="screen" style="padding-top:0;">
       <div class="card-flat" style="line-height:1.7; font-size:14px;">
         ${P(L("A short summary of what Farin English and Farin Spanish keep about you, and why. The full policy is on our website.",
@@ -18006,6 +18101,10 @@ function renderPrivacyPolicy(){
             "Temel kullanım verileri: ne zaman katıldığın, uygulamayı en son ne zaman açtığın, kaç gün ve kaç kez açtığın, cihaz türün (örneğin Android ya da Windows, yüklü uygulama ya da tarayıcı) ve uygulama dili.",
             "داده‌های پایه‌ای استفاده: کِی عضو شدی، آخرین بار کِی اپ را باز کردی، در چند روز و چند بار بازش کرده‌ای، نوع دستگاهت (مثلاً اندروید یا ویندوز، اپ نصب‌شده یا مرورگر) و زبان اپ.",
             "Datos básicos de uso: cuándo te uniste, cuándo abriste la app por última vez, cuántos días y cuántas veces la has abierto, tu tipo de dispositivo (por ejemplo Android o Windows, app instalada o navegador) y el idioma de la app."),
+          L("Your first weeks: for accounts made from 5 December 2026, the days you finished a lesson or card on and which of your first 60 days you opened the app on (both counted from the day you joined), when you finished your first one, and whether you first opened the app inside Instagram, Facebook or Telegram. For every account, your last answer to the notifications question (allowed, blocked, not now, or an iPhone browser that can't show notifications). It is saved with your backup, and we use it only to see whether new learners come back, so we can make the first days better.",
+            "İlk haftaların: 5 Aralık 2026'dan itibaren açılan hesaplarda, bir ders ya da kart bitirdiğin günler ve ilk 60 gününün hangilerinde uygulamayı açtığın (ikisi de katıldığın günden itibaren sayılır), ilkini ne zaman bitirdiğin ve uygulamayı ilk kez Instagram, Facebook ya da Telegram'ın içinde açıp açmadığın. Her hesapta, bildirim sorusuna verdiğin son cevap (izin verdin, engelledin, şimdi değil ya da bildirim gösteremeyen bir iPhone tarayıcısı). Yedeğinle birlikte saklanır; bunu yalnızca yeni öğrencilerin geri gelip gelmediğini görmek ve ilk günleri daha iyi yapmak için kullanırız.",
+            "هفته‌های اولت: برای حساب‌هایی که از ۵ دسامبر ۲۰۲۶ ساخته می‌شوند، روزهایی که یک درس یا کارت را تمام کردی و اینکه در کدام روزهای ۶۰ روز اولت اپ را باز کردی (هر دو از روزی که عضو شدی شمرده می‌شوند)، اولینش را کِی تمام کردی، و اینکه بار اول اپ را داخل اینستاگرام، فیسبوک یا تلگرام باز کردی یا نه. برای همه‌ی حساب‌ها، آخرین جوابت به سؤال اعلان‌ها (اجازه دادی، اجازه ندادی، «الان نه» را زدی، یا مرورگر آیفونی بود که اعلان نشان نمی‌دهد). این‌ها همراه پشتیبان حسابت ذخیره می‌شوند و فقط برای این به کارشان می‌بریم که ببینیم زبان‌آموزهای تازه برمی‌گردند یا نه، تا روزهای اول را بهتر کنیم.",
+            "Tus primeras semanas: en las cuentas creadas desde el 5 de diciembre de 2026, los días en que terminaste una lección o tarjeta y en qué días de tus primeros 60 abriste la app (ambos contados desde el día en que te uniste), cuándo terminaste la primera y si abriste la app por primera vez dentro de Instagram, Facebook o Telegram. En todas las cuentas, tu última respuesta a la pregunta de las notificaciones (permitir, bloquear, ahora no, o un navegador de iPhone que no puede mostrarlas). Se guarda con tu copia de seguridad y solo lo usamos para ver si los nuevos estudiantes vuelven, y así mejorar los primeros días."),
           L("How you found FEschool: your answer to the optional “How did you find FEschool?” question, and where you first opened the app from (for example a link on our website, Instagram or Telegram, a Google search or the Android app), with that link's campaign tags. It is saved with your account when you sign up, and we use it only to see which ways bring people to FEschool.",
             "FEschool'u nasıl bulduğun: isteğe bağlı «FEschool'u nasıl buldun?» sorusuna verdiğin cevap ve uygulamayı ilk nereden açtığın (örneğin web sitemizdeki, Instagram'daki ya da Telegram'daki bir bağlantı, bir Google araması veya Android uygulaması), o bağlantının kampanya etiketleriyle birlikte. Kayıt olduğunda hesabınla birlikte saklanır; bunu yalnızca insanların FEschool'a hangi yollardan geldiğini görmek için kullanırız.",
             "اینکه FEschool را از کجا پیدا کردی: جوابت به سؤال اختیاری «FEschool رو از کجا پیدا کردی؟» و اینکه اپ را اولین بار از کجا باز کردی (مثلاً لینکی در سایت ما، اینستاگرام یا تلگرام، جست‌وجو در گوگل یا اپ اندروید)، همراه با برچسب‌های کمپین آن لینک. موقع ثبت‌نام همراه حسابت ذخیره می‌شود و فقط برای این از آن استفاده می‌کنیم که ببینیم آدم‌ها از چه راه‌هایی به FEschool می‌رسند.",
@@ -20104,6 +20203,10 @@ function notifServerCheck(){
   }).catch(()=>notifServer);
 }
 
+// P7 (2026-12-05): the last answer to the notifications question, profile.notif.res: 'granted' | 'denied' | 'closed' (the question or the
+// phone's own box closed without an answer, or Not now) | 'ios-browser' (an iPhone browser, which can't show notifications: only before any
+// other answer). The newest answer wins.
+function notifRes(v){ try{ const n = notifState(); if(v === 'ios-browser' && n.res) return; n.res = v; }catch(e){} }
 function notifState(){ const p = state.profile; if(!p.notif || typeof p.notif !== 'object') p.notif = {}; return p.notif; }
 function notifSupported(){ try{ return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!window.isSecureContext; }catch(e){ return false; } }
 function notifIsIOS(){ const ua = navigator.userAgent || ''; return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
@@ -20140,7 +20243,7 @@ function notifEnable(source, promo){
   const n = notifState();
   const ask = new Promise(res=>{ try{ const r = Notification.requestPermission(res); if(r && r.then) r.then(res, ()=>res('default')); }catch(e){ res('default'); } });
   return ask.then(perm=>{
-    n.perm = perm; n.tryAt = Date.now();
+    n.perm = perm; n.tryAt = Date.now(); notifRes(perm === 'granted' ? 'granted' : perm === 'denied' ? 'denied' : 'closed');
     if(perm !== 'granted'){ n.on = false; save(); return perm; }
     n.on = true; n.onAt = Date.now(); n.src = source; if(n.remind == null) n.remind = true;
     if(promo != null) notifPromoSet(promo, source);
@@ -20357,12 +20460,15 @@ function notifAskShow(reason){
   el.className = 'club-ask notif-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'notif-ask-title');
   el.innerHTML = notifAskHtml(reason, 'ask');
   const promo = null;   // no tick: course news is on for everyone with notifications (Farin 2026-11-16)
+  let answered = false;   // P7: closed before Turn on (Not now, or a tap outside) = 'closed'; after it, the phone's answer stays
+  const notifAskShut = ()=>{ if(!answered){ notifRes('closed'); save(); } notifAskClose(); };
   el.addEventListener('click', e=>{
-    if(e.target === el){ notifAskClose(); return; }
+    if(e.target === el){ notifAskShut(); return; }
     const b = e.target.closest('[data-notif]'); if(!b) return;
     const k = b.dataset.notif;
-    if(k === 'later' || k === 'close'){ notifAskClose(); return; }
+    if(k === 'later' || k === 'close'){ notifAskShut(); return; }
     if(k === 'on'){
+      answered = true;   // the phone's answer is the result (notifEnable)
       b.disabled = true;
       notifEnable(reason === 'msg' ? 'ask-messages' : reason === 'start' ? 'ask-start' : 'ask-card', promo).then(r=>{
         if(!document.body.contains(el)) return;
@@ -20539,13 +20645,17 @@ function notifSignupStart(){
   try{ const r = Notification.requestPermission(); notifSignupPerm = (r && r.then) ? r.catch(()=>'default') : Promise.resolve(notifPerm()); }catch(e){}
 }
 function notifAfterSignup(){
+  const p = notifSignupPerm, asked = !!p; notifSignupPerm = null;
   const next = ()=>{
     const n = notifState();
-    if(notifSupported() && notifPerm() === 'granted' && !n.offAt){ n.perm = 'granted'; save(); notifAutoOn('signup'); return; }
+    if(notifSupported() && notifPerm() === 'granted' && !n.offAt){ n.perm = 'granted'; notifRes('granted'); save(); notifAutoOn('signup'); return; }
     notifAskAfterNo = notifPerm() === 'denied';   // Turn on then shows how to allow it in the phone's settings
+    // P7: what the phone's own question in the Go! tap got (the pop-up below can still change it), or an iPhone browser that can't ask
+    if(!notifSupported()){ if(notifIsIOS()){ notifRes('ios-browser'); save(); } }
+    else if(notifAskAfterNo){ notifRes('denied'); save(); }
+    else if(asked){ notifRes('closed'); save(); }
     notifMaybeAsk('start');
   };
-  const p = notifSignupPerm; notifSignupPerm = null;
   if(p) p.then(next, next); else next();
 }
 function notifBoot(){
@@ -31368,7 +31478,7 @@ const RL4_HANDLERS = {
     const ta = document.getElementById('rlst-input'), text = ta ? ta.value.trim() : '', T = x.R.t2 || (x.R.t2 = {text:''});
     T.text = text.slice(0, 200);
     if(text.split(/\s+/).filter(Boolean).length < 3){ T.short = 1; save(); render(); anim(document.getElementById('rlst-input'), [{transform:'translateX(0)'}, {transform:'translateX(-4px)'}, {transform:'translateX(4px)'}, {transform:'translateX(0)'}], {duration:240}); return; }
-    T.short = 0; T.checked = 1; sfx('reveal'); markActivity(); save(); render();
+    T.short = 0; T.checked = 1; sfx('reveal'); markActivity({noStreak:true}); save(); render();
   },
   'rlst-say'(){
     const x = rlstCur(); if(!x || x.R.ph !== 'play' || x.R.r !== 1) return;
@@ -35330,6 +35440,7 @@ const HANDLERS = {
       };
       // where they found FEschool (2026-12-01): only a first sign-up gets a source; a redo keeps the one it had, an older account stays without
       { const src = prev.source || (!prev.completedDiagnostic && !prev.joinedAt && !prev.recoveryCode ? srcForProfile() : null); if(src) state.profile.source = src; }
+      if(!prev.completedDiagnostic && !prev.joinedAt) p7Begin(state.profile);   // P7: a first sign-up starts the first-weeks record (a redo never does)
       if(d.level === STARTER_VAL){ state.profile.level = 'A1'; state.profile.starter = 1; }   // the Starter level (2026-11-22)
       // Generate-once-then-mutate: this is the moment the roadmap is born, so it's
       // the one point where a fresh buildRoadmap() call is correct — from here on,
@@ -35450,7 +35561,7 @@ const HANDLERS = {
     if(!cg.includes(ref)) cg.push(ref);
     const sk = Array.isArray(state.progress.gamesSkipped) ? state.progress.gamesSkipped : (state.progress.gamesSkipped = []);
     if(!sk.includes(ref)){ sk.push(ref); if(sk.length > 300) sk.splice(0, sk.length - 300); }
-    markActivity(); save(); render();
+    markActivity({noStreak:true}); save(); render();
   },
   'toggle-roadmap-item'(el){
     const id = el.dataset.id;
@@ -35509,7 +35620,7 @@ const HANDLERS = {
       rrReports()[sk] = rep;
     }
     rrMarkPageReportSeen(sk);
-    markActivity(); save();
+    markActivity({noStreak:true}); save();
     go('roadmap-report', {lv, i:0, fresh:true});
   },
   // Gamification v3 build 2 (M6): the companion's journal entries
@@ -35571,8 +35682,9 @@ const HANDLERS = {
   },
   'sc-look-again'(el){ const id = el.dataset.id; if(GRAMMAR_ITEMS.some(g=>g.id === id)) go('grammar-trap', {id}); },
   'sc-advance'(){
+    const sck = (state.viewParams && state.viewParams.key) || stageKeyOf(state.profile), scs = state.progress.stageChecks, skipped = !!(scs && scs[sck] && scs[sck].skipped);   // before the stage moves on
     const rep = advanceWithReport();   // Roadmap report (2026-11-16)
-    markActivity();
+    markActivity(skipped ? {noStreak:true} : undefined);   // a skipped stage check is not learning; a taken one is
     if(rep && !rrPageReportSeenKey(rep.sk)){ openFreshReport(rep); return; }   // seen from its roadmap card already (2026-11-21)
     if(typeof mbCertMoment === 'function' && mbCertMoment()) return;   // a level ended: its certificate (membership, 2026-12-03)
     go('dashboard');
@@ -35584,7 +35696,7 @@ const HANDLERS = {
     const lv = roadmapLevelKey(), sk = rrStageKey(lv);
     let rep = null;
     try{ rep = rrBuild(lv, rrNodesFromRoadmap(), true); }catch(e){ rep = rrReports()[sk] || null; }
-    markActivity();
+    markActivity({noStreak:true});
     if(!rep){ save(); navHistory = []; go('dashboard'); return; }
     rrReports()[sk] = rep;
     openFreshReport(rep);
@@ -35647,7 +35759,7 @@ const HANDLERS = {
     try{ awardSouvenirs(null); }catch(e){}   // R2: the lesson just finished keeps its souvenir on the page it was done on
     p.level = to.level; p.levelStage = to.levelStage;
     regenerateRoadmap();
-    markActivity(); save();
+    markActivity({noStreak:true}); save();
     if(state.view !== 'dashboard'){ navHistory = []; go('dashboard'); navHistory = []; } else render();
     window.scrollTo(0,0);
   },
@@ -36589,7 +36701,7 @@ const HANDLERS = {
     if(!node) return;
     const ids = String(node.ids || '').split(',').filter(Boolean);
     const sh = (ids.length && buildShuffle('tricky', ids)) || buildShuffle('due');
-    if(!sh){ reviewMarkDone(ref); markActivity(); save(); render(); return; }
+    if(!sh){ reviewMarkDone(ref); markActivity({noStreak:true}); save(); render(); return; }
     sh.reviewNode = ref;
     gcBubble = null;
     hideCharTip(true);
@@ -37448,7 +37560,7 @@ function courseReviewSend(cid, uid, taskId){
     return firebase.firestore().collection('progress').doc(id).set(doc);
   }).then(()=>{
     courseReviewMap()[w.id] = {id, cid, uid, type:t.type, sentAt:now, status:'sent', feedback:null, checkedAt:now, seenAt:null};
-    courseUi.reviewBusy = false; courseUi.reviewAsk = null; markActivity(); save(); render(); return true;
+    courseUi.reviewBusy = false; courseUi.reviewAsk = null; markActivity({noStreak:true}); save(); render(); return true;
   }).catch(()=>{ courseUi.reviewBusy = false; courseUi.reviewErr = 'failed'; render(); return false; });
 }
 // Re-reads the wr- docs of one course (throttled); a new or changed note shows the "Feedback ready" badge again.
@@ -37887,7 +37999,7 @@ function msgCreate(o, first){
     return firebase.firestore().collection('progress').doc(id).set(doc).then(()=>{
       msgCache[id] = doc; msgCacheSave();
       msgMap()[id] = {t:o.topic, ty:o.type, at:now, seen:0};
-      markActivity(); save(); msgNotify(id); notifMaybeAsk('msg');
+      markActivity({noStreak:true}); save(); msgNotify(id); notifMaybeAsk('msg');
       return id;
     });
   });
@@ -48171,6 +48283,80 @@ function adminSrcPage(all){
     + card('Self-reported', 'What they said vs what we detected', vs, '');
 }
 /* SIGN-UP-SOURCE-ADMIN-END */
+/* ---------- P7 · First weeks (Farin 2026-12-05) ----------
+   One row per join week (weeks start on Monday, this device's clock): joined, a lesson on day 0, back the next day, back within 7 days
+   (any of days 1-7). Read from profile.activity.dl / dd, which the app keeps from the sign-up day for accounts made on this version of the
+   app (patch-p7.mjs). Older accounts have none and show as "not measured", never as 0. A merged learner's days are the union of their
+   records' days (each record's day numbers moved onto the learner's first join day), never the sum; the learner counts only when that first
+   record is measured. A rate counts only the learners whose window is over (day 0 over for "lesson on day 0", day 1 over for "next day",
+   day 7 over for "within 7 days"); the others show as "+N open". The app filter applies, "Seen in" does not. Split below by channel
+   (profile.source), device (iPhone · Home Screen on its own) and in-app browser. Days are the learner's calendar days counted from their own
+   activity.d0 (their local joining day); only "is the window over" uses this device's date, so near midnight it can be a day early or late. */
+function adminFwIsoOrd(iso){ const p = String(iso || '').split('-').map(Number); return p.length === 3 && p[0] ? Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000) : NaN; }
+function adminFwDayOrd(t){ const d = new Date(Number(t)); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); }
+// a record's day 0 as a day ordinal: its stored d0, else (never on a measured record) its joinedAt on this device's clock
+function adminFwD0(u){ const a = u.profile.activity || {}, o = adminFwIsoOrd(a.d0); return isFinite(o) ? o : adminFwDayOrd(Number(u.profile.joinedAt)); }
+function adminFwMeasured(u){ const a = u && u.profile && u.profile.activity; return !!(a && Array.isArray(a.dl) && Number(u.profile.joinedAt) > 0); }
+function adminFwOf(p){
+  if(p._fw !== undefined) return p._fw;
+  const j0 = p.joined || 0, recs = (p.accounts || []).filter(adminFwMeasured), first = recs.find(u=>Number(u.profile.joinedAt) === j0);
+  if(!j0 || !first) return (p._fw = null);
+  const base = adminFwD0(first), dl = new Set(), dd = new Set(); let fd = 0;
+  recs.forEach(u=>{
+    const a = u.profile.activity, off = adminFwD0(u) - base;
+    a.dl.forEach(n=>{ n = Number(n) + off; if(n >= 0 && n < 60) dl.add(n); });
+    (Array.isArray(a.dd) ? a.dd : []).forEach(n=>{ n = Number(n) + off; if(n >= 0 && n < 60) dd.add(n); });
+    if(Number(a.fd) > 0 && (!fd || Number(a.fd) < fd)) fd = Number(a.fd);
+  });
+  return (p._fw = {dl, dd, fd, ib:String(first.profile.activity.ib || ''), first, d0:base});
+}
+// [yes, closed, open] for one measure over a list of people
+function adminFwRate(list, k){
+  const today = adminFwDayOrd(Date.now()), need = k === 'd0' ? 1 : k === 'd1' ? 2 : 8; let y = 0, n = 0, open = 0;
+  list.forEach(p=>{ const f = adminFwOf(p); if(!f) return;
+    const yes = k === 'd0' ? f.dd.has(0) : k === 'd1' ? f.dl.has(1) : [1, 2, 3, 4, 5, 6, 7].some(d=>f.dl.has(d));
+    if(today - f.d0 >= need){ n++; if(yes) y++; } else open++; });
+  return [y, n, open];
+}
+function adminFwCell(list, k){
+  const [y, n, open] = adminFwRate(list, k), op = open ? '<small title="' + open + ' still inside this window">+' + open + ' open</small>' : '';
+  return n ? '<td><b>' + Math.round(y / n * 100) + '%</b><small>' + y + ' of ' + n + '</small>' + op + '</td>' : '<td>' + (open ? '<span class="fw-nm">open</span>' + op : '—') + '</td>';
+}
+function adminFwDevice(p){
+  const f = adminFwOf(p), u = (f && f.first) || p.main, src = u.profile.source && u.profile.source.own, a = u.profile.activity || {};
+  const os = (src && src.os) || a.os || '', plat = src && src.plat ? src.plat : a.mode === 'app' ? 'android-app' : a.mode === 'home screen' ? 'installed' : 'browser';
+  if(plat === 'android-app') return 'Android app';
+  const dev = os === 'iOS' ? 'iPhone' : os === 'Android' ? 'Android' : /^(Windows|Mac|Linux)$/.test(os) ? 'Computer' : 'Other device';
+  return plat === 'installed' ? dev + ' · Home Screen' : dev + ' · browser';
+}
+const ADMIN_FW_IB = {instagram:'Inside Instagram', facebook:'Inside Facebook', telegram:'Inside Telegram', '':'Not in an app'};
+function adminFwBox(all){
+  const m = all.filter(adminFwOf), [y, n] = adminFwRate(m, 'd1');
+  return ['firstweeks', 'First weeks', 'Do new learners come back?', n ? Math.round(y / n * 100) + '%' : '—',
+    m.length ? (n ? 'back the next day · ' : 'nobody past day 1 yet · ') + m.length + ' measured' : 'recorded from this update on · nobody yet', 'repeat', '#7C5CFC', 0, ()=>adminFwPage(all)];
+}
+function adminFwPage(all){
+  const now = Date.now(), m = all.filter(adminFwOf), app = adminInsAppNow(), appWord = app === 'all' ? 'both apps' : app === 'es' ? 'the Spanish app' : 'the English app';
+  const wk = t=>{ const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+  const w0 = wk(now), weeks = []; for(let i = 0; i < 8; i++) weeks.push(wk(w0 - i * 7 * 86400000 + 3 * 3600000));
+  const head = first=>'<thead><tr><th scope="col">' + first + '</th><th scope="col">Joined</th><th scope="col" title="Finished a card or lesson on the day they joined">Lesson day 0</th><th scope="col" title="Opened the app the day after joining">Back day 1</th><th scope="col" title="Opened the app on any of the 7 days after joining">Back in 7 days</th></tr></thead>';
+  const NM = '<td colspan="3"><span class="fw-nm">not measured</span></td>';
+  const row = (label, joined, meas)=>'<tr><th scope="row">' + label + '</th><td><b>' + joined.length + '</b>' + (meas.length && meas.length < joined.length ? '<small>' + meas.length + ' measured</small>' : '') + '</td>'
+    + (meas.length ? adminFwCell(meas, 'd0') + adminFwCell(meas, 'd1') + adminFwCell(meas, 'd7') : NM) + '</tr>';
+  const rows = weeks.map((s, i)=>{ const e = i ? weeks[i - 1] : Infinity, j = all.filter(p=>p.joined && p.joined >= s && p.joined < e);
+    return row(i ? esc(new Date(s).toLocaleDateString('en-GB', {day:'numeric', month:'short'})) : 'This week', j, j.filter(adminFwOf)); }).join('');
+  const table = '<div class="ins-gridwrap"><table class="src-tbl fw-tbl">' + head('Week from') + '<tbody>' + rows + '</tbody><tfoot>' + row('All measured', m, m) + '</tfoot></table></div>';
+  const split = (title, col, keyOf, labelOf)=>{ const g = {}; m.forEach(p=>{ const k = keyOf(p); (g[k] = g[k] || []).push(p); });
+    const keys = Object.keys(g).sort((a, b)=>g[b].length - g[a].length);
+    return adminInsCard('First weeks', title, keys.length ? '<div class="ins-gridwrap"><table class="src-tbl fw-tbl">' + head(col) + '<tbody>'
+      + keys.map(k=>row(esc(labelOf(k)), g[k], g[k])).join('') + '</tbody></table></div>' : '<p class="ap-empty">Nobody measured yet.</p>', esc('Every measured learner of ' + appWord + ', all weeks together.')); };
+  const chOf = p=>{ const x = adminSrcOf(p); return x.st === 'rec' ? x.ch : 'unrec'; };
+  return adminInsCard('First weeks', 'Do new learners come back?', table,
+      esc('Learners who joined ' + appWord + ', by the week they joined (Monday to Sunday; the "Seen in" filter does not apply). Lesson day 0 = finished a card or lesson on the day they joined; back day 1 = opened the app the day after; back in 7 days = opened it on any of the 7 days after. Days are calendar days on each learner\'s own phone. Only learners whose window is over are counted; +N open = still inside it. Accounts made before this update keep no visit days, so they show as not measured, never as 0.'))
+    + split('By channel', 'Channel', chOf, k=>k === 'unrec' ? 'Not recorded' : adminSrcLabel(k))
+    + split('By device', 'Device', adminFwDevice, k=>k)
+    + split('By in-app browser', 'First opened', p=>adminFwOf(p).ib, k=>ADMIN_FW_IB[k] || k);
+}
 // ---------- the page: boxes, or one box's page ----------
 function renderAdminInsightsTab(){
   if(adminUsersLoading && !adminPeople) return `<p class="ap-empty">Loading learners…</p>`;
@@ -48221,6 +48407,7 @@ function renderAdminInsightsTab(){
   // one entry per box: [key, eyebrow, title, headline, sub, icon, colour, badge, page()]; Group classes have their own section since 2026-11-16
   const boxes = [
     adminSrcBox(all),   // Where learners come from (2026-12-01)
+    adminFwBox(all),    // P7 · First weeks (2026-12-05)
     ['levels', 'Levels', 'Learners by level', best(levelRows).n ? best(levelRows).label : '—', best(levelRows).n ? best(levelRows).n + ' of ' + seen.length + ' are here, the most' : 'no levels yet', 'mountain', '#5FC9B8', 0,
       ()=>{ const noLevel = seen.filter(p=>!adminInsLevel(p)).length; return adminInsCard('Levels', 'Learners by level', adminInsBars(levelRows, {total:seen.length}) + (noLevel ? `<p class="ins-note">${noLevel} without a level (placement test not finished).</p>` : ''), esc(seen.length + ' learners ' + seenWord + '.')); }],
     ['goals', 'Goals', 'What they learn for', best(goalRows).n ? best(goalRows).label : '—', best(goalRows).n ? best(goalRows).n + ' learners have this goal' : 'no goals yet', 'star', '#FFA53D', 0,
@@ -48610,6 +48797,19 @@ function adminFromHtml(from){
   const top = from.slice(0, 5), rest = from.slice(5).reduce((n, f)=>n + f.n, 0);
   return `<span class="ap-from" aria-label="From">${top.map(f=>`<i dir="auto">${esc(f.label)} <b>${f.n}</b></i>`).join('')}${rest ? `<i>+${rest} more</i>` : ''}</span>`;
 }
+/* P7 (2026-12-05): "Members active: N of <goal>" on Home, counted as admin › Members counts its Active list (a membership whose end is still
+   ahead). The goal is this month's checkpoint of the plan to 31 Mar 2027 (Farin 2026-12-03): 5 by 31 Dec, 12 by 31 Jan, 20 by 28 Feb, 30 by
+   31 Mar; after March it stays 30. A tap opens Members. */
+const ADMIN_MEMBER_GOALS = [[2026, 11, 5, '31 Dec'], [2027, 0, 12, '31 Jan'], [2027, 1, 20, '28 Feb'], [2027, 2, 30, '31 Mar']];
+function adminMemberGoal(t){ const d = new Date(t || Date.now()), ym = d.getFullYear() * 12 + d.getMonth(); return ADMIN_MEMBER_GOALS.find(g=>g[0] * 12 + g[1] >= ym) || ADMIN_MEMBER_GOALS[ADMIN_MEMBER_GOALS.length - 1]; }
+function adminMembersActive(){ if(typeof adminMbMembers === 'undefined' || !Array.isArray(adminMbMembers)) return null; const now = Date.now(); return adminMbMembers.filter(m=>Number(m.end) > now).length; }
+function adminMembersTileHtml(){
+  const n = adminMembersActive(), g = adminMemberGoal(), pc = n == null ? 0 : Math.min(100, Math.round(n / g[2] * 100));
+  return `<button class="ap-goal" data-admin-action="ap-go" data-section="members" aria-label="${esc('Members active: ' + (n == null ? 'loading' : n) + ' of ' + g[2] + ', the goal for ' + g[3])}">
+      <span class="ap-goal-t"><span>Members active</span><b class="display">${n == null ? '…' : n}<small> of ${g[2]}</small></b><small>goal for ${g[3]}</small></span>
+      <span class="ap-goal-bar" aria-hidden="true"><i style="width:${pc}%"></i></span>
+    </button>`;
+}
 function renderAdminHome(todo){
   // One To check row per kind of thing (new learners and "contact me" are two rows), each saying where its number came from.
   const rows = [].concat(...ADMIN_SECTIONS.filter(s=>todo[s.key]).map(s=>todo[s.key]));
@@ -48643,6 +48843,7 @@ function renderAdminHome(todo){
       <div class="lx-stat"><span>Active today</span><b class="display">${num(live.filter(p=>now - p.lastSeen < DAY_MS).length)}</b></div>
       <div class="lx-stat"><span>New this week</span><b class="display">${num(live.filter(p=>p.joined && now - p.joined < 7*DAY_MS).length)}</b></div>
     </div>
+    ${adminMembersTileHtml()}
     <section class="ap-sec">
       <div class="ap-sh"><span class="ap-eb">Your school</span><h2 class="display">Sections<span class="dot">.</span></h2></div>
       <div class="ap-grid">${ADMIN_SECTIONS.map(box).join('')}</div>
@@ -50173,6 +50374,14 @@ function adminMergePerson(key, accounts){
     activity.opens += Number(a.opens) || 0;
     activity.days += Number(a.days) || 0;
   });
+  // P7: records that keep first-weeks days (profile.activity.dl) count a day once, however many of them were opened that day (the union,
+  // not the sum); days past a record's first 60 are still added from its own count
+  const fwRecs = accounts.filter(adminFwMeasured);
+  if(fwRecs.length > 1 && fwRecs.length === accounts.length){
+    const seen = new Set(), today = adminFwDayOrd(Date.now()); let beyond = 0;
+    fwRecs.forEach(u=>{ const a = u.profile.activity, d0 = adminFwD0(u); a.dl.forEach(n=>seen.add(d0 + Number(n))); if(today - d0 >= 60) beyond += Math.max(0, (Number(a.days) || 0) - a.dl.length); });
+    activity.days = seen.size + beyond;
+  }
   const contact = accounts.find(adminAccountWantsContact) || null;
   return {
     key, id: main.id, app: main.app, main, accounts, totals, activity, contact,
@@ -50615,7 +50824,7 @@ const MB_DOC_PREFIX = 'mb-', MB_OFFER_PREFIX = 'mo-', MB_PAY_PREFIX = 'pay-', MB
 // not have is skipped. The life courses (Settle In, English app; Vivir en España, Spanish app; 2026-12-04) are for travel, everyday life and
 // moving abroad, and are the only ones offered from A1 (MB_PROMO_FROM_A1); every other course waits for B1. A course that is not live yet
 // (SETTLE_LIVE / VIVIR_LIVE false) is not in COURSES, so it is never offered before its switch is on.
-const MB_PROMO_BY_GOAL = {career:['business', 'hr', 'interview', 'sales', 'marketing', 'ai-internet'], exam:['ielts'], immigration:['settle-in', 'vivir', 'ielts', 'interview'], everyday:['settle-in', 'vivir', 'ai-internet'], travel:['settle-in', 'vivir']};
+const MB_PROMO_BY_GOAL = {career:['business', 'hr', 'interview', 'sales', 'marketing', 'ai-internet'], exam:['ielts', 'dele'], immigration:['settle-in', 'vivir', 'dele', 'ielts', 'interview'], everyday:['settle-in', 'vivir', 'ai-internet'], travel:['settle-in', 'vivir']};   // DELE (Spanish app) for exam + immigration: growth plan P9, 2026-12-05
 const MB_PROMO_FROM_A1 = ['settle-in', 'vivir'];
 const mbUi = {busy:false, err:'', ids:null, skew:0, offerSync:false, offerSynced:false, refreshing:false, refreshAt:0, receipt:null, tick:null, popOpen:false, zonePick:false, certMsg:''};
 try{ const sk = Number(localStorage.getItem('farinMbSkew')); if(isFinite(sk) && Math.abs(sk) < 7 * 86400000) mbUi.skew = sk; }catch(e){}

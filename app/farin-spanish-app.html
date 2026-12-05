@@ -3983,6 +3983,15 @@
   .oi-t em{font-style:normal; color:var(--fs-purple-ink);}
   @media (max-width:370px){ .oi-hero{height:226px;} .oi-chip{font-size:11.5px; padding-inline-end:10px;} .oi-t{font-size:24px;} .oi-eb{margin-top:24px;} }
   @media (max-height:700px){ .oi-hero{height:206px;} .oi-eb{margin-top:20px;} }
+  /* 2026-12-05: the hero is the FEtown selfie (Farin, layout B): the photo runs edge to edge under the nav and fades into the page;
+     the Back button gets a white pill so it reads on the photo. The purple YOU hero rules above stay for the roadmap build's shared parts. */
+  .onb-intro .screen{position:relative;}
+  .onb-intro .onb-nav{position:absolute; top:0; left:22px; right:22px; z-index:3;}
+  .onb-intro .onb-nav .back{background:rgba(255,255,255,.92); padding:6px 12px 6px 8px; border-radius:999px; box-shadow:0 6px 14px -8px rgba(26,20,16,.45);}
+  .oi-photo{position:relative; margin:0 -22px; height:min(54vh, 460px); overflow:hidden; background:#cfe0f5; -webkit-mask-image:linear-gradient(to bottom, #000 78%, transparent); mask-image:linear-gradient(to bottom, #000 78%, transparent);}
+  .oi-photo img{display:block; width:100%; height:100%; object-fit:cover; object-position:50% 66%;}
+  .onb-intro .oi-eb{margin-top:4px;}
+  @media (max-height:700px){ .oi-photo{height:52vh;} .oi-photo img{object-position:50% 44%;} }
   /* The roadmap build after Go! (Farin 2026-11-25: "an animated transition that makes it feel as if FEschool is building their personalized
      roadmap", from the real answers): the answers gather into the learner's name, the real cards of the page just built drop in, a quick
      scroll down to the Page report card, then the welcome card rises with the confetti and FE, and the orange button opens Home. ~5 s, Skip
@@ -17461,20 +17470,15 @@ function renderWelcome(){
    transition that makes it feel as if FEschool is building their personalized roadmap ... generated from their actual assessment results,
    not a generic demonstration ... Do not make the student wait unnecessarily." Byte-identical in the English and Spanish apps.
    Flow: language screen → 'onb-intro' → the six questions (unchanged) → Go! → 'roadmap-build' → Let's go → Home. A course link still lands
-   on its course page. Redoing the diagnostic plays the build too, with "Your new roadmap is ready!" on the card. */
+   on its course page. Redoing the diagnostic plays the build too, with "Your new roadmap is ready!" on the card.
+   2026-12-05 (Farin: "maybe we can have a photo like of fetown members ... for the hero of our website and beginning of the app", layout B
+   picked): the intro's hero is the FEtown group selfie (Tom, Sam, Leyla, Ollie, Meg, Mrs Bell; art/fetown/hero-tall.webp), full width at
+   the top, fading into the page; title, line and button unchanged. No FE here: he says hello on the screen before and cheers at the end. */
 function renderOnbIntro(){
-  const chip = (n, c, ic, label)=>`<span class="oi-chip oi-c${n}" style="--i:${n - 1}; --c:${c};"><i>${ICONS[ic] || ''}</i><bdi>${esc(label)}</bdi></span>`;
   return `<div class="fade-in fs-scr onb-q-scr onb-pinned onb-intro">
     <div class="screen">
       <div class="onb-nav"><button class="back" data-action="back">${ICONS.back} ${L('Back','Geri','برگشت','Volver')}</button>${langToggle()}</div>
-      <div class="oi-hero" aria-hidden="true">
-        <svg class="oi-lines" viewBox="0 0 100 100" preserveAspectRatio="none"><line x1="27" y1="14" x2="50" y2="50"/><line x1="73" y1="14" x2="50" y2="50"/><line x1="27" y1="86" x2="50" y2="50"/><line x1="73" y1="86" x2="50" y2="50"/></svg>
-        ${chip(1, '#FFA53D', 'chart', L('Your level','Seviyen','سطحت','Tu nivel'))}
-        ${chip(2, '#7C5CFC', 'heart', L('Your interests','İlgi alanların','علاقه‌هات','Tus intereses'))}
-        ${chip(3, '#48796B', 'compass', L('Your goals','Hedeflerin','هدف‌هات','Tus objetivos'))}
-        ${chip(4, '#4C6C82', 'book', L('How you learn','Öğrenme tarzın','سبک یادگیری‌ات','Cómo aprendes'))}
-        <div class="oi-you">${L('YOU','SEN','تو','TÚ')}<span class="dot">.</span></div>
-      </div>
+      <div class="oi-photo" aria-hidden="true"><img src="art/fetown/hero-tall.webp" alt="" decoding="async"></div>
       <div class="onb-eb oi-eb">${L('Welcome to FEschool','FEschool\'a hoş geldin','به <bdi>FEschool</bdi> خوش اومدی','Te damos la bienvenida a FEschool')}</div>
       <h1 class="onb-h2 oi-t">${L('FEschool builds a learning experience around <em>YOU</em>!','FEschool, öğrenme deneyimini <em>SENİN</em> etrafında kurar!','<bdi>FEschool</bdi> یک تجربه‌ی یادگیری می‌سازه که دورِ <em>خودِ تو</em> می‌چرخه!','¡FEschool crea una experiencia de aprendizaje en torno a <em>TI</em>!')}</h1>
       <p class="onb-sub">${L("Tell us your level, your interests, your goals and how you like to learn. We turn your answers into a roadmap that's yours alone.",

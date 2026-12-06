@@ -13333,7 +13333,7 @@ function continueLabel(p){
   p = p || state.profile || {};
   if(starterOn(p)) return L('Start A1','A1\'e başla','A1 را شروع کن','Empezar A1');
   if(p.level === LEVELS[LEVELS.length - 1] && p.levelStage === 2) return L('Finish the roadmap','Yol haritasını bitir','نقشه‌ی راه را تمام کن','Terminar la hoja de ruta');
-  const nx = esc(nextDisplayLevel(p));
+  const nx = esc(rrPageName(nextDisplayLevel(p)));
   return '<span>' + L(`Continue: ${nx}`, `Devam et: ${nx}`, `برو به <bdi>${nx}</bdi>`, `Pasar a ${nx}`) + '</span>';   // one flex item in the .btn, the <bdi> inline
 }
 /* ============================= LIVE SPEAKING SESSION ENGINE =============================
@@ -17789,7 +17789,7 @@ function renderRoadmapBuild(){
     const sub = (it.goal && GOALS_META[it.goal] ? goalMetaLabel(it.goal) + ' · ' : '') + rbTypeLabel(it.type);
     return card(i, poster ? 'poster' : (RB_LOOK_OF[it.type] || 'purple'), sub, nodeTitle(it), poster, false);
   });
-  cards.push(card(rm.length, 'purple', displayLevel(p) + ' · ' + L('Report','Karne','کارنامه','Informe'), L('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página'), '', true));
+  cards.push(card(rm.length, 'purple', rrPageName(displayLevel(p)) + ' · ' + L('Report','Karne','کارنامه','Informe'), L('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página'), '', true));
   const n = rm.length, nTxt = LANG === 'fa' ? n.toLocaleString('fa-IR') : String(n);
   const who = name ? '<bdi>' + esc(name) + '</bdi>' : '';
   const wTitle = redo ? L('Your new roadmap is ready!','Yeni yol haritan hazır!','نقشه‌ی راه جدیدت آماده‌ست!','¡Tu nueva hoja de ruta está lista!')
@@ -18454,7 +18454,7 @@ function rrPickHtml(lv){
   if(!(state.viewParams || {}).pick) return '';
   const lvs = rrLevelsAvailable();
   if(lvs.length < 2) return '';
-  return `<div class="rr-pick">${lvs.map(l=>`<button class="rr-pick-chip${l === lv ? ' on' : ''}" data-action="rr-open" data-level="${esc(l)}" aria-pressed="${l === lv}" dir="ltr">${esc(l)}</button>`).join('')}</div>`;
+  return `<div class="rr-pick">${lvs.map(l=>`<button class="rr-pick-chip${l === lv ? ' on' : ''}" data-action="rr-open" data-level="${esc(l)}" aria-pressed="${l === lv}" dir="ltr">${esc(rrPageName(l))}</button>`).join('')}</div>`;
 }
 // The same chips on the Free teaser and on the Plus step (both built in the membership block).
 function rrWithPick(html, lv){
@@ -18677,7 +18677,9 @@ function pdTownHtml(states){
 // the latest finished page's superpower and three counts; the rest is locked for Free and opens with Plus.
 function pdReportHtml(){
   let rep = null, last = '';
-  try{ const lvs = rrLevelsAvailable(); last = lvs[lvs.length - 1] || ''; rep = last ? (rrReports()[rrStageKey(last)] || null) : null; }catch(e){ rep = null; }
+  try{ const lvs = rrLevelsAvailable();   // the newest page with a report, kept or built once from its record (rrEnsure, as the report screen does; farin-72 12-05)
+    for(let i = lvs.length - 1; i >= 0 && !rep; i--){ const r = typeof rrEnsure === 'function' ? rrEnsure(lvs[i]) : (rrReports()[rrStageKey(lvs[i])] || null); if(r){ rep = r; last = lvs[i]; } }
+  }catch(e){ rep = null; }
   const free = typeof mbPlan !== 'function' || mbPlan() === 'free';
   const top = rep
     ? `<div class="pd-eb">${pdStageHtml(last)} · ${L('your superpower','süper gücün','ابرقدرتت','tu superpoder')}</div>
@@ -19580,7 +19582,7 @@ function showPageComplete(){
     <div class="pc-page pc-page-plain">
       <div class="eyebrow" style="color:var(--ink-soft); text-align:center;">${esc(L('Page ' + lvName, lvName + ' sayfası', 'صفحه‌ی ' + lvName, 'Página ' + lvName))}</div>
       <p class="pc-line" dir="auto">${esc(L('Every card on this page is done.','Bu sayfadaki bütün kartlar bitti.','همه‌ی کارت‌های این صفحه تمام شد.','Todas las tarjetas de esta página están hechas.'))}</p>
-      <div class="pc-stamp" id="pc-stamp"><span>${esc(level)}</span><small>${L('COMPLETE','TAMAM','کامل شد','COMPLETO')}</small></div>
+      <div class="pc-stamp" id="pc-stamp"><span>${esc(rrPageName(level))}</span><small>${L('COMPLETE','TAMAM','کامل شد','COMPLETO')}</small></div>
     </div>
     <div class="pc-char-wrap" id="pc-char"><img src="roadmap-goal-clay.png" alt=""><span class="pc-pin" id="pc-pin">${esc(level)}</span></div>
     ${state.profile && state.profile.pathDone ? `<button class="btn" data-pc="mix" style="margin-top:10px; width:100%; max-width:320px; justify-content:center; background:var(--clay-orange); color:#fff; border:none;">${L('Keep it fresh: a review mix','Taze tut: karışık bir tekrar','تازه نگهش دار: یک مرور ترکیبی','Mantenlo fresco: un repaso variado')}</button>` : `<button class="btn" data-pc="advance" style="margin-top:10px; width:100%; max-width:320px; justify-content:center; background:var(--clay-orange); color:#fff; border:none;"><img src="icon-gradcap.png" alt="" style="width:22px; height:22px; object-fit:contain;">${continueLabel()}</button>`}
@@ -19780,7 +19782,7 @@ function renderRoadmapCard(p){
     const look = lookOf(item);
     // Label line: goal · type, plain text (the gold goal pill went with the other card decorations, 2026-11-21).
     let subtitleHtml;
-    if(isReport) subtitleHtml = esc(displayLevel(p) + ' · ' + L('Report','Karne','کارنامه','Informe'));
+    if(isReport) subtitleHtml = esc(rrPageName(displayLevel(p)) + ' · ' + L('Report','Karne','کارنامه','Informe'));
     else if(isSession) subtitleHtml = esc(L('Recommended — see prep, then message on WhatsApp',"Önerilir — önce hazırlığa bak, sonra WhatsApp'tan mesaj at",'پیشنهادی — اول آماده‌سازی را ببین، بعد در واتس‌اپ پیام بده','Recomendado — mira la preparación y luego escribe por WhatsApp'));
     else if(item.type === 'starter') subtitleHtml = esc(starterKindLabel(item));
     else if(item.goal && GOALS_META[item.goal]) subtitleHtml = esc(goalMetaLabel(item.goal)) + ' · ' + esc(m.label);
@@ -19866,7 +19868,7 @@ function renderRoadmapCard(p){
   // everything off", the souvenir fan into the journal, the done count, the progress bar; the Home ring keeps the %). The level and
   // stage title stay as one plain line; the journal and the Vocab Box open from Profile.
   return `
-      <div class="rm2-stage-title">${esc(displayLevel(p))} ${L('roadmap','yol haritası','نقشه‌ی راه', 'hoja de ruta')}${(() => { const th = roadmapThemeLabel(p); return th ? ` <span aria-hidden="true">·</span> <span class="rm2-theme" style="color:${archColor};">${esc(th)}</span>` : ''; })()}</div>
+      <div class="rm2-stage-title">${esc(rrPageName(displayLevel(p)))} ${L('roadmap','yol haritası','نقشه‌ی راه', 'hoja de ruta')}${(() => { const th = roadmapThemeLabel(p); return th ? ` <span aria-hidden="true">·</span> <span class="rm2-theme" style="color:${archColor};">${esc(th)}</span>` : ''; })()}</div>
       <div class="card-flat rm2-box" style="position:relative; padding:20px 10px;">
         ${spkStacked(roadmap.length + (stOn ? 0 : 1), currentIndex, pinFn, cardFn, L(arch.name.en,arch.name.tr,arch.name.fa, arch.name.es), startMedia, allDone ? L("You've made it!",'Başardın!','موفق شدی!', '¡Lo lograste!') : nextDisplayLevel(p), endMedia, staggerFrom, mbRoadmapPromo(roadmap, currentIndex))}
       </div>
@@ -32899,6 +32901,8 @@ function completeStageCheck(q){
 const RR_SLIDES = 6;
 const RR_TYPES = ['grammar','vocab','slang','story','dialogue','media','song','game','writing','speaking','box','session'];
 function rrStageKey(lv){ lv = String(lv || ''); return /\.2$/.test(lv) ? lv : lv + '.1'; }
+// The name a page is shown by (Farin 2026-12-05: "A2.1", page 1 = .1, page 2 = .2); the keys stay "A1" / "A1.2". Starter (A0, its name) as it is.
+function rrPageName(lv){ lv = String(lv == null ? '' : lv); return /^[ABC][12]$/.test(lv) ? lv + '.1' : lv; }
 function rrNextLevel(lv){ const i = LEVEL_STAGES.indexOf(lv); return (i >= 0 && i < LEVEL_STAGES.length - 1) ? LEVEL_STAGES[i + 1] : ''; }
 function rrReports(){
   const pr = state.progress;
@@ -33136,15 +33140,15 @@ function renderRoadmapReport(){
       .filter(x=>x[0] > 0).slice(0, 3);
     body = `<div class="fs-hero rr-hero">
         ${claySparkles()}
-        <span class="fs-pill">${esc(rep.lv)} · ${L('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página')}</span>
+        <span class="fs-pill">${esc(rrPageName(rep.lv))} · ${L('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página')}</span>
         <h1 class="display" dir="auto">${esc(name ? L(`${name}, you did it`, `${name}, başardın`, `${name}، از پسش برآمدی`, `${name}, lo has logrado`) : L('You did it','Başardın','از پسش برآمدی','Lo has logrado'))}<span class="dot">.</span></h1>
-        <p class="fs-sub" dir="auto">${esc(L(`Page ${rep.lv} is done. Here is what it gave you, in six quick cards.`, `${rep.lv} sayfası bitti. Sana neler kattığını altı kısa kartta gör.`, `صفحهٔ ${rep.lv} تمام شد. ببین چه چیزهایی به تو داد، در شش کارت کوتاه.`, `La página ${rep.lv} está hecha. Mira lo que te dio, en seis tarjetas rápidas.`))}</p>
+        <p class="fs-sub" dir="auto">${esc(L(`Page ${rrPageName(rep.lv)} is done. Here is what it gave you, in six quick cards.`, `${rrPageName(rep.lv)} sayfası bitti. Sana neler kattığını altı kısa kartta gör.`, `صفحهٔ ${rrPageName(rep.lv)} تمام شد. ببین چه چیزهایی به تو داد، در شش کارت کوتاه.`, `La página ${rrPageName(rep.lv)} está hecha. Mira lo que te dio, en seis tarjetas rápidas.`))}</p>
         <div class="fs-art"><div class="fs-disc" style="--g:${archColor};"></div><img src="${feSrc('m-trophy')}" alt=""></div>
       </div>
       ${tiles.length ? `<div class="lx-stats fs-stats" style="grid-template-columns:repeat(${tiles.length}, minmax(0,1fr));">${tiles.map(x=>`<div class="lx-stat"><span>${x[1]}</span><b class="display">${x[0]}</b></div>`).join('')}</div>` : ''}
       <div class="rr-sub">${L('Inside','İçinde','داخلش','Dentro')}</div>
       <div class="rr-inside">${[[2, L('Your superpower','Süper gücün','ابرقدرتت','Tu superpoder'), 'review'], [3, L('Tricky spots','Zorlandığın yerler','جاهای سخت','Puntos difíciles'), 'gram'], [4, L('Your best moments','En güzel anların','بهترین لحظه‌هایت','Tus mejores momentos'), 'lis'], [5, L('Next stop','Sıradaki durak','ایستگاه بعدی','Próxima parada'), 'story']].map(x=>`<button data-action="rr-go" data-i="${x[0]}" style="--c:var(--cat-${x[2]});"><i></i><span dir="auto">${x[1]}</span></button>`).join('')}</div>
-      <div class="rr-stamp" aria-hidden="true"><span>${esc(rep.lv)}</span><small>${L('COMPLETE','TAMAM','کامل شد','COMPLETO')}</small></div>`;
+      <div class="rr-stamp" aria-hidden="true"><span>${esc(rrPageName(rep.lv))}</span><small>${L('COMPLETE','TAMAM','کامل شد','COMPLETO')}</small></div>`;
   } else if(i === 1){
     const tiles = [[n.w, L('New words','Yeni kelime','کلمهٔ تازه','Palabras nuevas'), 'voc'], [n.g, L('Grammar','Dilbilgisi','گرامر','Gramática'), 'gram'],
       [n.r, L('Stories and dialogues','Hikaye ve diyalog','داستان و گفت‌وگو','Historias y diálogos'), 'story'], [n.gm, L('Games played','Oynanan oyun','بازی‌های انجام‌شده','Juegos jugados'), 'review'],
@@ -33187,17 +33191,17 @@ function renderRoadmapReport(){
     body = `<div class="fs-hero rr-hero">
         ${claySparkles()}
         <span class="fs-pill">${rep.next ? L('Next stop','Sıradaki durak','ایستگاه بعدی','Próxima parada') : L('The top','Zirve','قله','La cima')}</span>
-        <h1 class="display">${esc(rep.next || rep.lv)}<span class="dot">.</span></h1>
+        <h1 class="display">${esc(rrPageName(rep.next || rep.lv))}<span class="dot">.</span></h1>
         <p class="fs-sub" dir="auto">${esc(rep.next ? (thName ? thName : L('New words, new grammar, new games.','Yeni kelimeler, yeni dilbilgisi, yeni oyunlar.','کلمه‌های تازه، گرامر تازه، بازی‌های تازه.','Palabras nuevas, gramática nueva, juegos nuevos.'))
           : L('You finished the whole path. Your reviews keep every word fresh.','Bütün yolu bitirdin. Tekrarların her kelimeyi taze tutar.','کل مسیر را تمام کردی. مرورهایت همه‌ی کلمه‌ها را تازه نگه می‌دارند.','Has terminado todo el camino. Tus repasos mantienen frescas todas las palabras.'))}</p>
       </div>
-      <div class="fs-chips rr-track">${LEVEL_STAGES.map((s, k)=>`<span class="${k <= li ? 'done' : (s === rep.next ? 'cur' : '')}">${k <= li ? ICONS.check : ''}${esc(s)}</span>`).join('')}</div>
+      <div class="fs-chips rr-track">${LEVEL_STAGES.map((s, k)=>`<span class="${k <= li ? 'done' : (s === rep.next ? 'cur' : '')}">${k <= li ? ICONS.check : ''}${esc(rrPageName(s))}</span>`).join('')}</div>
       <p class="rr-sign" dir="auto">${esc(rep.next ? L('See you on the next page!','Bir sonraki sayfada görüşürüz!','صفحهٔ بعد می‌بینمت!','¡Nos vemos en la próxima página!') : L('So proud of you!','Seninle gurur duyuyorum!','به تو افتخار می‌کنم!','¡Qué orgullo!'))} <b>Farin</b></p>`;
   }
   queueFx(rrBindDom);
   if(!mbHasReport()) return rrWithPick(mbRrTeaserHtml(rep, i, body), lv);   // Free: the teaser's 3 steps (membership, 2026-12-03)
   const last = i === RR_SLIDES - 1;
-  const cta = last ? ((vp.fresh && rep.next) ? L(`Start ${rep.next}`, `${rep.next} başlasın`, `${rep.next} را شروع کن`, `Empezar ${rep.next}`) : L('Done','Tamam','تمام','Listo')) : L('Next','Devam','بعدی','Siguiente');
+  const cta = last ? ((vp.fresh && rep.next) ? L(`Start ${rrPageName(rep.next)}`, `${rrPageName(rep.next)} başlasın`, `${rrPageName(rep.next)} را شروع کن`, `Empezar ${rrPageName(rep.next)}`) : L('Done','Tamam','تمام','Listo')) : L('Next','Devam','بعدی','Siguiente');
   return `<div class="fs-scr rr" data-rr="${i}">
     <div class="rr-top">
       <div class="rr-segs" role="progressbar" aria-valuemin="1" aria-valuemax="${RR_SLIDES}" aria-valuenow="${i + 1}">${Array.from({length:RR_SLIDES}, (_, k)=>`<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
@@ -33254,7 +33258,7 @@ function rrShelfHtml(){
   if(!lv.length) return '';
   return `<div class="card-flat rr-shelf">
     <div class="eyebrow" style="color:var(--ink-soft);">${L('Page reports','Sayfa karneleri','کارنامهٔ صفحه‌ها','Informes de página')}</div>
-    <div class="rr-shelf-row">${lv.map(l=>`<button class="rr-shelf-chip" data-action="rr-open" data-level="${esc(l)}"><b>${esc(l)}</b><span>${L('Open','Aç','باز کن','Abrir')}</span></button>`).join('')}</div>
+    <div class="rr-shelf-row">${lv.map(l=>`<button class="rr-shelf-chip" data-action="rr-open" data-level="${esc(l)}"><b>${esc(rrPageName(l))}</b><span>${L('Open','Aç','باز کن','Abrir')}</span></button>`).join('')}</div>
   </div>`;
 }
 function startQuiz(kind, contextId, questions, backView, backParams, extra){
@@ -51489,7 +51493,7 @@ function mbRrTeaserGo(i){
 // The teaser's frame: 3 steps (the page, the superpower, Plus) instead of the 6 slides.
 function mbRrTeaserHtml(rep, i, body){
   const k = i === 2 ? 1 : 0;
-  if(i === 0) body = body.replace(/<p class="fs-sub" dir="auto">[\s\S]*?<\/p>/, ()=>`<p class="fs-sub" dir="auto">${esc(CL('Page ' + rep.lv + ' is done. Here is a first look at what it gave you.', rep.lv + ' sayfası bitti. İşte sana kattıklarına ilk bakış.', 'صفحه‌ی ' + rep.lv + ' تمام شد. این نگاه اول به چیزهایی است که به تو داد.', 'La página ' + rep.lv + ' está hecha. Aquí tienes un primer vistazo a lo que te dio.'))}</p>`);
+  if(i === 0) body = body.replace(/<p class="fs-sub" dir="auto">[\s\S]*?<\/p>/, ()=>`<p class="fs-sub" dir="auto">${esc(CL('Page ' + (typeof rrPageName === 'function' ? rrPageName(rep.lv) : rep.lv) + ' is done. Here is a first look at what it gave you.', (typeof rrPageName === 'function' ? rrPageName(rep.lv) : rep.lv) + ' sayfası bitti. İşte sana kattıklarına ilk bakış.', 'صفحه‌ی ' + (typeof rrPageName === 'function' ? rrPageName(rep.lv) : rep.lv) + ' تمام شد. این نگاه اول به چیزهایی است که به تو داد.', 'La página ' + (typeof rrPageName === 'function' ? rrPageName(rep.lv) : rep.lv) + ' está hecha. Aquí tienes un primer vistazo a lo que te dio.'))}</p>`);
   return `<div class="fs-scr rr mb-rr-tease" data-rr="${i}">
     <div class="rr-top">
       <div class="rr-segs" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${k + 1}">${[0, 1, 2].map(x=>`<i class="${x <= k ? 'on' : ''}"></i>`).join('')}</div>
@@ -51511,7 +51515,7 @@ function mbReportLockedHtml(rep){
     <div class="cp-head"><button class="cp-back" data-action="rr-close">${LANG === 'fa' ? '›' : '‹'} ${CL('Close','Kapat','بستن','Cerrar')}</button></div>
     <div class="screen" style="padding-top:0;">
       <header class="fs-hero mb-hero">
-        <span class="fs-pill">${esc(String(rep.lv || ''))} · ${CL('Page report','Sayfa karnesi','کارنامه‌ی صفحه','Informe de la página')}</span>
+        <span class="fs-pill">${esc(String((typeof rrPageName === 'function' ? rrPageName(rep.lv) : rep.lv) || ''))} · ${CL('Page report','Sayfa karnesi','کارنامه‌ی صفحه','Informe de la página')}</span>
         <h1 class="display">${CL('The rest of your report is in Plus','Karnenin devamı Plus\'ta','بقیه‌ی کارنامه‌ات در Plus است','El resto de tu informe está en Plus')}<span class="dot">.</span></h1>
         <p class="fs-sub" dir="auto">${esc(CL('It is saved for you.','Senin için kaydedildi.','برایت ذخیره شده است.','Está guardado para ti.'))}</p>
         <div class="fs-art sm"><div class="fs-disc" style="--g:rgba(255,255,255,.18);"></div><img src="${esc(feSrc('p-hooray'))}" alt=""></div>

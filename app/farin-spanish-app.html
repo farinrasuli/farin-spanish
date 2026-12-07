@@ -4077,6 +4077,7 @@ button.pd-tile { text-align:start; font:inherit; cursor:pointer; }
      jumps to the end. Every delay is written from the build's start time (rbStart), so a repaint mid-way picks the motion up where it was;
      every element's own style is its END state (prefers-reduced-motion shows the welcome card at once). Byte-identical in both apps. */
   .onb-build .screen{overflow:hidden;}
+  .onb-build.rb-first-cta .screen{padding-bottom:calc(142px + env(safe-area-inset-bottom, 0px));}
   .rb-skip{all:unset; box-sizing:border-box; cursor:pointer; padding:7px 14px; border-radius:999px; background:var(--bg-elevated); border:1px solid var(--border-soft); color:var(--ink-soft); font-weight:800; font-size:13px; opacity:0; visibility:hidden;}
   .rb-skip:focus-visible{outline:2px solid var(--fs-purple); outline-offset:2px;}
   .rb-body{position:relative; flex:1; display:flex; flex-direction:column; margin-top:6px;}
@@ -4892,6 +4893,8 @@ button.pd-tile { text-align:start; font:inherit; cursor:pointer; }
   .mb-lc-free .mb-cbox{margin-top:16px;}
   .mb-sample{margin-top:14px; text-align:start;}
   .mb-sample .mb-btn{width:100%; box-sizing:border-box;}
+  .mb-feedback-example{margin:8px 0 12px; text-align:start;}
+  .mb-feedback-example summary{cursor:pointer; color:var(--fs-purple-ink); padding:6px 0; font-weight:800;}
   .mb-rvlock .mb-tag{margin-inline-end:2px;}
   /* MB-CSS-END */
   /* BB-CSS-BEGIN */
@@ -11362,10 +11365,14 @@ function p5FirstRoadmap(rm){
   rm.unshift(rm.splice(at, 1)[0]);
   for(let i = 0; i <= at; i++) rm[i].n = i + 1;
 }
-function p5OpenFirstLesson(){
-  if(!state.profile.p5 || state.profile.p5.firstDone) return false;
+function p5FirstLessonNode(){
+  if(!state.profile.p5 || state.profile.p5.firstDone || state.profile.roadmapSetupPending) return null;
   const node = currentRoadmap().find(n=>rmRequired(n) && !isRoadmapNodeDone(n));
-  if(!p5Lesson(node)) return false;
+  return p5Lesson(node) ? node : null;
+}
+function p5OpenFirstLesson(){
+  const node = p5FirstLessonNode();
+  if(!node) return false;
   // Give Back a Home entry without painting Home before the first lesson.
   navHistory.length = 0;
   state.view = 'dashboard';
@@ -11603,12 +11610,22 @@ try{
    COURSES (unknown and hidden ones open the normal app) and kept in its own localStorage key, because a login replaces the profile and
    the first-run steps can span reloads. courseLinkLand() opens it once the learner has a finished profile, then clears it. */
 const COURSE_LINK_KEY = STORAGE_KEY + '.courseLink';
+const COURSE_LINK_START = COURSE_LINK_KEY + '.start';
 function courseLinkCourse(id){ const c = COURSES.find(x=>x.id===id); return c && !c.hidden ? c : null; }
 function courseLinkPending(){ try{ return courseLinkCourse(localStorage.getItem(COURSE_LINK_KEY)); }catch(e){ return null; } }
 function courseLinkLand(){
   const c = courseLinkPending();
   if(!c || !state.profile.completedDiagnostic) return false;
-  try{ localStorage.removeItem(COURSE_LINK_KEY); }catch(e){}
+  let start = false;
+  try{
+    start = localStorage.getItem(COURSE_LINK_START) === c.id;
+    localStorage.removeItem(COURSE_LINK_KEY); localStorage.removeItem(COURSE_LINK_START);
+  }catch(e){}
+  // An explicit lesson landing only opens an actual free unit of a live course.
+  if(start && c.status === 'live'){
+    const uid = courseOrder(c.id).find(id=>(c.freeUnits || []).includes(id) && courseFindUnit(c.id, id) && !courseUnitWaiting(c.id, id));
+    if(uid){ courseShow('course-lesson', {cid:c.id, uid}, c.id, true); return true; }
+  }
   // the same routing as courseCardHtml; courseShow leaves the Courses list under it, so Back lands there
   courseShow(c.status==='live' || c.status==='shell' ? 'course-detail' : 'course-gate', {cid:c.id}, c.id, false);
   return true;
@@ -11622,9 +11639,14 @@ function courseLinkNoteHtml(){
 try{
   const incomingCourse = new URLSearchParams(location.search).get('course');
   if(incomingCourse !== null){
-    if(location.hash !== '#admin' && courseLinkCourse(incomingCourse)) localStorage.setItem(COURSE_LINK_KEY, incomingCourse);
     const url = new URL(location.href);
+    if(location.hash !== '#admin' && courseLinkCourse(incomingCourse)){
+      localStorage.setItem(COURSE_LINK_KEY, incomingCourse);
+      if(url.searchParams.get('start') === 'lesson') localStorage.setItem(COURSE_LINK_START, incomingCourse);
+      else localStorage.removeItem(COURSE_LINK_START);
+    }
     url.searchParams.delete('course');
+    if(url.searchParams.get('start') === 'lesson') url.searchParams.delete('start');
     history.replaceState(null, '', url);
   }
 }catch(e){}
@@ -11640,7 +11662,7 @@ function mbLinkLand(){
   const url = new URL(location.href);
   url.searchParams.delete('plan');
   history.replaceState(history.state, '', url);
-  try{ localStorage.removeItem(COURSE_LINK_KEY); }catch(e){}
+  try{ localStorage.removeItem(COURSE_LINK_KEY); localStorage.removeItem(COURSE_LINK_START); }catch(e){}
   navHistory.length = 0;
   state.view = 'dashboard';
   state.viewParams = {};
@@ -12317,6 +12339,7 @@ function go(view, params){
   if(typeof echoStopRec === 'function' && view !== 'game-echo') echoStopRec();
   rlMicStop();   // and the lessons' Say it listener (the speaking mic stops in render() once its screen goes)
   navHistory.push({view: state.view, params: state.viewParams, label: msgScreenLabel()});   // MSG-V2: the screen's heading, for "wrote from"
+  p7FirstRoadmapOpen(view, params);
   state.view = view; state.viewParams = params || {}; save(); render(); window.scrollTo(0,0);
   pushHistoryEntry();
 }
@@ -12396,6 +12419,15 @@ function p7Begin(p){
   let ib = '';
   try{ const r = srcRead(SRC_KEY + '.' + ONB_APP.self); ib = r && typeof r.ib === 'string' ? r.ib : p7InApp(); }catch(e){ ib = p7InApp(); }
   a.d0 = localDateStr(new Date(Number(p.joinedAt) || Date.now())); a.dl = [0]; a.ib = ib;
+}
+// Use the same learner record and backup as first-day completion, no separate event or activity details.
+function p7FirstRoadmapOpen(view, params){
+  const a = state.profile && state.profile.activity;
+  if(!a || a.fs0 !== false || state.view !== 'dashboard' || !params || dn(todayISO()) !== 0) return;
+  const n = p5FirstLessonNode();
+  if(!n || params.id !== n.refId) return;
+  const views = {grammar:['grammar-trap'], vocab:['vocab-set-intro','vocab-rounds'], dialogue:['dialogue'], story:['story-detail'], starter:['starter-lesson']};
+  if((views[n.type] || []).includes(view)) a.fs0 = true;
 }
 // An open, or the page shown again (a tab left open since yesterday): today into dl. True on a new day.
 function p7Open(){
@@ -18349,6 +18381,9 @@ function rbAnswers(){
 function rbPlay(redo){
   const still = (()=>{ try{ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } })();
   rbStart = still ? 0 : Date.now();
+  // Measure only the new learners who actually get the day-zero first-activity choice.
+  const a = state.profile && state.profile.activity;
+  if(!redo && a && Array.isArray(a.dl) && a.fs0 === undefined && dn(todayISO()) === 0 && p5FirstLessonNode()) a.fs0 = false;
   go('roadmap-build', redo ? {redo:true} : {});
   navHistory.length = 0;   // the account exists now: Back during the build or on the card goes Home, never to the account step
 }
@@ -18381,6 +18416,10 @@ function renderRoadmapBuild(){
   if(t > RB_T.end + 1000) rbStart = 0;
   const at = ms=>`animation-delay:${Math.round(ms - t)}ms;`;   // negative once it has passed: a repaint picks the motion up where it was
   const rm = currentRoadmap(), name = (p.name || '').trim();
+  const firstCTA = !redo && p5FirstLessonNode();
+  const actions = firstCTA
+    ? `<button type="button" class="btn btn-primary fs-cta onb-cta" data-action="welcome-continue">${esc(L('Start my first activity','İlk etkinliğime başla','تمرین اولم رو شروع کن','Empezar mi primera actividad'))}</button><button type="button" class="onb-login" data-action="welcome-continue" data-roadmap="1">${esc(L('View my roadmap','Yol haritamı gör','نقشهٔ راهم رو ببین','Ver mi hoja de ruta'))}</button>`
+    : `<button type="button" class="btn btn-primary fs-cta onb-cta" data-action="welcome-continue">${L("Let's go", 'Hadi başlayalım', 'بزن بریم', '¡Vamos!')}</button>`;
   const chips = rbAnswers().map((a, i)=>`<span class="rb-fly" style="animation:rbFly .45s cubic-bezier(.55,0,.75,.4) both; ${at(RB_T.fly + i * RB_T.flyStep)}"><span class="rb-chip" style="--c:${a.c}; animation:rbChipIn .45s cubic-bezier(.22,1.35,.36,1) both; ${at(RB_T.chip + i * RB_T.chipStep)}"><i></i><bdi>${esc(a.t)}</bdi></span></span>`).join('');
   // one card: the first ones drop in one by one (the rest are below the fold until the scroll); the Page report card lights up at the end
   const card = (i, look, sub, title, poster, report)=>{
@@ -18405,7 +18444,7 @@ function renderRoadmapBuild(){
       'نقشهٔ راهت آماده‌ست؛ درست بر اساس سطح و هدف‌های خودت. روزی چند دقیقه کافیه، منم قدم‌به‌قدم کنارتم.',
       'Tu hoja de ruta está lista, hecha para tu nivel y tus objetivos. Con unos minutos al día basta, y yo estoy a tu lado en cada paso.');
   queueFx(()=>{ rbMeasure(); if(rbStart) rbSync(t); });
-  return `<div class="${t < 60 ? 'fade-in ' : ''}fs-scr onb-welcome onb-build">
+  return `<div class="${t < 60 ? 'fade-in ' : ''}fs-scr onb-welcome onb-build${firstCTA ? ' rb-first-cta' : ''}">
     <div class="screen">
       <div class="onb-top"><div class="wordmark">Farin<span>${ONB_APP.word}</span></div><button class="rb-skip" data-action="rb-skip" style="animation:rbGone .25s ease both; ${at(RB_T.sheet)}">${L('Skip','Geç','رد شو','Saltar')}</button></div>
       <div class="rb-body">
@@ -18433,7 +18472,7 @@ function renderRoadmapBuild(){
         </div>
       </div>
     </div>
-    <div class="onb-foot rb-foot" style="animation:rbShow .35s ease both; ${at(RB_T.cta)}"><button class="btn btn-primary fs-cta onb-cta" data-action="welcome-continue">${L("Let's go", 'Hadi başlayalım', 'بزن بریم', '¡Vamos!')}</button></div>
+    <div class="onb-foot rb-foot" style="animation:rbShow .35s ease both; ${at(RB_T.cta)}">${actions}</div>
   </div>`;
 }
 function renderDiagStep(){
@@ -18718,6 +18757,10 @@ function renderPrivacyPolicy(){
             "İlk haftaların: 5 Aralık 2026'dan itibaren açılan hesaplarda, bir ders ya da kart bitirdiğin günler ve ilk 60 gününün hangilerinde uygulamayı açtığın (ikisi de katıldığın günden itibaren sayılır), ilkini ne zaman bitirdiğin ve uygulamayı ilk kez Instagram, Facebook ya da Telegram'ın içinde açıp açmadığın. Her hesapta, bildirim sorusuna verdiğin son cevap (izin verdin, engelledin, şimdi değil ya da bildirim gösteremeyen bir iPhone tarayıcısı). Yedeğinle birlikte saklanır; bunu yalnızca yeni öğrencilerin geri gelip gelmediğini görmek ve ilk günleri daha iyi yapmak için kullanırız.",
             "هفته‌های اولت: برای حساب‌هایی که از ۵ دسامبر ۲۰۲۶ ساخته می‌شوند، روزهایی که یک درس یا کارت را تمام کردی و اینکه در کدام روزهای ۶۰ روز اولت اپ را باز کردی (هر دو از روزی که عضو شدی شمرده می‌شوند)، اولینش را کِی تمام کردی، و اینکه بار اول اپ را داخل اینستاگرام، فیسبوک یا تلگرام باز کردی یا نه. برای همه‌ی حساب‌ها، آخرین جوابت به سؤال اعلان‌ها (اجازه دادی، اجازه ندادی، «الان نه» را زدی، یا مرورگر آیفونی بود که اعلان نشان نمی‌دهد). این‌ها همراه پشتیبان حسابت ذخیره می‌شوند و فقط برای این به کارشان می‌بریم که ببینیم زبان‌آموزهای تازه برمی‌گردند یا نه، تا روزهای اول را بهتر کنیم.",
             "Tus primeras semanas: en las cuentas creadas desde el 5 de diciembre de 2026, los días en que terminaste una lección o tarjeta y en qué días de tus primeros 60 abriste la app (ambos contados desde el día en que te uniste), cuándo terminaste la primera y si abriste la app por primera vez dentro de Instagram, Facebook o Telegram. En todas las cuentas, tu última respuesta a la pregunta de las notificaciones (permitir, bloquear, ahora no, o un navegador de iPhone que no puede mostrarlas). Se guarda con tu copia de seguridad y solo lo usamos para ver si los nuevos estudiantes vuelven, y así mejorar los primeros días."),
+          L("We also keep a yes or no on whether you opened your first free roadmap activity on joining day, if you were shown that option. It is included in your saved progress and used in totals to improve the first day.",
+            "Bu seçenek sana gösterildiyse, katıldığın gün yol haritandaki ilk ücretsiz etkinliği açıp açmadığını da kaydederiz. İlerlemenle birlikte saklanır ve ilk günü iyileştirmek için toplam sayılarda kullanılır.",
+            "اگر گزینهٔ شروع اولین تمرین رایگان نقشهٔ راه را ببینی، ثبت می‌کنیم که روز عضویت تمرین را باز کردی یا نه. این مورد همراه پیشرفتت ذخیره می‌شود تا با آمار کلی، تجربهٔ روز اول را بهتر کنیم.",
+            "Si se te mostró la opción, guardamos un sí o un no según si abriste tu primera actividad gratuita de la hoja de ruta el día que te uniste. Se guarda con tu progreso y lo usamos en datos agrupados para mejorar el primer día."),
           L("How you found FEschool: your answer to the optional “How did you find FEschool?” question, and where you first opened the app from (for example a link on our website, Instagram or Telegram, a Google search or the Android app), with that link's campaign tags. It is saved with your account when you sign up, and we use it only to see which ways bring people to FEschool.",
             "FEschool'u nasıl bulduğun: isteğe bağlı «FEschool'u nasıl buldun?» sorusuna verdiğin cevap ve uygulamayı ilk nereden açtığın (örneğin web sitemizdeki, Instagram'daki ya da Telegram'daki bir bağlantı, bir Google araması veya Android uygulaması), o bağlantının kampanya etiketleriyle birlikte. Kayıt olduğunda hesabınla birlikte saklanır; bunu yalnızca insanların FEschool'a hangi yollardan geldiğini görmek için kullanırız.",
             "اینکه FEschool را از کجا پیدا کردی: جوابت به سؤال اختیاری «FEschool رو از کجا پیدا کردی؟» و اینکه اپ را اولین بار از کجا باز کردی (مثلاً لینکی در سایت ما، اینستاگرام یا تلگرام، جست‌وجو در گوگل یا اپ اندروید)، همراه با برچسب‌های کمپین آن لینک. موقع ثبت‌نام همراه حسابت ذخیره می‌شود و فقط برای این از آن استفاده می‌کنیم که ببینیم آدم‌ها از چه راه‌هایی به FEschool می‌رسند.",
@@ -36119,10 +36162,10 @@ const HANDLERS = {
       farinPwBusy = false; state.viewParams = {pwError:'network', name}; render();
     });
   },
-  'welcome-continue'(){
+  'welcome-continue'(el){
     const redo = state.view === 'roadmap-build' && !!(state.viewParams || {}).redo;
     rbStart = 0;
-    if(!redo && p5OpenFirstLesson()) return;
+    if(!redo && !(el && el.dataset.roadmap) && p5OpenFirstLesson()) return;
     go('dashboard');
     navHistory.length = 0;   // Back on Home never returns to the welcome card
   },
@@ -43281,7 +43324,8 @@ function renderCourseDone(){
   const sc = cp.scores[uid+':drill'];
   if(sc && it.drill) work.push(`<div class="card-flat cd-work"><div class="cs-eyebrow">${esc(courseUp(cl(it.drill.title)))}</div><p>${esc(CL(sc.right+' of '+sc.total+' right', sc.total+' sorudan '+sc.right+' doğru', sc.right+' از '+sc.total+' درست', sc.right+' de '+sc.total+' correctas'))}</p></div>`);
   { const ie = courseIeDoneWork(cid, uid, it); if(ie) work.push(ie); }
-  const ed = courseIeExamDone(c, uid);
+  const ed = courseIeExamDone(c, uid), sampleOffer = mbSampleEndHtml(c, uid);
+  if(sampleOffer){ nextCard = ''; btn = ''; }
   return `<div class="fade-in course-done">
     ${courseShellTopHtml(cid, uid, null)}
     <div class="screen cs-center" style="padding-top:14px;">
@@ -43292,7 +43336,7 @@ function renderCourseDone(){
         <p style="margin:4px 0 0; font-size:14.5px; line-height:1.45;" dir="${courseTD()}">${esc(courseQuote(cl(f.u.cando)))}</p></div>` : ''}
       ${work.length ? `<div class="cd-works"><div class="cl-steps-h">${esc(courseUp(CL('Your work','Çalışmaların','کارهای تو','Tu trabajo')))}</div>${work.join('')}</div>` : ''}
       ${nextCard}
-      ${typeof mbSampleEndHtml === 'function' ? mbSampleEndHtml(c, uid) : ''}
+      ${sampleOffer}
       ${mockCard}
       <button class="link-btn cs-back-course" data-action="course-close" data-cid="${cid}" style="display:block; margin:16px auto 0;">${CL('Back to the course','Kursa dön','برگشت به دوره','Volver al curso')}</button>
     </div>
@@ -44664,7 +44708,8 @@ function deleReviewHtml(cid, uid, w){
     const tag = typeof mbTagHtml === 'function' ? mbTagHtml('guided') : '<b>GUIDED</b>';
     return `<div class="card-flat course-review dl-rvlock" style="margin-top:14px;"><div class="dl-rvtop">${tag}<span class="eyebrow">${CL('Teacher review','Öğretmen incelemesi','بررسی معلم','Revisión del profesor')}</span></div>
       <p dir="${courseTD()}">${esc(cl(rv.locked))}</p>
-      ${typeof mbBazaar === 'function' && mbBazaar() ? '' : `<button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${COURSE_LOCK_SVG} <span>${esc(cl(rv.label))}</span></button>`}</div>`;   // Bazaar app: the lock explained, no Guided button
+      ${mbGuidedExampleHtml(cid)}
+      ${mbBazaar() ? '' : `<button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${COURSE_LOCK_SVG} <span>${esc(mbSeeGuided())}</span></button>`}</div>`;   // Bazaar app: the lock explained, no Guided button
   }
   return courseReviewHtml(cid, uid, w);
 }
@@ -46743,6 +46788,8 @@ function courseRDoneLessonHtml(cid, uid){
   } else if(pd) btn = `<button class="btn btn-primary cs-main" data-action="course-open" data-view="${courseUnitAccess(c, pd.id) && courseFinalUnlocked(c) ? 'course-final' : 'course-gate'}" data-cid="${cid}">${CL('Final project', 'Final projesi', 'پروژه‌ی پایانی', 'Proyecto final')}</button>`;
   const mk = mock ? courseFindUnit(cid, mock) : null;
   const mockCard = mk ? `<div class="card-flat cd-mock"><div class="eyebrow">${esc(courseUp(courseLessonName(cid, mock)))}</div><p dir="${courseTD()}">${esc(cl(mk.u.title))}</p><button class="btn btn-sm btn-ghost" data-action="course-go" data-cid="${cid}" data-uid="${esc(mock)}">${CL('Open the mock test', 'Deneme sınavını aç', 'باز کردن آزمون آزمایشی', 'Abrir el simulacro')}</button></div>` : '';
+  const sampleOffer = mbSampleEndHtml(c, uid);
+  if(sampleOffer){ nextCard = ''; btn = ''; }
   return `<div class="fade-in course-done tr-ldone lx-page lx-course fs-scr">
     <div class="cs-top"><button class="cs-x" data-action="course-close" data-cid="${cid}" aria-label="${esc(CL('Close', 'Kapat', 'بستن', 'Cerrar'))}">${COURSE_X_SVG}</button><span style="flex:1;"></span></div>
     <div class="screen" style="padding-top:6px;">
@@ -46754,7 +46801,7 @@ function courseRDoneLessonHtml(cid, uid){
       ${cando || rem ? `<div class="card-flat cs-card-green tr-cando"><b>${esc(trs('l.cando'))}</b>${cando ? `<p dir="${courseTD()}">${isoHtml(cando)}</p>` : ''}${rem ? `<p class="tr-rem" dir="${courseTD()}">${isoHtml(rem)}</p>` : ''}</div>` : ''}
       ${back.map(n=>`<p class="tr-line" dir="${courseTD()}">${trsH('l.back', {no:nl, n})}</p>`).join('')}
       ${btxt && atxt ? `<p class="tr-line" dir="${courseTD()}">${trsH('l.saved')}</p>` : ''}
-      ${nextCard}${typeof mbSampleEndHtml === 'function' ? mbSampleEndHtml(c, uid) : ''}${mockCard}
+      ${nextCard}${sampleOffer}${mockCard}
       <button class="link-btn cs-back-course" data-action="course-close" data-cid="${cid}" style="display:block; margin:16px auto 0;">${CL('Back to the course', 'Kursa dön', 'برگشت به دوره', 'Volver al curso')}</button>
     </div>
     <div class="cs-foot">${btn}</div>
@@ -48965,13 +49012,16 @@ function adminFwOf(p){
     (Array.isArray(a.dd) ? a.dd : []).forEach(n=>{ n = Number(n) + off; if(n >= 0 && n < 60) dd.add(n); });
     if(Number(a.fd) > 0 && (!fd || Number(a.fd) < fd)) fd = Number(a.fd);
   });
-  return (p._fw = {dl, dd, fd, ib:String(first.profile.activity.ib || ''), first, d0:base});
+  const firstStart = first.profile.activity.fs0;
+  const fs0 = typeof firstStart === 'boolean' ? recs.some(u=>u.profile.activity.fs0 === true && adminFwD0(u) === base) : null;
+  return (p._fw = {dl, dd, fd, fs0, ib:String(first.profile.activity.ib || ''), first, d0:base});
 }
 // [yes, closed, open] for one measure over a list of people
 function adminFwRate(list, k){
-  const today = adminFwDayOrd(Date.now()), need = k === 'd0' ? 1 : k === 'd1' ? 2 : 8; let y = 0, n = 0, open = 0;
+  const today = adminFwDayOrd(Date.now()), need = k === 'd0' || k === 'fs0' ? 1 : k === 'd1' ? 2 : 8; let y = 0, n = 0, open = 0;
   list.forEach(p=>{ const f = adminFwOf(p); if(!f) return;
-    const yes = k === 'd0' ? f.dd.has(0) : k === 'd1' ? f.dl.has(1) : [1, 2, 3, 4, 5, 6, 7].some(d=>f.dl.has(d));
+    if(k === 'fs0' && f.fs0 === null) return;
+    const yes = k === 'fs0' ? f.fs0 : k === 'd0' ? f.dd.has(0) : k === 'd1' ? f.dl.has(1) : [1, 2, 3, 4, 5, 6, 7].some(d=>f.dl.has(d));
     if(today - f.d0 >= need){ n++; if(yes) y++; } else open++; });
   return [y, n, open];
 }
@@ -48996,10 +49046,10 @@ function adminFwPage(all){
   const now = Date.now(), m = all.filter(adminFwOf), app = adminInsAppNow(), appWord = app === 'all' ? 'both apps' : app === 'es' ? 'the Spanish app' : 'the English app';
   const wk = t=>{ const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
   const w0 = wk(now), weeks = []; for(let i = 0; i < 8; i++) weeks.push(wk(w0 - i * 7 * 86400000 + 3 * 3600000));
-  const head = first=>'<thead><tr><th scope="col">' + first + '</th><th scope="col">Joined</th><th scope="col" title="Finished a card or lesson on the day they joined">Lesson day 0</th><th scope="col" title="Opened the app the day after joining">Back day 1</th><th scope="col" title="Opened the app on any of the 7 days after joining">Back in 7 days</th></tr></thead>';
-  const NM = '<td colspan="3"><span class="fw-nm">not measured</span></td>';
+  const head = first=>'<thead><tr><th scope="col">' + first + '</th><th scope="col">Joined</th><th scope="col" title="Opened their first free roadmap activity on the day they joined">Start day 0</th><th scope="col" title="Finished a card or lesson on the day they joined">Lesson day 0</th><th scope="col" title="Opened the app the day after joining">Back day 1</th><th scope="col" title="Opened the app on any of the 7 days after joining">Back in 7 days</th></tr></thead>';
+  const NM = '<td colspan="4"><span class="fw-nm">not measured</span></td>';
   const row = (label, joined, meas)=>'<tr><th scope="row">' + label + '</th><td><b>' + joined.length + '</b>' + (meas.length && meas.length < joined.length ? '<small>' + meas.length + ' measured</small>' : '') + '</td>'
-    + (meas.length ? adminFwCell(meas, 'd0') + adminFwCell(meas, 'd1') + adminFwCell(meas, 'd7') : NM) + '</tr>';
+    + (meas.length ? adminFwCell(meas, 'fs0') + adminFwCell(meas, 'd0') + adminFwCell(meas, 'd1') + adminFwCell(meas, 'd7') : NM) + '</tr>';
   const rows = weeks.map((s, i)=>{ const e = i ? weeks[i - 1] : Infinity, j = all.filter(p=>p.joined && p.joined >= s && p.joined < e);
     return row(i ? esc(new Date(s).toLocaleDateString('en-GB', {day:'numeric', month:'short'})) : 'This week', j, j.filter(adminFwOf)); }).join('');
   const table = '<div class="ins-gridwrap"><table class="src-tbl fw-tbl">' + head('Week from') + '<tbody>' + rows + '</tbody><tfoot>' + row('All measured', m, m) + '</tfoot></table></div>';
@@ -49009,7 +49059,7 @@ function adminFwPage(all){
       + keys.map(k=>row(esc(labelOf(k)), g[k], g[k])).join('') + '</tbody></table></div>' : '<p class="ap-empty">Nobody measured yet.</p>', esc('Every measured learner of ' + appWord + ', all weeks together.')); };
   const chOf = p=>{ const x = adminSrcOf(p); return x.st === 'rec' ? x.ch : 'unrec'; };
   return adminInsCard('First weeks', 'Do new learners come back?', table,
-      esc('Learners who joined ' + appWord + ', by the week they joined (Monday to Sunday; the "Seen in" filter does not apply). Lesson day 0 = finished a card or lesson on the day they joined; back day 1 = opened the app the day after; back in 7 days = opened it on any of the 7 days after. Days are calendar days on each learner\'s own phone. Only learners whose window is over are counted; +N open = still inside it. Accounts made before this update keep no visit days, so they show as not measured, never as 0.'))
+      esc('Learners who joined ' + appWord + ', by the week they joined (Monday to Sunday; the "Seen in" filter does not apply). Start day 0 = opened the first free roadmap activity on joining day, among learners shown the first-activity choice (— means not measured). Lesson day 0 = finished any card or lesson on that day; back day 1 = opened the app the day after; back in 7 days = opened it on any of the 7 days after. Days are calendar days on each learner\'s own phone. Only learners whose window is over are counted; +N open = still inside it. Accounts made before this update keep no visit days, so they show as not measured, never as 0.'))
     + split('By channel', 'Channel', chOf, k=>k === 'unrec' ? 'Not recorded' : adminSrcLabel(k))
     + split('By device', 'Device', adminFwDevice, k=>k)
     + split('By in-app browser', 'First opened', p=>adminFwOf(p).ib, k=>ADMIN_FW_IB[k] || k);
@@ -52385,25 +52435,45 @@ function mbReviewOk(cid){
   if(plan === 'guided') return true;
   return plan === 'plus' && Date.now() < mbReviewKeepUntil();
 }
+// Opt-in example inside the existing locked teacher-review card, not a new promotion or learner submission.
+function mbGuidedExampleHtml(cid){
+  if(mbBazaar()) return '';
+  const es = /^dele(?:-|$)/.test(cid);
+  const before = es ? 'No puedo ir.' : 'The number went up.';
+  const after = es ? 'No podré asistir a la reunión del lunes porque tengo una cita médica.' : 'The proportion rose from 20% to 35% between 2010 and 2020.';
+  const note = es
+    ? CL('Name the event and give a brief reason so the reader knows exactly what you mean.','Okurun neyi kastettiğini anlaması için etkinliği ve kısa bir gerekçeyi belirt.','بگو کدوم برنامه‌ست و یک دلیل کوتاه بیار تا خواننده دقیق متوجه بشه.','Menciona el evento y añade un motivo breve para que el lector entienda a qué te refieres.')
+    : CL('Name what changed and give both figures and dates, not just the direction.','Sadece yönü değil, neyin değiştiğini, iki değeri ve tarihleri de belirt.','فقط نگو افزایش داشته؛ بگو چی تغییر کرده و هر دو عدد و تاریخ رو بنویس.','Indica qué cambió y da las cifras y las fechas, no solo la dirección.');
+  return `<details class="mb-feedback-example">
+    <summary>${esc(CL('See a feedback example','Geri bildirim örneğini gör','نمونهٔ بازخورد رو ببین','Ver un ejemplo de comentarios'))}</summary>
+    <p dir="auto"><b>${esc(CL('Example draft','Örnek taslak','پیش‌نویس نمونه','Borrador de ejemplo'))}:</b> <bdi lang="${es ? 'es' : 'en'}">${esc(before)}</bdi></p>
+    <p dir="auto"><b>${esc(CL('Tutor feedback','Öğretmen geri bildirimi','بازخورد معلم','Comentarios del profesor'))}:</b> ${esc(note)}</p>
+    <p dir="auto"><b>${esc(CL('Revised example','Düzeltilmiş örnek','نمونهٔ اصلاح‌شده','Ejemplo revisado'))}:</b> <bdi lang="${es ? 'es' : 'en'}">${esc(after)}</bdi></p>
+  </details>`;
+}
+function mbSeeGuided(){ return CL('See Guided','Guided’ı incele','Guided رو ببین','Ver Guided'); }
 // Where the review would be (course open, not DELE): the Guided lock, as DELE shows it. The Bazaar app: explained, no Guided button.
 function mbReviewLockHtml(cid, uid, w){
   const c = courseGet(cid);
   if(!c || !c.teacherReview || !w || (typeof deleItem === 'function' && deleItem(w)) || !courseUnlocked(cid) || courseReviewTestOn() || mbReviewOk(cid)) return '';
   return `<div class="card-flat course-review dl-rvlock mb-rvlock" style="margin-top:14px;"><div class="dl-rvtop">${mbTagHtml('guided')}<span class="eyebrow">${CL('Teacher review','Öğretmen incelemesi','بررسی معلم','Revisión del profesor')}</span></div>
     <p dir="auto">${esc(CL('Guided members can send this to Farin for review.','Guided üyeler bunu incelemesi için Farin\'e gönderebilir.','اعضای Guided می‌توانند این را برای بررسی برای فرین بفرستند.','Los miembros Guided pueden enviar esto a Farin para que lo revise.'))}</p>
-    ${mbBazaar() ? '' : `<button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${typeof COURSE_LOCK_SVG === 'string' ? COURSE_LOCK_SVG : ICONS.lock} <span>${esc(CL('Send to Farin for review','Farin\'e incelemeye gönder','ارسال برای بررسی فرین','Enviar a Farin para revisión'))}</span></button>`}</div>`;
+    ${mbGuidedExampleHtml(cid)}
+    ${mbBazaar() ? '' : `<button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${typeof COURSE_LOCK_SVG === 'string' ? COURSE_LOCK_SVG : ICONS.lock} <span>${esc(mbSeeGuided())}</span></button>`}</div>`;
 }
 
 /* ---------- the end of a course's free lesson: the Plus invitation (Free only; none in the Bazaar app) ---------- */
 function mbSampleEndHtml(c, uid){
   if(!c || mbPlan() !== 'free' || mbBazaar() || courseUnlocked(c.id) || coursePreviewOn() || !(c.freeUnits || []).includes(uid)) return '';
   const next = courseUnitAfter(c.id, uid);
-  if(next && courseUnitAccess(c, next)) return '';   // more of the free part to come
+  if(!next || courseUnitAccess(c, next)) return '';   // no locked next lesson to offer
+  const completed = courseRoundsOn(c.id, uid) ? courseRStatus(c.id, uid).every(Boolean) : courseUnitFinished(c.id, uid);
+  const title = courseLessonTitleLine(c.id, next);
+  if(!completed || !title) return '';
   return `<div class="course-unlock mb-cbox mb-sample">
-    <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('You finished your free lesson','Ücretsiz dersini bitirdin','درس رایگانت را تمام کردی','Terminaste tu lección gratis')}</b></div>
-    <p dir="auto">${esc(CL('Plus opens the rest of this course.','Plus bu kursun devamını açar.','Plus بقیه‌ی این دوره را باز می‌کند.','Plus abre el resto de este curso.'))}</p>
-    <p dir="auto">${esc(mbPitch())}</p>
-    <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>
+    <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('Your next lesson','Sıradaki dersin','درس بعدی‌ات','Tu siguiente lección')}</b></div>
+    <p dir="auto"><bdi>${esc(title)}</bdi></p>
+    <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Continue this course with Plus','Bu kursa Plus ile devam et','با Plus این دوره رو ادامه بده','Sigue este curso con Plus')}</button>
   </div>`;
 }
 

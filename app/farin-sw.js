@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v100';   // 2026-12-07: First-session lessons and daily streaks; v99 2026-12-07: Website membership checkout; v98 2026-12-06: Vivir en España lesson 1.4: the Persian gloss of «Soy la inquilina del tercero B» shows the flat number as 3B (it read B3)
+const CACHE = 'farin-spanish-v101';   // Growth: first activity, course sample deep links and contextual review examples; previous: 2026-12-07: First-session lessons and daily streaks; v99 2026-12-07: Website membership checkout; v98 2026-12-06: Vivir en España lesson 1.4: the Persian gloss of «Soy la inquilina del tercero B» shows the flat number as 3B (it read B3)
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files

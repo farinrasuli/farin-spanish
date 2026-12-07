@@ -28,27 +28,84 @@
 .stk-chip.lit svg { color:inherit; }
 .stk-chip .sparkle { position:absolute; width:6px; height:6px; top:-3px; inset-inline-end:3px; color:#fff; }
 button.pd-tile { text-align:start; font:inherit; cursor:pointer; }
-.stk-sheet { max-height:calc(100dvh - 32px); overflow:auto; max-width:360px; }
-.stk-sheet p { font-size:.8rem; margin:.45rem 0; }
-.stk-hero { display:flex; gap:8px; align-items:center; justify-content:center; font:700 3rem/1 Fredoka,sans-serif; }
-.stk-hero svg { color:var(--clay-coral-deep); width:44px; height:44px; }
-.stk-status { font-weight:700; }
-.stk-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; align-items:center; text-align:center; }
-.stk-week-names { font-size:.75rem; margin:4px 0; }
-.stk-day { display:grid; place-items:center; min-height:28px; border-radius:999px; background:var(--bg-sunken); font-size:.78rem; box-sizing:border-box; }
-.stk-week .stk-day { min-height:34px; }
-.stk-week.perfect { background:var(--clay-coral-deep); border-radius:999px; }
+.stk-sheet {
+  --stk-purple:#5a3fd6; --stk-label:#514666; --stk-paper:#f8f4ff;
+  display:grid; gap:12px; box-sizing:border-box; width:100%; max-width:406px;
+  max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain;
+  padding:18px; border:1px solid #fff; border-radius:30px; background:#fff; color:#251b36;
+  box-shadow:0 20px 60px -22px #44248165; cursor:default; color-scheme:light;
+}
+.stk-head { display:flex; align-items:center; gap:9px; min-width:0; }
+.stk-head h2.display { flex:1; min-width:0; margin:0; color:inherit; font-size:clamp(21px,6.5vw,27px); line-height:1.15; font-weight:650; }
+.stk-round-btn { display:grid; place-items:center; flex:0 0 42px; width:42px; height:42px; padding:0;
+  border:0; border-radius:50%; background:var(--stk-paper); color:var(--stk-purple); font:700 25px/1 Nunito,sans-serif; cursor:pointer; }
+.stk-round-btn:disabled { opacity:.38; cursor:default; }
+.stk-hero {
+  position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  align-items:center; gap:4px; min-height:163px; padding:14px 12px 14px 18px; padding-inline:18px 12px; overflow:hidden;
+  border:1px solid #ebdfff; border-radius:24px;
+  background:radial-gradient(circle at 84% 12%,#fff5e0,transparent 58%),linear-gradient(135deg,#f3eaff,#eee4ff);
+}
+.stk-score { position:relative; z-index:1; display:grid; justify-items:start; gap:4px; min-width:0; color:var(--stk-purple); }
+.stk-score svg { width:29px; height:29px; box-sizing:border-box; padding:5px; border-radius:10px; background:#ffe9cb; color:#a54317; }
+.stk-score strong { font:650 clamp(42px,14vw,59px)/.96 Fredoka,Nunito,sans-serif; }
+.stk-score span { font-size:.88rem; font-weight:850; line-height:1.25; color:#423260; }
+[dir="rtl"] .stk-score strong { font-family:Vazirmatn,sans-serif; }
+.stk-pose { position:relative; align-self:stretch; display:grid; place-items:center; min-width:0; }
+.stk-pose::before { content:""; position:absolute; width:96%; max-width:143px; max-height:143px; aspect-ratio:1;
+  border:1px solid #ffffffc0; border-radius:50%; background:linear-gradient(140deg,#ffffffbd,#d7c6ff8c); }
+.stk-pose img { position:relative; display:block; width:100%; max-width:147px; height:145px; object-fit:contain; filter:drop-shadow(0 10px 8px #54339035); }
+.stk-message { display:grid; justify-items:start; gap:4px; padding:10px 13px; border-radius:14px; background:#fff4e5; color:#5f341e; }
+.stk-message p { margin:0; font-size:.89rem; font-weight:850; line-height:1.4; }
+.stk-winback { display:flex; align-items:center; gap:7px; font-size:.8rem; font-weight:750; }
+.stk-winback b { display:inline-block; padding:2px 7px; border-radius:999px; background:#fff; }
+.stk-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.stk-stat { display:flex; gap:7px; align-items:center; min-width:0; min-height:60px; padding:8px;
+  border:1px solid #eee6fa; border-radius:16px; background:#fff; color:inherit; text-align:start; }
+button.stk-stat { cursor:pointer; font:inherit; }
+.stk-stat-icon { display:grid; place-items:center; flex:0 0 31px; height:31px; border-radius:10px; background:#fff1d9; color:#9b4e17; }
+button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
+.stk-stat-icon svg { width:17px; height:17px; }
+.stk-stat div, .stk-stat-text { display:grid; min-width:0; gap:1px; }
+.stk-stat div span, .stk-stat-text span { color:var(--stk-label); font-size:.72rem; font-weight:850; line-height:1.15; overflow-wrap:anywhere; }
+.stk-stat b { font-size:.99rem; font-weight:900; line-height:1.1; }
+.stk-stat i, .stk-history i { margin-inline-start:auto; font:800 21px/1 Nunito,sans-serif; color:var(--stk-purple); }
+.stk-history { display:flex; gap:8px; align-items:center; justify-self:stretch; min-height:43px; padding:8px 12px; text-align:start;
+  border:1px solid #eee6fa; border-radius:14px; background:var(--stk-paper); font:inherit; font-size:.84rem; font-weight:850; color:#493193; cursor:pointer; }
+.stk-history svg { flex:none; width:18px; height:18px; }
+.stk-sheet button.stk-primary { min-height:48px; width:100%; justify-content:center; border:0; border-radius:999px;
+  background:#ffa53d; color:#382009; box-shadow:0 8px 16px -10px #9b4e17a0; font-size:.94rem; font-weight:900; }
+.stk-sheet button:focus-visible { outline:2px solid var(--stk-purple); outline-offset:2px; }
+.stk-history-card, .stk-freeze-card { padding:12px; border-radius:19px; background:var(--stk-paper); }
+.stk-detail-label, .stk-month { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:.85rem; }
+.stk-detail-label span { color:var(--stk-label); font-size:.73rem; font-weight:750; text-align:end; }
+.stk-month { text-align:center; margin-bottom:5px; }
+.stk-month .stk-round-btn { background:#fff; }
+.stk-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; align-items:center; text-align:center; }
+.stk-week-names { font-size:.71rem; font-weight:850; color:var(--stk-label); margin:4px 0; }
+.stk-day { display:grid; place-items:center; min-height:27px; border-radius:999px; background:#fff; font-size:.75rem; box-sizing:border-box; }
+.stk-week .stk-day { min-height:30px; }
+.stk-week.perfect .stk-day.done, .stk-day.done { background:#6b4ae3; color:#fff; }
 .stk-day svg { width:15px; height:15px; }
-.stk-day.freeze { background:var(--clay-sky-deep); color:#fff; }
-.stk-day.restored { border:2px solid var(--clay-orange); }
-.stk-day.today { outline:2px dashed var(--accent); outline-offset:-2px; }
-.stk-month { display:flex; justify-content:space-between; align-items:center; margin:8px 0; }
-.stk-month button { min-width:36px; }
-.stk-legend, .stk-fz { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:8px 0; }
-.stk-legend span { display:inline-flex; align-items:center; gap:3px; font-size:.72rem; }
-.stk-fz i { display:grid; place-items:center; border:1px dashed var(--ink-soft); width:32px; height:32px; border-radius:50%; }
-.stk-fz i.held { border-color:transparent; color:#fff; background:var(--clay-sky-deep); }
-.stk-close { width:100%; justify-content:center; }
+.stk-day.freeze { background:#ddecff; color:#204985; }
+.stk-day.restored { background:#fff1d9; color:#753d0f; }
+.stk-day.today { outline:2px solid #ab530f; outline-offset:-2px; }
+.stk-legend, .stk-fz { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:8px 0 0; }
+.stk-legend span { display:inline-flex; align-items:center; gap:3px; color:var(--stk-label); font-size:.69rem; font-weight:800; }
+.stk-legend svg { width:13px; height:13px; }
+.stk-freeze-card { display:grid; gap:8px; justify-items:center; text-align:center; padding:16px; }
+.stk-freeze-card img { object-fit:contain; width:112px; height:112px; }
+.stk-freeze-card p { margin:0; color:var(--stk-label); font-size:.84rem; line-height:1.4; }
+.stk-fz i { display:grid; place-items:center; border:1px dashed #71608f; width:35px; height:35px; color:#625378; border-radius:50%; }
+.stk-fz i.held { border-color:transparent; color:#204985; background:#ddecff; }
+@media (max-width:350px), (max-height:520px) {
+  .stk-sheet { gap:8px; padding:12px; }
+  .stk-hero { min-height:136px; padding-block:8px; }
+  .stk-pose img { height:126px; }
+  .stk-stat { gap:5px; }
+  .stk-stat-icon { flex-basis:26px; height:26px; }
+  .stk-stat i { font-size:17px; }
+}
 .stk-gains { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin:6px auto; }
 .celebrate-overlay .stk-gains { opacity:0; }
 .celebrate-overlay.cel-end .stk-gains { opacity:1; }
@@ -12792,11 +12849,15 @@ function openStreakSheet(){
   hideCharTip(true);
   const previous = document.activeElement;
   const dialog = document.createElement('div');
-  dialog.className = 'celebrate-overlay rh-overlay stk-overlay';
+  dialog.className = 'celebrate-overlay stk-overlay';
   const labels = {
     done:L('Card done','Kart tamam','کارت انجام شد','Tarjeta completada'),
     freeze:L('Freeze','Seri koruması','محافظ','Protector'),
     restored:L('Won back','Geri kazanıldı','برگشته','Recuperada'),
+    freezes:L('Freezes','Koruma','محافظ‌ها','Protectores'),
+    history:L('Streak history','Seri geçmişi','روزهای تمرینت','Historial de racha'),
+    close:L('Close','Kapat','بستن','Cerrar'),
+    back:L('Back','Geri','برگشت','Volver'),
     earlier:L('Earlier month','Önceki ay','ماه قبل','Mes anterior'),
     later:L('Later month','Sonraki ay','ماه بعد','Mes siguiente')
   };
@@ -12808,24 +12869,43 @@ function openStreakSheet(){
   const dateLabel = new Intl.DateTimeFormat(locale, {calendar, dateStyle:'full'});
   const weekday = new Intl.DateTimeFormat(locale, {weekday:'narrow'});
   const monthOf = d => d - Number(numDay.format(date(d))) + 1;
+  const view = stkView();
   const t = stkToday(), week = stkWeekStart(t);
-  const history = state.profile.activity.dd || [];
-  const oldest = monthOf(history[0] ?? t), latest = monthOf(t);
+  const s = stk();
+  const days = new Set(state.profile.activity.dd || []);
+  const frozen = new Set(s.fzDays), restored = new Set(s.rpDays);
+  const oldest = monthOf(Math.min(t, ...days, ...frozen, ...restored)), latest = monthOf(t);
   let month = latest;
-  let freezeNote = false;
-  const label = L('Your daily streak','Günlük serin','رکورد روزهای پشت سر همت','Tu racha diaria');
-  function draw(){
-    const view = stkView();
-    const s = state.progress.stk;
+  let page = 'summary';
+  const label = L('Your streak','Günlük serin','زنجیره‌ی تو','Tu racha');
+  const arrow = LANG === 'fa' ? '‹' : '›';
+  const backArrow = LANG === 'fa' ? '›' : '‹';
+  const count = L(view.n === 1 ? 'day in a row' : 'days in a row', 'gün üst üste', 'روز پشت سر هم', view.n === 1 ? 'día seguido' : 'días seguidos');
+  function summaryHtml(){
+    const pose = view.today ? 'p-hooray' : view.lost ? 'm-heart' : 'p-mug';
+    const tip = view.lost ? L(`Get your ${rlN(view.lost.n)} days back!`, `${rlN(view.lost.n)} günlük serini geri kazan!`, `زنجیره‌ی ${rlN(view.lost.n)} روزه‌ات رو برگردون!`, `¡Recupera tus ${rlN(view.lost.n)} días!`)
+      : view.fzNote ? L('A freeze saved your streak!', 'Bir koruma serini kurtardı!', 'یه محافظ زنجیره‌ات رو نجات داد!', '¡Un protector salvó tu racha!')
+      : view.today ? L('You did it today!', 'Bugünü tamamladın!', 'امروز کارت رو تموم کردی!', '¡Lo lograste hoy!')
+      : view.n ? L('One card keeps it going.', 'Bir kart bitir, serin sürsün.', 'یه کارت تموم کن تا زنجیره‌ات ادامه پیدا کنه.', 'Una tarjeta y tu racha sigue.')
+      : L('Finish a card to start!', 'Bir kart bitir, serin başlasın!', 'یه کارت تموم کن تا زنجیره‌ات شروع بشه!', '¡Completa una tarjeta y empieza!');
+    const winBack = view.lost ? `<span class="stk-winback">${L('Finish 3 cards today', 'Bugün 3 kart bitir', 'امروز ۳ کارت تموم کن', 'Completa 3 tarjetas hoy')} <b><bdi>${rlN(view.k)}/${rlN(3)}</bdi></b></span>` : '';
+    const action = view.today && !view.lost
+      ? L('Done','Tamam','باشه','Listo')
+      : L('Keep learning','Öğrenmeye devam et','ادامه‌ی یادگیری','Sigue aprendiendo');
+    return `<div class="stk-hero">
+      <div class="stk-score">${ICONS.flame}<strong>${rlN(view.n)}</strong><span>${count}</span></div>
+      <div class="stk-pose"><img src="${feSrc(pose)}" alt=""></div>
+    </div>
+    <div class="stk-message"><p>${esc(tip)}</p>${winBack}</div>
+    <div class="stk-stats">
+      <div class="stk-stat"><span class="stk-stat-icon">${ICONS.star}</span><div><span>${L('Best','Rekor','رکوردت','Récord')}</span><b>${rlN(view.best)}</b></div></div>
+      <button class="stk-stat" type="button" data-stk-page="freezes"><span class="stk-stat-icon">${STK_SNOW}</span><span class="stk-stat-text"><span>${labels.freezes}</span><b><bdi>${rlN(view.fz)}/${rlN(view.cap)}</bdi></b></span><i aria-hidden="true">${arrow}</i></button>
+    </div>
+    <button class="stk-history" type="button" data-stk-page="history">${ICONS.clock}<span>${labels.history}</span><i aria-hidden="true">${arrow}</i></button>
+    <button class="btn btn-primary stk-primary" type="button" data-stk-primary>${action}</button>`;
+  }
+  function historyHtml(){
     const weekPerfect = stkPerfectWeekNow(week + 6);
-    freezeNote ||= s.fzNote === t;
-    const status = view.lost ? stkWinBackText(view.lost.n, view.k, false)
-      : freezeNote ? L('A streak freeze kept your streak safe.', 'Seri koruması serini korudu.', 'محافظ، رکوردت رو نگه داشت.', 'Un protector mantuvo tu racha.')
-      : view.today ? L("Today's done. See you tomorrow!", 'Bugünü tamamladın. Yarın görüşürüz!', 'امروز کارت رو انجام دادی. تا فردا!', '¡Por hoy ya está! ¡Hasta mañana!')
-      : view.n ? L(`Finish one card today to make it ${rlN(view.n + 1)}.`, `Bugün bir kart bitir, serin ${rlN(view.n + 1)} güne çıksın.`, `امروز یه کارت انجام بده تا بشه ${rlN(view.n + 1)} روز.`, `Completa una tarjeta hoy para llegar a ${rlN(view.n + 1)} días.`)
-      : L('Finish one card to start your streak.', 'Serini başlatmak için bir kart bitir.', 'برای شروع یه کارت انجام بده.', 'Completa una tarjeta para iniciar tu racha.');
-    const days = new Set(state.profile.activity.dd || []);
-    const frozen = new Set(s.fzDays), restored = new Set(s.rpDays);
     function cell(d, isWeek){
       const stateName = days.has(d) ? 'done' : frozen.has(d) ? 'freeze' : restored.has(d) ? 'restored' : '';
       const plain = isWeek ? '' : rlN(Number(numDay.format(date(d))));
@@ -12834,36 +12914,42 @@ function openStreakSheet(){
       return `<span class="stk-day ${stateName}${d === t ? ' today' : ''}" aria-label="${esc(aria)}" title="${esc(aria)}">${content}</span>`;
     }
     const weekDays = Array.from({length:7}, (_, i) => weekday.format(date(week + i)));
-    const gaps = '<span></span>'.repeat(month - stkWeekStart(month));
     const monthDays = [];
     for(let d = month; d < month + 31 && monthOf(d) === month; d++) monthDays.push(cell(d, false));
-    const freezes = Array.from({length:Math.max(view.cap, view.fz)}, (_, i) => `<i class="${i < view.fz ? 'held' : ''}">${STK_SNOW}</i>`).join('');
-    const memberNote = view.cap === 3 && !mbBazaar() ? `<p>${L('With Plus you can hold 3.', 'Plus ile 3 koruma saklayabilirsin.', 'با پلاس می‌تونی ۳ تا محافظ داشته باشی.', 'Con Plus puedes guardar 3.')}</p>` : '';
-    const description = view.n ? L(view.n === 1 ? 'day in a row' : 'days in a row', 'gün üst üste', 'روز پشت سر هم', view.n === 1 ? 'día seguido' : 'días seguidos')
-      : L('Start your streak','Serini başlat','رکوردت رو شروع کن','Empieza tu racha');
-    dialog.innerHTML = `<section class="rh-sheet stk-sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">
-      <div class="stk-hero">${ICONS.flame}<b>${rlN(view.n)}</b></div>
-      <div class="rh-line">${description}</div>
-      <p class="stk-status">${esc(status)}</p>
-      <p class="stk-sub">${L('Best','Rekor','بهترین رکورد','Récord')}: ${rlN(view.best)} · ${L('Days learning','Öğrendiğin günler','روزهای یادگیری','Días de estudio')}: ${rlN(view.total)}</p>
-      <div class="rh-label">${L('This week','Bu hafta','این هفته','Esta semana')}</div>
-      <div class="stk-grid stk-week-names">${weekDays.map(n=>`<span>${esc(n)}</span>`).join('')}</div>
-      <div class="stk-grid stk-week${weekPerfect ? ' perfect' : ''}">${weekDays.map((_,i)=>cell(week+i, true)).join('')}</div>
-      ${weekPerfect ? `<p class="stk-status">${stkPerfectLabel()}</p>` : ''}
-      <div class="stk-month"><button class="btn btn-ghost" type="button" data-stk-month="-1" aria-label="${esc(labels.earlier)}"${month <= oldest ? ' disabled' : ''}>${LANG === 'fa' ? '›' : '‹'}</button>
+    const weekdayRow = `<div class="stk-grid stk-week-names" aria-hidden="true">${weekDays.map(n=>`<span>${esc(n)}</span>`).join('')}</div>`;
+    return `<div class="stk-history-card">
+      <div class="stk-detail-label"><b>${L('This week','Bu hafta','این هفته','Esta semana')}</b><span>${weekPerfect ? stkPerfectLabel() : L(`${rlN(view.total)} learning days`, `${rlN(view.total)} öğrenme günü`, `${rlN(view.total)} روز تمرین`, `${rlN(view.total)} días de estudio`)}</span></div>
+      ${weekdayRow}<div class="stk-grid stk-week${weekPerfect ? ' perfect' : ''}">${weekDays.map((_,i)=>cell(week+i, true)).join('')}</div>
+    </div>
+    <div class="stk-history-card">
+      <div class="stk-month"><button class="stk-round-btn" type="button" data-stk-month="-1" aria-label="${esc(labels.earlier)}"${month <= oldest ? ' disabled' : ''}>${backArrow}</button>
         <b aria-live="polite">${esc(monthName.format(date(month)))}</b>
-        <button class="btn btn-ghost" type="button" data-stk-month="1" aria-label="${esc(labels.later)}"${month >= latest ? ' disabled' : ''}>${LANG === 'fa' ? '‹' : '›'}</button></div>
-      <div class="stk-grid stk-calendar">${gaps}${monthDays.join('')}</div>
-      <div class="stk-legend"><span>✓ ${labels.done}</span><span>${STK_SNOW} ${labels.freeze}</span><span>◯ ${labels.restored}</span></div>
-      <div class="rh-label">${L('Streak freezes','Seri korumaları','محافظ‌های رکورد','Protectores de racha')} · ${rlN(view.fz)}/${rlN(view.cap)}</div>
-      <div class="stk-fz">${freezes}</div>
-      <p>${L('You earn one every 7 days in a row. If you miss a day, one is used by itself.', 'Üst üste her 7 günde bir koruma kazanırsın. Bir gün ara verirsen koruma kendiliğinden kullanılır.', 'هر ۷ روز پشت سر هم یه محافظ می‌گیری. اگه یه روز تمرین نکنی، محافظ خودبه‌خود استفاده می‌شه.', 'Ganas un protector cada 7 días seguidos. Si te saltas un día, se usa automáticamente.')}</p>
-      ${!s.first && !view.fz ? `<p>${L('Your first one comes on day 3 of a streak.', 'İlk koruman serinin 3. gününde gelir.', 'اولین محافظ رو روز سوم می‌گیری.', 'El primer protector llega al tercer día de racha.')}</p>` : ''}
-      ${memberNote}
-      <p>${L('A day counts when you finish at least one lesson, card or game.', 'Bir günü tamamlamak için en az bir ders, kart veya oyun bitir.', 'وقتی یه درس، کارت یا بازی رو تموم کنی، اون روز حساب می‌شه.', 'El día cuenta al completar al menos una lección, una tarjeta o un juego.')}</p>
-      <button class="btn btn-primary stk-close" type="button" data-stk-close>${L('Done','Tamam','باشه','Listo')}</button>
+        <button class="stk-round-btn" type="button" data-stk-month="1" aria-label="${esc(labels.later)}"${month >= latest ? ' disabled' : ''}>${arrow}</button></div>
+      ${weekdayRow}<div class="stk-grid stk-calendar">${'<span></span>'.repeat(month - stkWeekStart(month))}${monthDays.join('')}</div>
+      <div class="stk-legend"><span>${ICONS.check} ${labels.done}</span><span>${STK_SNOW} ${labels.freeze}</span><span>${ICONS.flame} ${labels.restored}</span></div>
+    </div>`;
+  }
+  function freezesHtml(){
+    const freezes = Array.from({length:Math.max(view.cap, view.fz)}, (_, i) => `<i class="${i < view.fz ? 'held' : ''}">${STK_SNOW}</i>`).join('');
+    const earn = !s.first && !view.fz
+      ? L('Earn your first on day 3, then one every 7 days.', 'İlkini 3. günde, sonrakileri her 7 günde bir kazanırsın.', 'اولی رو روز سوم می‌گیری و بعدش هر ۷ روز یکی.', 'Gana el primero el día 3 y luego uno cada 7 días.')
+      : L('Earn one every 7 days in a row.', 'Üst üste her 7 günde bir tane kazanırsın.', 'هر ۷ روز پشت سر هم یه محافظ می‌گیری.', 'Gana uno cada 7 días seguidos.');
+    return `<div class="stk-freeze-card">
+      <img src="${feSrc('m-heart')}" alt="">
+      <div class="stk-fz" aria-label="${esc(labels.freezes + ' ' + rlN(view.fz) + '/' + rlN(view.cap))}">${freezes}</div>
+      <p>${L('A freeze covers a missed day automatically.', 'Seri koruması, kaçırdığın bir günü otomatik olarak telafi eder.', 'اگه یه روز جا بمونی، محافظ خودبه‌خود زنجیره‌ات رو نگه می‌داره.', 'Un protector cubre automáticamente un día perdido.')}</p>
+      <p>${earn}</p>
+    </div>`;
+  }
+  function draw(){
+    dialog.innerHTML = `<section class="stk-sheet" role="dialog" aria-modal="true" aria-labelledby="stk-title">
+      <header class="stk-head">
+        ${page === 'summary' ? '' : `<button class="stk-round-btn" type="button" data-stk-page="summary" aria-label="${labels.back}">${backArrow}</button>`}
+        <h2 id="stk-title" class="display">${labels[page] || label}</h2>
+        <button class="stk-round-btn stk-close" type="button" data-stk-close aria-label="${labels.close}">×</button>
+      </header>
+      ${page === 'summary' ? summaryHtml() : page === 'history' ? historyHtml() : freezesHtml()}
     </section>`;
-    if(s.fzNote === t){ s.fzNote = null; save(); }
   }
   function close(){ dialog.remove(); previous?.focus(); }
   dialog.addEventListener('keydown', e =>{
@@ -12876,16 +12962,30 @@ function openStreakSheet(){
   });
   dialog.addEventListener('click', e =>{
     const move = e.target.closest('[data-stk-month]');
+    const tab = e.target.closest('[data-stk-page]');
     if(move){
       const delta = Number(move.dataset.stkMonth);
       month = delta < 0 ? Math.max(oldest, monthOf(month - 1)) : Math.min(latest, monthOf(month + 31));
       draw();
-      (dialog.querySelector(`[data-stk-month="${delta}"]:not([disabled])`) || dialog.querySelector('[data-stk-close]')).focus();
+      (dialog.querySelector(`[data-stk-month="${delta}"]:not([disabled])`) || dialog.querySelector('[data-stk-month]:not([disabled])')).focus();
+    }else if(tab){
+      const before = page;
+      page = tab.dataset.stkPage;
+      draw();
+      dialog.querySelector(`[data-stk-page="${page === 'summary' ? before : 'summary'}"]`).focus();
+    }else if(e.target.closest('[data-stk-primary]')){
+      close();
+      if(!view.today || view.lost){
+        const next = currentRoadmapNode();
+        if(state.view !== 'dashboard') go('dashboard');
+        if(next) openRoadmapNode(next);
+      }
     }else if(e.target.closest('[data-stk-close]') || e.target === dialog) close();
   });
   draw();
   document.body.appendChild(dialog);
   dialog.querySelector('[data-stk-close]').focus();
+  if(view.fzNote){ s.fzNote = null; save(); }
 }
 
 function stkPerfectLabel(){

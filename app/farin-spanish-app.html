@@ -51,8 +51,8 @@ button.pd-tile { text-align:start; font:inherit; cursor:pointer; }
     linear-gradient(var(--stk-hero-angle),var(--stk-hero-start) 18%,var(--stk-hero-end));
 }
 [dir="rtl"] .stk-hero { --stk-hero-angle:245deg; }
-.stk-hero[data-stk-pose="season-winter"] { --stk-hero-start:#5143bd; --stk-hero-end:#646dfa; --stk-hero-dot:#cfedff60; }
-.stk-hero[data-stk-pose="season-winter"] .stk-score svg { color:#384abc; background:#e9f4ff; }
+.stk-hero[data-stk-pose="streak-freeze-white"] { --stk-hero-start:#5143bd; --stk-hero-end:#646dfa; --stk-hero-dot:#cfedff60; }
+.stk-hero[data-stk-pose="streak-freeze-white"] .stk-score svg { color:#384abc; background:#e9f4ff; }
 .stk-hero[data-stk-pose="w-wizard"] { --stk-hero-start:#5b37c1; --stk-hero-end:#9156e6; --stk-hero-dot:#ffe7ab70; }
 .stk-hero[data-stk-pose="m-trophy"] { --stk-hero-end:#9a5be4; --stk-hero-dot:#ffdc8869; }
 .stk-score { position:relative; z-index:1; display:grid; justify-items:start; gap:4px; min-width:0; color:#fff; }
@@ -12853,11 +12853,12 @@ function stkChipHtml(){
 }
 
 const STK_SNOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/></svg>';
+const STK_FREEZE_FE = 'streak-freeze-white';
 
 function stkRewardPose(gain){
   if(gain?.wb) return 'w-wizard';
   if(gain?.ms || gain?.pw) return 'm-trophy';
-  if(gain?.fz) return 'season-winter';
+  if(gain?.fz) return STK_FREEZE_FE;
   return '';
 }
 
@@ -12917,7 +12918,7 @@ function openStreakSheet(){
       ? L('Done','Tamam','باشه','Listo')
       : L('Keep learning','Öğrenmeye devam et','ادامه‌ی یادگیری','Sigue aprendiendo');
     return `<div class="stk-hero" data-stk-pose="${pose}">
-      <div class="stk-score">${pose === 'season-winter' ? STK_SNOW : ICONS.flame}<strong>${rlN(view.n)}</strong><span>${count}</span></div>
+      <div class="stk-score">${pose === STK_FREEZE_FE ? STK_SNOW : ICONS.flame}<strong>${rlN(view.n)}</strong><span>${count}</span></div>
       <div class="stk-pose"><img src="${feSrc(pose)}" alt=""></div>
     </div>
     <div class="stk-message"><p>${esc(tip)}</p>${winBack}</div>
@@ -12959,7 +12960,7 @@ function openStreakSheet(){
       ? L('Earn your first on day 3, then one every 7 days.', 'İlkini 3. günde, sonrakileri her 7 günde bir kazanırsın.', 'اولی رو روز سوم می‌گیری و بعدش هر ۷ روز یکی.', 'Gana el primero el día 3 y luego uno cada 7 días.')
       : L('Earn one every 7 days in a row.', 'Üst üste her 7 günde bir tane kazanırsın.', 'هر ۷ روز پشت سر هم یه محافظ می‌گیری.', 'Gana uno cada 7 días seguidos.');
     return `<div class="stk-freeze-card">
-      <img src="${feSrc('season-winter')}" alt="">
+      <img src="${feSrc(STK_FREEZE_FE)}" alt="">
       <div class="stk-fz" aria-label="${esc(labels.freezes + ' ' + rlN(view.fz) + '/' + rlN(view.cap))}">${freezes}</div>
       <p>${L('A freeze covers a missed day automatically.', 'Seri koruması, kaçırdığın bir günü otomatik olarak telafi eder.', 'اگه یه روز جا بمونی، محافظ خودبه‌خود زنجیره‌ات رو نگه می‌داره.', 'Un protector cubre automáticamente un día perdido.')}</p>
       <p>${earn}</p>
@@ -17115,7 +17116,7 @@ const FE_ART = 'art/fe/fe-';
 // White FE, this clean set only (art/fe/ holds just these), and only in: the loading screen + wait companion, the onboarding hello, the
 // Home bubble avatar, the roadmap's "You're here" circle, lesson / course results and hints (never in game screens), the Portfolio
 // cover, one Roadmap Report slide, the phone-notification pictures. Everywhere else he is gone (no other character in his place).
-const FE_SET = new Set(['p-hooray', 'p-cheer', 'm-trophy', 'm-medal', 'm-heart', 'p-idea', 'p-mug', 'p-walk', 'p-read', 'l-books', 'l-laptop', 't-explorer', 't-binoculars', 'l-teacher', 'season-winter', 'w-wizard', 'p-idea-white']);
+const FE_SET = new Set(['p-hooray', 'p-cheer', 'm-trophy', 'm-medal', 'm-heart', 'p-idea', 'p-mug', 'p-walk', 'p-read', 'l-books', 'l-laptop', 't-explorer', 't-binoculars', 'l-teacher', 'season-winter', 'w-wizard', 'p-idea-white', 'streak-freeze-white']);
 const FE_GOAL = {career:'l-laptop', everyday:'p-mug', exam:'l-books', immigration:'t-binoculars', travel:'p-walk'};   // travel was t-explorer (the suitcase) until 2026-12-05, Farin: blurry, change it everywhere
 // The old drawn-Farin pose names the remaining places still use: hints, results, the hello. Any other name = no picture.
 const FE_FOR_FARIN = {'mood-thinking':'p-idea', 'face-laugh':'p-cheer', 'face-proud':'m-medal', 'face-content':'m-heart', 'body-front':'p-hooray'};

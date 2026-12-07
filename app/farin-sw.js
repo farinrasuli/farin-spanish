@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v104';   // 2026-12-07: High-resolution white FE; v103 2026-12-07: Lightbulb FE starts a streak; v102 2026-12-07: Themed FE streak artwork; v101 2026-12-07: FE character streak screen; v100 2026-12-07: First-session lessons and daily streaks; v99 2026-12-07: Website membership checkout; v98 2026-12-06: Vivir en España lesson 1.4: the Persian gloss of «Soy la inquilina del tercero B» shows the flat number as 3B (it read B3)
+const CACHE = 'farin-spanish-v105';   // 2026-12-07: Full-body Freeze FE; v104 2026-12-07: High-resolution white FE; v103 2026-12-07: Lightbulb FE starts a streak; v102 2026-12-07: Themed FE streak artwork; v101 2026-12-07: FE character streak screen; v100 2026-12-07: First-session lessons and daily streaks; v99 2026-12-07: Website membership checkout; v98 2026-12-06: Vivir en España lesson 1.4: the Persian gloss of «Soy la inquilina del tercero B» shows the flat number as 3B (it read B3)
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -125,7 +125,7 @@ const APP_ART_PRECACHE = [
   // FE, the app's character (2026-11-19): the five goal outfits + the faces the bubbles, hints and results use most
   'art/fe/fe-l-laptop.webp', 'art/fe/fe-p-mug.webp', 'art/fe/fe-l-books.webp', 'art/fe/fe-t-binoculars.webp', 'art/fe/fe-p-walk.webp',
   'art/fe/fe-p-idea.webp', 'art/fe/fe-p-idea-white.webp', 'art/fe/fe-p-cheer.webp', 'art/fe/fe-m-trophy.webp', 'art/fe/fe-m-medal.webp', 'art/fe/fe-m-heart.webp', 'art/fe/fe-p-hooray.webp',
-  'art/fe/fe-season-autumn.webp', 'art/fe/fe-season-winter.webp', 'art/fe/fe-w-king.webp', 'art/fe/fe-w-wizard.webp',   // 2026-11-26: the membership box (seasons) + Profile (king, wizard), the new art
+  'art/fe/fe-season-autumn.webp', 'art/fe/fe-season-winter.webp', 'art/fe/fe-streak-freeze-white.webp', 'art/fe/fe-w-king.webp', 'art/fe/fe-w-wizard.webp',   // 2026-11-26: the membership box (seasons) + Profile (king, wizard), the new art
   'story-adventure-cutout.png', 'story-documentary-cutout.png', 'story-fiction-cutout.png', 'story-romance-cutout.png', 'story-thriller-cutout.png',
   'logo-fe-cutout.png',
   // roadmap game-card posters (2026-10-28, filled 2026-11-12): one art/posters/card-<kind>.webp per kind CARD_POSTERS lists, + the Story Path plates

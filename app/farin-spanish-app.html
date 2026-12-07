@@ -30674,7 +30674,15 @@ function rlFrameHtml(s, vp, R, scr){
   </div>`;
 }
 // courseROpenerHtml: the round cover on the purple hero, one line of meta, Go
-function rlOpenerScreen(s, R){ return rlOpenerHtml(R, R.r === 0 ? setTitle(s) : rlName(R.r), rlLen(s, R, R.r), R.r ? 3 : 0); }
+function rlOpenerScreen(s, R){
+  const opener = rlOpenerHtml(R, R.r === 0 ? setTitle(s) : rlName(R.r), rlLen(s, R, R.r), R.r ? 3 : 0);
+  const p5 = state.profile.p5;
+  if(R.r === 0 && p5 && !p5.firstDone && ['A1', 'A2'].includes(state.profile.level) && currentRoadmap().find(rmRequired)?.refId === s.id){
+    opener.body += `<section class="lx-sec"><div class="lx-head"><h2 class="display">${L('Words to learn', 'Öğreneceğin kelimeler', 'کلمه‌هایی که یاد می‌گیری', 'Palabras para aprender')}</h2></div>${rlWordListHtml(s)}</section>`;
+    opener.foot = rlCta('rl-go', L('Start practice', 'Alıştırmaya başla', 'تمرین رو شروع کن', 'Empieza a practicar'));
+  }
+  return opener;
+}
 function rlOpenerHtml(R, title, nS, q){
   const r = R.r, parts = rlS('opener.meta', {s:nS, q, m:2}).split(courseSep());
   if(!q) parts.splice(1, 1);
@@ -30911,13 +30919,16 @@ function rlUseScreen(s, R){
   return {key:'use', i:3, body:`<div class="rl-body">${useItHtml(s)}</div>`, foot:useItRec(s.id) ? rlCta('rl-use-done', L('Continue', 'Devam', 'ادامه', 'Continuar')) : rlGhost('rl-use-done', rlS('notNow'))};
 }
 // "See all (n)": today's word list, in the bottom sheet
+function rlWordListHtml(s){
+  return `<div class="lx-words" dir="ltr" translate="no">${s.cards.map((c, idx)=>`<div class="lx-word"><div class="lx-word-top"><span class="lx-n">${idx + 1}</span><div class="lx-term">${esc(c.word)}</div>${ttsButton(c.sentence || c.word, '')}</div>
+      <div class="lx-mean" dir="auto">${esc(rlMeaning(c))}</div><div class="phrase-example">${highlightWord(c.sentence, cardGap(c))}</div>
+      ${c.note ? `<div class="flash-note row" style="align-items:flex-start; gap:6px;"><span style="flex:0 0 auto; color:var(--ink-faint);">${ICONS.warn}</span><span dir="auto" style="font-size:12px; color:var(--ink-soft);">${esc(L(c.note.en, c.note.tr, c.note.fa, c.note.es))}</span></div>` : ''}</div>`).join('')}</div>`;
+}
 function rlSheetHtml(s){
   const slang = s.category === 'slang';
   return `<div class="rl-sheetwrap" data-action="rl-sheet-close" data-quiet="1"><div class="lsh fs-scr rl-sheet lx-page ${slang ? 'lx-slang' : 'lx-voc'}" role="dialog" aria-modal="true" aria-labelledby="rl-sheet-t" data-action="rl-sheet-noop" data-quiet="1">
     <div class="lsh-head"><h2 class="onb-h1" id="rl-sheet-t">${slang ? L('The phrases', 'İfadeler', 'عبارت‌ها', 'Las frases') : L('The words', 'Kelimeler', 'کلمات', 'Las palabras')}<span class="dot">.</span></h2><button class="lsh-x" data-action="rl-sheet-close" aria-label="${esc(L('Close', 'Kapat', 'بستن', 'Cerrar'))}">×</button></div>
-    <div class="lx-words" dir="ltr" translate="no">${s.cards.map((c, idx)=>`<div class="lx-word"><div class="lx-word-top"><span class="lx-n">${idx + 1}</span><div class="lx-term">${esc(c.word)}</div>${ttsButton(c.sentence || c.word, '')}</div>
-      <div class="lx-mean" dir="auto">${esc(rlMeaning(c))}</div><div class="phrase-example">${highlightWord(c.sentence, cardGap(c))}</div>
-      ${c.note ? `<div class="flash-note row" style="align-items:flex-start; gap:6px;"><span style="flex:0 0 auto; color:var(--ink-faint);">${ICONS.warn}</span><span dir="auto" style="font-size:12px; color:var(--ink-soft);">${esc(L(c.note.en, c.note.tr, c.note.fa, c.note.es))}</span></div>` : ''}</div>`).join('')}</div>
+    ${rlWordListHtml(s)}
   </div></div>`;
 }
 function rlLeave(){ rlSeqTok++; rlMicStop(); stopAllSpeech(); backToRoadmap(); }

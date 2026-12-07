@@ -43,13 +43,18 @@ button.pd-tile { text-align:start; font:inherit; cursor:pointer; }
 .stk-round-btn:disabled { opacity:.38; cursor:default; }
 .stk-hero {
   --stk-hero-angle:115deg;
+  --stk-hero-start:#5a3fd6; --stk-hero-end:#7c5cfc; --stk-hero-dot:#ffca8540;
   position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
   align-items:center; gap:4px; min-height:163px; padding:14px 12px 14px 18px; padding-inline:18px 12px; overflow:hidden;
   border:1px solid #6949e6; border-radius:24px;
-  background:radial-gradient(circle at 2px 2px,#ffca8540 1px,transparent 1.3px) 7px 7px/19px 19px,
-    linear-gradient(var(--stk-hero-angle),#5a3fd6 18%,#7c5cfc);
+  background:radial-gradient(circle at 2px 2px,var(--stk-hero-dot) 1px,transparent 1.3px) 7px 7px/19px 19px,
+    linear-gradient(var(--stk-hero-angle),var(--stk-hero-start) 18%,var(--stk-hero-end));
 }
 [dir="rtl"] .stk-hero { --stk-hero-angle:245deg; }
+.stk-hero[data-stk-pose="season-winter"] { --stk-hero-start:#5143bd; --stk-hero-end:#646dfa; --stk-hero-dot:#cfedff60; }
+.stk-hero[data-stk-pose="season-winter"] .stk-score svg { color:#384abc; background:#e9f4ff; }
+.stk-hero[data-stk-pose="w-wizard"] { --stk-hero-start:#5b37c1; --stk-hero-end:#9156e6; --stk-hero-dot:#ffe7ab70; }
+.stk-hero[data-stk-pose="m-trophy"] { --stk-hero-end:#9a5be4; --stk-hero-dot:#ffdc8869; }
 .stk-score { position:relative; z-index:1; display:grid; justify-items:start; gap:4px; min-width:0; color:#fff; }
 .stk-score svg { width:29px; height:29px; box-sizing:border-box; padding:5px; border-radius:10px; background:#ffe9cb; color:#a54317; }
 .stk-score strong { font:650 clamp(42px,14vw,59px)/.96 Fredoka,Nunito,sans-serif; }
@@ -97,7 +102,7 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
 .stk-legend, .stk-fz { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:8px 0 0; }
 .stk-legend span { display:inline-flex; align-items:center; gap:3px; color:var(--stk-label); font-size:.69rem; font-weight:800; }
 .stk-legend svg { width:13px; height:13px; }
-.stk-freeze-card { display:grid; gap:8px; justify-items:center; text-align:center; padding:16px; }
+.stk-freeze-card { display:grid; gap:8px; justify-items:center; text-align:center; padding:16px; background:#edf1ff; }
 .stk-freeze-card img { object-fit:contain; width:112px; height:112px; }
 .stk-freeze-card p { margin:0; color:var(--stk-label); font-size:.84rem; line-height:1.4; }
 .stk-fz i { display:grid; place-items:center; border:1px dashed #71608f; width:35px; height:35px; color:#625378; border-radius:50%; }
@@ -116,6 +121,7 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
 .cel-streak { display:inline-flex; align-items:center; justify-content:center; gap:5px; border-radius:999px; padding:6px 12px; font:600 1rem/1.2 Fredoka,sans-serif; }
 .cel-streak small { font-size:.85em; }
 .cel-streak svg { width:19px; height:19px; }
+.stk-reward-fe { flex:none; width:30px; height:30px; object-fit:contain; }
 .cel-streak.fz { background:var(--clay-sky-deep); }
 .cel-streak.big { font-size:1.2rem; }
 @media (max-height:700px) { .cel-streak.big { font-size:1rem; } }
@@ -12848,6 +12854,13 @@ function stkChipHtml(){
 
 const STK_SNOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/></svg>';
 
+function stkRewardPose(gain){
+  if(gain?.wb) return 'w-wizard';
+  if(gain?.ms || gain?.pw) return 'm-trophy';
+  if(gain?.fz) return 'season-winter';
+  return '';
+}
+
 function openStreakSheet(){
   if(document.querySelector('.celebrate-overlay')) return;
   hideCharTip(true);
@@ -12886,9 +12899,16 @@ function openStreakSheet(){
   const backArrow = LANG === 'fa' ? '›' : '‹';
   const count = L(view.n === 1 ? 'day in a row' : 'days in a row', 'gün üst üste', 'روز پشت سر هم', view.n === 1 ? 'día seguido' : 'días seguidos');
   function summaryHtml(){
-    const pose = view.today ? 'p-hooray' : view.lost ? 'm-heart' : 'p-mug';
+    const wonBack = view.today && s.wbAt === t;
+    const milestone = view.today && STK_MS.includes(view.n);
+    const pose = stkRewardPose({
+      wb:view.lost || wonBack, fz:view.fzNote, ms:!view.fzNote && milestone, pw:!view.fzNote && view.perfect
+    }) || (view.today ? 'p-hooray' : view.n ? 'p-mug' : 'p-walk');
     const tip = view.lost ? L(`Get your ${rlN(view.lost.n)} days back!`, `${rlN(view.lost.n)} günlük serini geri kazan!`, `زنجیره‌ی ${rlN(view.lost.n)} روزه‌ات رو برگردون!`, `¡Recupera tus ${rlN(view.lost.n)} días!`)
+      : wonBack ? stkWinBackText(view.n,view.k,true)
       : view.fzNote ? L('A freeze saved your streak!', 'Bir koruma serini kurtardı!', 'یه محافظ زنجیره‌ات رو نجات داد!', '¡Un protector salvó tu racha!')
+      : view.perfect ? stkPerfectLabel()
+      : milestone ? stkMilestoneLabel(view.n)
       : view.today ? L('You did it today!', 'Bugünü tamamladın!', 'امروز کارت رو تموم کردی!', '¡Lo lograste hoy!')
       : view.n ? L('One card keeps it going.', 'Bir kart bitir, serin sürsün.', 'یه کارت تموم کن تا زنجیره‌ات ادامه پیدا کنه.', 'Una tarjeta y tu racha sigue.')
       : L('Finish a card to start!', 'Bir kart bitir, serin başlasın!', 'یه کارت تموم کن تا زنجیره‌ات شروع بشه!', '¡Completa una tarjeta y empieza!');
@@ -12896,8 +12916,8 @@ function openStreakSheet(){
     const action = view.today && !view.lost
       ? L('Done','Tamam','باشه','Listo')
       : L('Keep learning','Öğrenmeye devam et','ادامه‌ی یادگیری','Sigue aprendiendo');
-    return `<div class="stk-hero">
-      <div class="stk-score">${ICONS.flame}<strong>${rlN(view.n)}</strong><span>${count}</span></div>
+    return `<div class="stk-hero" data-stk-pose="${pose}">
+      <div class="stk-score">${pose === 'season-winter' ? STK_SNOW : ICONS.flame}<strong>${rlN(view.n)}</strong><span>${count}</span></div>
       <div class="stk-pose"><img src="${feSrc(pose)}" alt=""></div>
     </div>
     <div class="stk-message"><p>${esc(tip)}</p>${winBack}</div>
@@ -12922,7 +12942,7 @@ function openStreakSheet(){
     for(let d = month; d < month + 31 && monthOf(d) === month; d++) monthDays.push(cell(d, false));
     const weekdayRow = `<div class="stk-grid stk-week-names" aria-hidden="true">${weekDays.map(n=>`<span>${esc(n)}</span>`).join('')}</div>`;
     return `<div class="stk-history-card">
-      <div class="stk-detail-label"><b>${L('This week','Bu hafta','این هفته','Esta semana')}</b><span>${weekPerfect ? stkPerfectLabel() : L(`${rlN(view.total)} learning days`, `${rlN(view.total)} öğrenme günü`, `${rlN(view.total)} روز تمرین`, `${rlN(view.total)} días de estudio`)}</span></div>
+      <div class="stk-detail-label"><b>${L('This week','Bu hafta','این هفته','Esta semana')}</b><span>${weekPerfect ? stkPerfectLabel() : L(`${rlN(view.total)} days total`, `Toplam ${rlN(view.total)} gün`, `در مجموع ${rlN(view.total)} روز`, `${rlN(view.total)} días en total`)}</span></div>
       ${weekdayRow}<div class="stk-grid stk-week${weekPerfect ? ' perfect' : ''}">${weekDays.map((_,i)=>cell(week+i, true)).join('')}</div>
     </div>
     <div class="stk-history-card">
@@ -12939,7 +12959,7 @@ function openStreakSheet(){
       ? L('Earn your first on day 3, then one every 7 days.', 'İlkini 3. günde, sonrakileri her 7 günde bir kazanırsın.', 'اولی رو روز سوم می‌گیری و بعدش هر ۷ روز یکی.', 'Gana el primero el día 3 y luego uno cada 7 días.')
       : L('Earn one every 7 days in a row.', 'Üst üste her 7 günde bir tane kazanırsın.', 'هر ۷ روز پشت سر هم یه محافظ می‌گیری.', 'Gana uno cada 7 días seguidos.');
     return `<div class="stk-freeze-card">
-      <img src="${feSrc('m-heart')}" alt="">
+      <img src="${feSrc('season-winter')}" alt="">
       <div class="stk-fz" aria-label="${esc(labels.freezes + ' ' + rlN(view.fz) + '/' + rlN(view.cap))}">${freezes}</div>
       <p>${L('A freeze covers a missed day automatically.', 'Seri koruması, kaçırdığın bir günü otomatik olarak telafi eder.', 'اگه یه روز جا بمونی، محافظ خودبه‌خود زنجیره‌ات رو نگه می‌داره.', 'Un protector cubre automáticamente un día perdido.')}</p>
       <p>${earn}</p>
@@ -13007,12 +13027,7 @@ function stkTakeCelebration(){
   return gain;
 }
 
-function stkCelebration(gain){
-  if(!gain) return '';
-  const days = rlN(gain.n);
-  const regular = gain.n === 1 ? (gain.fresh ? L('Day 1. A fresh start!', '1. gün. Taze bir başlangıç!', 'روز اول. یه شروع تازه!', 'Día 1. ¡Un nuevo comienzo!')
-    : L('Day 1. Your streak starts!', '1. gün. Serin başladı!', 'روز اول. رکوردت شروع شد!', 'Día 1. ¡Empieza tu racha!'))
-    : L(`${days} days in a row`, `Üst üste ${days} gün`, `${days} روز پشت سر هم`, `${days} días seguidos`);
+function stkMilestoneLabel(n){
   const milestones = {
     7:L('One whole week!', 'Tam bir hafta!', 'یه هفته‌ی کامل!', '¡Una semana entera!'),
     14:L('Two whole weeks!', 'Tam iki hafta!', 'دو هفته‌ی کامل!', '¡Dos semanas enteras!'),
@@ -13024,9 +13039,20 @@ function stkCelebration(gain){
     500:L('500 days!', '500 gün!', '۵۰۰ روز!', '¡500 días!'),
     1000:L('1,000 days!', '1.000 gün!', '۱٬۰۰۰ روز!', '¡1000 días!')
   };
-  const moment = milestones[gain.ms] || '';
+  return milestones[n] || '';
+}
+
+function stkCelebration(gain, showPose = true){
+  if(!gain) return '';
+  const days = rlN(gain.n);
+  const regular = gain.n === 1 ? (gain.fresh ? L('Day 1. A fresh start!', '1. gün. Taze bir başlangıç!', 'روز اول. یه شروع تازه!', 'Día 1. ¡Un nuevo comienzo!')
+    : L('Day 1. Your streak starts!', '1. gün. Serin başladı!', 'روز اول. رکوردت شروع شد!', 'Día 1. ¡Empieza tu racha!'))
+    : L(`${days} days in a row`, `Üst üste ${days} gün`, `${days} روز پشت سر هم`, `${days} días seguidos`);
+  const moment = gain.ms ? stkMilestoneLabel(gain.ms) : '';
   const text = gain.wb ? stkWinBackText(gain.wb.done ? gain.n : gain.wb.n, gain.wb.k, gain.wb.done) : regular;
-  return `<div class="stk-gains"><span class="cel-streak${gain.ms ? ' big' : ''}">${ICONS.flame}<b>${esc(text)}</b>${moment ? `<small>${moment}</small>` : ''}</span>
+  const pose = showPose && stkRewardPose(gain);
+  const art = pose ? `<img class="stk-reward-fe" src="${feSrc(pose)}" alt="">` : ICONS.flame;
+  return `<div class="stk-gains"><span class="cel-streak${gain.ms ? ' big' : ''}">${art}<b>${esc(text)}</b>${moment ? `<small>${moment}</small>` : ''}</span>
     ${gain.fz ? `<span class="cel-streak fz">${STK_SNOW} ${L('+1 streak freeze','+1 seri koruması','۱ محافظ تازه','+1 protector de racha')}</span>` : ''}
     ${gain.pw ? `<span class="cel-streak">${stkPerfectLabel()}</span>` : ''}</div>`;
 }
@@ -17089,7 +17115,7 @@ const FE_ART = 'art/fe/fe-';
 // White FE, this clean set only (art/fe/ holds just these), and only in: the loading screen + wait companion, the onboarding hello, the
 // Home bubble avatar, the roadmap's "You're here" circle, lesson / course results and hints (never in game screens), the Portfolio
 // cover, one Roadmap Report slide, the phone-notification pictures. Everywhere else he is gone (no other character in his place).
-const FE_SET = new Set(['p-hooray', 'p-cheer', 'm-trophy', 'm-medal', 'm-heart', 'p-idea', 'p-mug', 'p-walk', 'p-read', 'l-books', 'l-laptop', 't-explorer', 't-binoculars', 'l-teacher']);
+const FE_SET = new Set(['p-hooray', 'p-cheer', 'm-trophy', 'm-medal', 'm-heart', 'p-idea', 'p-mug', 'p-walk', 'p-read', 'l-books', 'l-laptop', 't-explorer', 't-binoculars', 'l-teacher', 'season-winter', 'w-wizard']);
 const FE_GOAL = {career:'l-laptop', everyday:'p-mug', exam:'l-books', immigration:'t-binoculars', travel:'p-walk'};   // travel was t-explorer (the suitcase) until 2026-12-05, Farin: blurry, change it everywhere
 // The old drawn-Farin pose names the remaining places still use: hints, results, the hello. Any other name = no picture.
 const FE_FOR_FARIN = {'mood-thinking':'p-idea', 'face-laugh':'p-cheer', 'face-proud':'m-medal', 'face-content':'m-heart', 'body-front':'p-hooray'};
@@ -17948,6 +17974,7 @@ function showCelebration(kind, detail, low, extra){
   const sv = null;
   const alt = null;
   const streakGain = stkTakeCelebration();
+  const streakPose = stkRewardPose(streakGain);
   const stickers = (extra.stickers || []).map(t=>({t, hot:false}));
   if(extra.newBest) stickers.push({t:L('New best!','Yeni rekor!','رکورد تازه!','¡Nuevo récord!'), hot:true});
   (extra.badges || []).forEach(id=>{ const b = BADGES.find(x=>x.id===id); if(b) stickers.push({t:L('New badge','Yeni rozet','نشان تازه','Insignia nueva') + ': ' + (b.title[LANG] || b.title.en), hot:true}); });
@@ -17961,8 +17988,8 @@ function showCelebration(kind, detail, low, extra){
     <div class="cute-bubble">🎉 ${celebrationText(kind, low)}${stickers.length
       ? `<div class="cel-stickers">${stickers.map(s=>`<span class="cel-sticker ${s.hot?'hot':''}">${esc(s.t)}</span>`).join('')}</div>`
       : (detail ? `<small>${esc(detail)}</small>` : '')}</div>
-    ${stkCelebration(streakGain)}
-    ${kind === 'game' || kind === 'path' ? '' : `<img class="celebrate-char farin-cel" id="cel-char" src="${farinSrc(farinCelebrateFace(detail, low))}" alt="">`}
+    ${stkCelebration(streakGain, false)}
+    ${!streakPose && (kind === 'game' || kind === 'path') ? '' : `<img class="celebrate-char farin-cel" id="cel-char" src="${streakPose ? feSrc(streakPose) : farinSrc(farinCelebrateFace(detail, low))}" alt="">`}
     ${sv ? `<div class="cel-sv" id="cel-sv"><div class="cel-flip" id="cel-flip">
         <div class="cel-side cel-back">${souvenirCardHtml(sv, 'big', souvenirBackHtml(sv))}</div>
         <div class="cel-side cel-front">${souvenirCardHtml(sv, 'big')}</div>

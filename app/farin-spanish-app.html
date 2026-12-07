@@ -18,6 +18,46 @@
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
+.stk-chip { cursor:pointer; font:inherit; min-height:32px; position:relative; overflow:visible; }
+.stk-chip svg { width:17px; height:17px; color:var(--ink-soft); }
+.stk-chip b { font-family:Fredoka, sans-serif; font-size:15px; }
+.stk-chip.lit, .cel-streak, .stk-day.done {
+  background:radial-gradient(circle at 14% 8%, #ffffff44, transparent 46%), linear-gradient(160deg, var(--clay-coral-deep), #a43519);
+  color:#fff; border-color:transparent;
+}
+.stk-chip.lit svg { color:inherit; }
+.stk-chip .sparkle { position:absolute; width:6px; height:6px; top:-3px; inset-inline-end:3px; color:#fff; }
+button.pd-tile { text-align:start; font:inherit; cursor:pointer; }
+.stk-sheet { max-height:calc(100dvh - 32px); overflow:auto; max-width:360px; }
+.stk-sheet p { font-size:.8rem; margin:.45rem 0; }
+.stk-hero { display:flex; gap:8px; align-items:center; justify-content:center; font:700 3rem/1 Fredoka,sans-serif; }
+.stk-hero svg { color:var(--clay-coral-deep); width:44px; height:44px; }
+.stk-status { font-weight:700; }
+.stk-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; align-items:center; text-align:center; }
+.stk-week-names { font-size:.75rem; margin:4px 0; }
+.stk-day { display:grid; place-items:center; min-height:28px; border-radius:999px; background:var(--bg-sunken); font-size:.78rem; box-sizing:border-box; }
+.stk-week .stk-day { min-height:34px; }
+.stk-week.perfect { background:var(--clay-coral-deep); border-radius:999px; }
+.stk-day svg { width:15px; height:15px; }
+.stk-day.freeze { background:var(--clay-sky-deep); color:#fff; }
+.stk-day.restored { border:2px solid var(--clay-orange); }
+.stk-day.today { outline:2px dashed var(--accent); outline-offset:-2px; }
+.stk-month { display:flex; justify-content:space-between; align-items:center; margin:8px 0; }
+.stk-month button { min-width:36px; }
+.stk-legend, .stk-fz { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; margin:8px 0; }
+.stk-legend span { display:inline-flex; align-items:center; gap:3px; font-size:.72rem; }
+.stk-fz i { display:grid; place-items:center; border:1px dashed var(--ink-soft); width:32px; height:32px; border-radius:50%; }
+.stk-fz i.held { border-color:transparent; color:#fff; background:var(--clay-sky-deep); }
+.stk-close { width:100%; justify-content:center; }
+.stk-gains { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; margin:6px auto; }
+.celebrate-overlay .stk-gains { opacity:0; }
+.celebrate-overlay.cel-end .stk-gains { opacity:1; }
+.cel-streak { display:inline-flex; align-items:center; justify-content:center; gap:5px; border-radius:999px; padding:6px 12px; font:600 1rem/1.2 Fredoka,sans-serif; }
+.cel-streak small { font-size:.85em; }
+.cel-streak svg { width:19px; height:19px; }
+.cel-streak.fz { background:var(--clay-sky-deep); }
+.cel-streak.big { font-size:1.2rem; }
+@media (max-height:700px) { .cel-streak.big { font-size:1rem; } }
   :root{
     --bg:#fdf1e2; --bg-elevated:#fffaf2; --bg-sunken:#f6e3c6;
     --ink:#14332e; --ink-soft:#4d6b66; --ink-faint:#8aa19c;
@@ -192,6 +232,9 @@
      straight back to the roadmap). See showCelebration(). */
   /* Light scrim (design YDiqh5L2, 2026-10-28): warm cream + blur instead of the dark purple; Farin's face sits ABOVE the message (7hub0DP2),
      16px+ between face, message and hint, and the hint has its own pill so nothing behind it reads as part of it. */
+  .p5-next{display:grid; gap:4px; max-width:32ch; margin:4px auto; text-align:center; font-size:14px; font-weight:700; color:var(--ink);}
+  .p5-next span{display:block;}
+  .p5-remind{width:auto; max-width:100%; align-self:center; margin:6px auto;}
   .celebrate-overlay{position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(255,246,236,.72); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); animation:fadeIn .45s ease both; cursor:pointer;}
   .celebrate-stack{position:relative; display:flex; flex-direction:column; align-items:center; max-width:340px; text-align:center; animation:soft-float 4.2s ease-in-out infinite;}
   .celebrate-stack .cute-bubble{font-size:19px; padding:18px 22px; margin-bottom:18px; animation:char-tip-in .6s cubic-bezier(.34,1.56,.64,1) both;}
@@ -5850,13 +5893,21 @@ function stStepHtml(l, S){
 }
 function stDoneHtml(l, S){
   const land = S.landed ? -1 : 0; S.landed = 1;
+  if(land >= 0){
+    const pr = state.progress, done = pr.starterDone || (pr.starterDone = {});
+    const fresh = !done[l.id];
+    done[l.id] = todayISO();
+    if(fresh) markActivity(); else { stkTick(); notifAfterActivity(); }
+    save();
+  }
+  const streakMoment = stkCelebration(stkTakeCelebration());
   if(land >= 0) queueFx(()=>setTimeout(()=>{ if(reducedMotion()) return; const el = document.querySelector('.st-done .rl-stamp'); if(!el) return; sfx('stamp'); buzz(12); const c = centerOf(el); sparkBurst(c.x, c.y, 8, 'var(--fs-orange)'); }, 220));
   const head = l.kind === 'check' ? stS('cdone') : l.kind === 'practice' ? stS('pdone') : stS('done');
   const got = l.got ? `<div class="card-flat rl-got"><b dir="${courseTD()}">${esc(stS('got'))}</b><p dir="ltr" translate="no">${esc(stT(l.got))}</p></div>` : '';
   const score = S.tot ? `<p class="rl-line" dir="${courseTD()}">${esc(stS('score', {n:S.first, k:S.tot}))}</p>` : '';
   const next = l.kind === 'check' ? `<p class="rl-nextline" dir="${courseTD()}">${esc(stS('next'))}</p>` : '';
   return {key:'done', body:`<div class="rl-done st-done"><div class="st-stampwrap"><span class="rl-stamp">${rlImg(RL_STAMP[l.kind === 'lesson' ? 0 : l.kind === 'practice' ? 1 : 2], '')}<i class="rl-ring" aria-hidden="true"></i></span></div>
-      <h1 class="display cs-h1 rl-h1" dir="${courseTD()}">${esc(head)}</h1>${score}${got}${next}</div>`, foot:rlCta('st-finish', stS('finish'))};
+      <h1 class="display cs-h1 rl-h1" dir="${courseTD()}">${esc(head)}</h1>${score}${got}${next}${streakMoment}${p5StarterActions(l, land)}</div>`, foot:rlCta('st-finish', stS('finish'))};
 }
 function stCur(){ const vp = state.viewParams || {}, l = state.view === 'starter-lesson' && starterLesson(vp.id); return l && vp.st && vp.st.id === l.id ? {l, S:vp.st, st:stStep(l, vp.st)} : null; }
 function stAnswer(c, ok, k){
@@ -5921,12 +5972,7 @@ const STARTER_HANDLERS = {
   },
   'st-finish'(){
     const c = stCur(); if(!c || c.S.ph !== 'done') return;
-    const pr = state.progress;
-    if(!pr.starterDone || typeof pr.starterDone !== 'object') pr.starterDone = {};
-    const fresh = !pr.starterDone[c.l.id];
-    pr.starterDone[c.l.id] = todayISO();
-    if(fresh) markActivity();
-    save(); go('dashboard');
+    go('dashboard');
   }
 };
 /* S1 calibration offer, bubble lines (farin-lxd, Claude/specs/lxd-phase1-content/level-options.js). Data only for now: the offer itself
@@ -11292,9 +11338,96 @@ function getRecoveryCookie(){
   }catch(e){ return null; }
 }
 let loadedFromStorage = false;
+/* P5-FIRST-LESSON-BEGIN */
+// P5: first lesson and reminder timing. Enrolled only at the first successful signup.
+function p5DefaultLang(){
+  const lang = String(navigator.language || '').toLowerCase().split('-')[0];
+  return ONB_APP.natives.includes(lang) ? lang : 'tr';
+}
+function p5SelectLang(lang){
+  LANG = lang;
+  state.p5AutoLang = false;
+}
+function p5RestoreLang(){
+  if(!state.p5AutoLang) return;
+  const lang = state.profile.activity?.ui;
+  p5SelectLang(ONB_APP.natives.includes(lang) ? lang : 'tr');
+}
+function p5Lesson(node){
+  return node && ['grammar', 'vocab', 'dialogue', 'story', 'starter'].includes(node.type);
+}
+function p5FirstRoadmap(rm){
+  const at = rm.findIndex(p5Lesson);
+  if(at <= 0) return;
+  rm.unshift(rm.splice(at, 1)[0]);
+  for(let i = 0; i <= at; i++) rm[i].n = i + 1;
+}
+function p5OpenFirstLesson(){
+  if(!state.profile.p5 || state.profile.p5.firstDone) return false;
+  const node = currentRoadmap().find(n=>rmRequired(n) && !isRoadmapNodeDone(n));
+  if(!p5Lesson(node)) return false;
+  // Give Back a Home entry without painting Home before the first lesson.
+  navHistory.length = 0;
+  state.view = 'dashboard';
+  state.viewParams = {};
+  if(node.type === 'starter') HANDLERS['starter-open']({dataset:{id:node.refId}});
+  else openRoadmapNode(node);
+  return true;
+}
+let p5LastRender = null, p5FirstFinish = null;
+function p5TrackHome(){
+  const p = state.profile, v = state.view;
+  const previous = p5LastRender;
+  p5LastRender = {p, v};
+  if(v !== 'dashboard' || !p.p5 || (previous && previous.p === p && previous.v === v)) return;
+  const visits = Number(p.p5.homeVisits) || 0;
+  if(visits >= 3) return;
+  p.p5.homeVisits = visits + 1;
+  if(p.p5.homeVisits === 2) p.dashboardIntroShown = true;
+  save();
+}
+function p5NoteFinish(){
+  const p = state.profile;
+  if(!p.p5 || p.p5.firstDone) return false;
+  p.p5.firstDone = todayISO();
+  p5FirstFinish = p;
+  return true;
+}
+function p5ReminderEligible(reason, n){
+  const p5 = state.profile.p5;
+  if(!p5.firstDone || n.offAt) return false;
+  if(reason === 'p5-first') return !n.asks;
+  const today = todayISO();
+  if(reason !== 'p5-return' || today <= p5.firstDone) return false;
+  if(!n.asks) return true;
+  return !!n.askAt && today > localDateStr(new Date(n.askAt)) && Date.now() - n.askAt >= 20 * 3600000;
+}
+function p5NextCardHtml(skip){
+  const next = currentRoadmap().find(n=>!(skip && n.type === 'starter' && n.refId === skip) && rmRequired(n) && !isRoadmapNodeDone(n));
+  const title = next && nodeTitle(next);
+  const due = dueItems().length;
+  if(!title && !due) return '';
+  return `<div class="p5-next" dir="auto">${title ? `<span>${L('Tomorrow:', 'Yarın:', 'فردا:', 'Mañana:')} <bdi>${esc(title)}</bdi></span>` : ''}${
+    due ? `<span>${L('Reviews waiting:', 'Bekleyen tekrar:', 'مرورهای باقی‌مانده:', 'Repasos pendientes:')} ${due.toLocaleString(LANG === 'fa' ? 'fa-IR' : LANG)}</span>` : ''}</div>`;
+}
+function p5ReminderHtml(){
+  return `<button type="button" class="btn btn-primary p5-remind" data-action="p5-remind">${L('Remind me tomorrow', 'Yarın hatırlat', 'فردا یادم بنداز', 'Recuérdamelo mañana')}</button>`;
+}
+function p5Prompt(button, onClose){
+  if(!notifAskEligible('p5-first') || document.querySelector('.notif-ask')) return false;
+  p5FirstFinish = null;
+  button.remove();
+  notifAskShow('start', onClose);
+  return true;
+}
+function p5StarterActions(l, land){
+  if(land >= 0 && !starterDone(l.id) && p5NoteFinish()) save();
+  return p5NextCardHtml(l.id) + (p5FirstFinish === state.profile && notifAskEligible('p5-first') ? p5ReminderHtml() : '');
+}
+/* P5-FIRST-LESSON-END */
 function freshState(){
   return {
-    view:'diagnostic-intro', viewParams:{}, lang:'tr',
+    view:'diagnostic-intro', viewParams:{}, lang:p5DefaultLang(), p5AutoLang:true,
     profile:{name:'', motivationTag:null, goals:[], archetype:null, level:null, levelStage:1, topics:[], learnerType:null, priorityArea:null, completedDiagnostic:false, dashboardIntroShown:false, recoveryCode:null, wantsContact:false, contactPhone:'', clubCode:null},
     progress:{sessionsExplored:0, streak:0, lastActiveDate:null, completedTraps:[], completedVocabSets:[], completedScenes:[], completedStories:[], completedGames:[], srs:{}, badgesEarnedAt:{}, reviewsCompleted:0, roadmapChecked:{}, dailyTasksDate:null, dailyTasksChecked:{}, writingRoundsDone:0, speakingRoundsDone:0, usedSpeakingTopics:[], xp:0, perfectGameRounds:0, souvenirs:[], gameBests:{}, roadmapGolden:null, lastWords:{}, mediaWatched:[], nodeScores:{}, storyAnswers:{}, journal:{cover:null, pagesKept:[]}, pinned:[], storyChoices:{}, chores:{}, storyPages:{}, storyCalls:{}, yourTurn:{}, storyFeel:{}, completedDialogues:[], clubSeen:{}, clubArrival:0, path:{level:null, chapter:0, choices:[], stance:{warmth:0, candour:0}, history:[], reflect:{}}},
     diag:{step:0, goals:[], level:null, topics:[], learnerType:null, priorityArea:null, test:null},
@@ -11458,7 +11591,7 @@ try{
     // (h6g92jOi, 2026-11-15). save() can't run this early (syncToCloud's timer is declared further down, so it threw before the
     // address was cleaned): the language is stored here and the next save() backs it up. A value this app doesn't speak is dropped too.
     if(['tr','fa','en','es'].includes(incomingLang) && !(planLink && loadedFromStorage)){
-      LANG = incomingLang; state.lang = LANG;
+      p5SelectLang(incomingLang); state.lang = LANG;
       try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
     }
     const url = new URL(location.href);
@@ -11536,6 +11669,8 @@ function load(){
     const parsed = JSON.parse(raw);
     if(parsed.profile && parsed.profile.completedDiagnostic) parsed.view = parsed.view === 'diagnostic-intro' ? 'dashboard' : parsed.view;
     const merged = Object.assign(freshState(), parsed);
+    merged.p5AutoLang = parsed.p5AutoLang === true;
+    if(!ONB_APP.natives.includes(parsed.lang) && !merged.p5AutoLang) merged.lang = 'tr';
     if(merged.profile && merged.profile.completedDiagnostic) loadedFromStorage = true;
     if(!merged.progress.completedStories) merged.progress.completedStories = [];
     if(!merged.progress.srs) merged.progress.srs = {};
@@ -11642,7 +11777,7 @@ function syncToCloud(){
   cloudSyncTimer = setTimeout(()=>cloudBackup(false), 1500);
 }
 // The backup itself: syncToCloud's timer, or at once when the page goes hidden with one still waiting (cloudBackupOnHide).
-function cloudBackup(hiding){
+async function cloudBackup(hiding){
   cloudSyncTimer = null;
   try{
     const code = state.profile.recoveryCode;
@@ -11651,6 +11786,12 @@ function cloudBackup(hiding){
     // completedDiagnostic false): it used to overwrite the cloud copy, so
     // the next login came back with no roadmap.
     if(!state.profile.completedDiagnostic) return;
+    const progress = state.progress;
+    if(await stkRefreshDay()){
+      if(state.progress !== progress || state.profile.recoveryCode !== code) return;
+      try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+    }
+    if(state.progress !== progress || state.profile.recoveryCode !== code || !state.profile.completedDiagnostic) return;
     const ref = firebase.firestore().collection('progress').doc(code), data = {
       app: 'es', profile: state.profile, progress: state.progress, roadmap: state.roadmap || null, savedAt: Date.now()
     };
@@ -11668,7 +11809,12 @@ function cloudBackupOnHide(){ if(cloudSyncTimer){ clearTimeout(cloudSyncTimer); 
 document.addEventListener('visibilitychange', ()=>{
   if(location.hash === '#admin') return;
   if(document.visibilityState === 'hidden'){ cloudBackupOnHide(); return; }
-  try{ if(state.profile && state.profile.completedDiagnostic && p7Open()) save(); }catch(e){}
+  try{
+    if(state.profile && state.profile.completedDiagnostic){
+      stkRefreshDay().then(changed=>{ if(changed && state.profile.completedDiagnostic){ save(); stkRefreshChip(); } });
+      if(p7Open()) save();
+    }
+  }catch(e){}
 });
 /* ---------- Name + password login (2026-10-01) ----------
    Learners pick a password next to their name in onboarding, so they can get
@@ -12098,11 +12244,15 @@ function restoreFromCode(code){
     // Spanish backups are tagged app:'es' in the shared 'progress' collection;
     // an English-app code must not be restored into the Spanish app.
     if(data.app !== LOGIN_APP) return false;
+    const learnedToday = stkSnapshot();
     state.profile = Object.assign({}, freshState().profile, data.profile);
     state.progress = Object.assign({}, freshState().progress, data.progress);
     state.roadmap = data.roadmap || null;
     migrateProgressV3(state.progress);
+    p5RestoreLang();
     repairRestoredProfile();
+    stkMigrate();
+    stkRestoreToday(learnedToday);
     // a login on a new device re-reads every course password on the next course page (a revoke shows at once, not after 12 h)
     Object.keys(state.progress.courseAccess || {}).forEach(k=>{ const ca = state.progress.courseAccess[k]; if(ca && typeof ca === 'object') ca.checkedAt = 0; });
     ensureRoadmap();
@@ -12121,11 +12271,14 @@ function clearRecoveryCookie(){
   try{ document.cookie = RECOVERY_COOKIE + '=; max-age=0; path=/; SameSite=Lax'; }catch(e){}
 }
 // Backs the account up right now (no debounce). Rejects if it can't be saved.
-function syncNow(){
+async function syncNow(){
   if(cloudSyncTimer){ clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
   const code = state.profile.recoveryCode;
   if(!code || !state.profile.completedDiagnostic) return Promise.resolve();
   if(typeof firebase === 'undefined') return Promise.reject(new Error('offline'));
+  const progress = state.progress;
+  await stkRefreshDay();
+  if(state.progress !== progress || state.profile.recoveryCode !== code || !state.profile.completedDiagnostic) return;
   const body = {profile: state.profile, progress: state.progress, roadmap: state.roadmap || null, savedAt: Date.now()};
   if(LOGIN_APP !== 'en') body.app = LOGIN_APP;
   return firebase.firestore().collection('progress').doc(code).set(body);
@@ -12194,18 +12347,6 @@ function goBack(){
   save(); render(); window.scrollTo(0,0);
 }
 
-// Gamification v3 (M3): the day streak survives up to 2 missed days.
-function markDailyVisit(){
-  const today = todayISO();
-  const p = state.progress;
-  if(p.lastActiveDate !== today){
-    const gap = p.lastActiveDate ? daysBetweenISO(p.lastActiveDate, today) : 99;
-    p.streak = (gap >= 1 && gap <= 3) ? (p.streak||0) + 1 : 1;
-    p.lastActiveDate = today;
-    return true;
-  }
-  return false;
-}
 /* Usage tracking for the admin Users tab (2026-10-07). Each app open updates
    profile.activity: first/last open, opens, distinct days, device and UI
    language. Saved locally here; it reaches the cloud with the next backup
@@ -12287,128 +12428,520 @@ function trackAppOpen(){
 }
 // opts.noStreak: not a learning activity (the streak spec's list, §1.1); everything else here still runs for it.
 function markActivity(opts){
-  markDailyVisit();
-  recordActiveDay();
-  state.progress.lastPlayedAt = Date.now();   // admin Users › Insights: when they last played (2026-11-15)
+  if(!(opts && opts.noStreak) && !/^mb-/.test(String(state.view || ''))){
+    stkTick();
+    state.progress.lastPlayedAt = Date.now();
+  }   // admin Users › Insights: when they last played (2026-11-15)
   state.progress.sessionsExplored += 1;
   // P7: a finished learning activity. A receipt sent from a membership screen is not one either (the module passes nothing yet).
-  if(!(opts && opts.noStreak) && !/^mb-/.test(String(state.view || ''))) p7RecordFinished(dn(todayISO()));
   checkBadges();
-  notifAfterActivity();   // phone notifications: fresh plan, or the question after a card (2026-11-15)
+  notifAfterActivity(opts);   // refresh reminders; only a finished learning activity can offer the P5 reminder
 }
-/* ============================= GAMIFICATION V3: WEEKLY RHYTHM (M3) =============================
-   The learner picks 2, 3 or 5 days a week (default 3). A day counts when anything
-   is completed (a review-only day too). Weeks start on Monday. A met week adds
-   one to "weeks in rhythm"; a missed week only pauses it — the count never goes
-   down. After every 4 met weeks one rest week is banked (max 1); it is used
-   automatically and the missed week then counts as met. Fields live in
-   state.progress: weeklyGoal, goalChosen, weekStart, weekActiveDays[],
-   rhythmWeeks, bestRhythm, restWeekBanked, metSinceBank, lastWeek,
-   comebackOn, comebackDone. */
 function isoToDate(iso){ const p = String(iso).split('-').map(Number); return new Date(p[0], (p[1]||1)-1, p[2]||1, 12); }
 function daysBetweenISO(a, b){ return Math.round((isoToDate(b) - isoToDate(a))/86400000); }
-function weekStartISO(d){
-  const x = d ? new Date(d.getTime()) : new Date();
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return localDateStr(x);
+/* FE daily streak */
+/* Daily streak state, shared by English and Spanish. Insert into the app IIFE.
+   The caller owns app navigation, persistence and the user interface. */
+const STK_MS = [7, 14, 30, 50, 100, 200, 365, 500, 1000];
+const STK_HISTORY = 200;
+const STK_DAY_TIMEOUT = 4000;
+let stkDailyRead = null;
+
+function stkISOValid(iso){
+  return typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso) && localDateStr(isoToDate(iso)) === iso;
 }
-function ensureRhythm(pr){
-  if(![2,3,5].includes(pr.weeklyGoal)) pr.weeklyGoal = 3;
-  if(!Array.isArray(pr.weekActiveDays)) pr.weekActiveDays = [];
-  ['rhythmWeeks','bestRhythm','metSinceBank'].forEach(k=>{ if(typeof pr[k] !== 'number') pr[k] = 0; });
-  pr.restWeekBanked = !!pr.restWeekBanked;
+function stkDays(values, limit = P7_DD_KEEP){
+  return Array.from(new Set(values.filter(day => Number.isInteger(day) && day >= 0)))
+    .sort((a, b) => a - b).slice(-limit);
 }
-function rollWeeks(){
+function stkMigrate(){
   const pr = state.progress;
-  if(!pr) return;
-  ensureRhythm(pr);
-  const cur = weekStartISO();
-  if(!pr.weekStart){ pr.weekStart = cur; return; }
-  if(pr.weekStart >= cur) return;
-  let ws = pr.weekStart, first = true, guard = 0;
-  while(ws < cur && guard++ < 530){
-    const met = first && pr.weekActiveDays.length >= pr.weeklyGoal;
-    if(met){
-      pr.rhythmWeeks++; pr.lastWeek = 'met';
-      if(!pr.restWeekBanked && ++pr.metSinceBank >= 4){ pr.restWeekBanked = true; pr.metSinceBank = 0; }
-    } else if(pr.restWeekBanked){
-      pr.restWeekBanked = false; pr.rhythmWeeks++; pr.lastWeek = 'rest';
-    } else {
-      pr.lastWeek = 'paused';
+  if(pr.stk && pr.stk.v === 1) return false;
+  const a = state.profile.activity || (state.profile.activity = {});
+  const legacyTimes = Array.isArray(pr.weekActiveDays) ? pr.weekActiveDays.filter(stkISOValid) : [];
+  const lastPlayed = new Date(Number(pr.lastPlayedAt) || 0);
+  if(pr.lastPlayedAt && Number.isFinite(lastPlayed.getTime())) legacyTimes.push(localDateStr(lastPlayed));
+  // Some older backups only retain activity dates. Keep them addressable when
+  // there is no recorded joining date to use as the calendar's first day.
+  if(!stkISOValid(a.d0)){
+    delete a.d0;
+    if(!Number(state.profile.joinedAt) && !Number(a.first) && legacyTimes.length){
+      a.d0 = legacyTimes.filter(iso => iso <= todayISO()).sort()[0];
     }
-    pr.bestRhythm = Math.max(pr.bestRhythm, pr.rhythmWeeks);
-    const d = isoToDate(ws); d.setDate(d.getDate() + 7); ws = localDateStr(d);
-    first = false;
   }
-  pr.weekStart = cur;
-  pr.weekActiveDays = [];
+  p7EnsureD0();
+  const today = stkToday();
+  const learned = new Set(stkDays([
+    ...(Array.isArray(a.dd) ? a.dd : []),
+    ...legacyTimes.map(iso => dn(iso))
+  ]).filter(day => day <= today));
+  const last = learned.has(today) ? today : learned.has(today - 1) ? today - 1 : null;
+  let run = 0;
+  if(last != null) for(let d = last; learned.has(d); d--) run++;
+  const old = Math.max(0, Math.trunc(Number(pr.streak) || 0));
+  const count = last != null && run === learned.size ? Math.max(run, Math.min(old, today + 1)) : run;
+  const freezes = count > 0 || pr.restWeekBanked ? 1 : 0;
+  a.dd = Array.from(learned);
+  pr.streak = count;
+  pr.stk = {
+    v: 1, last, cov: null, fz: freezes, fzDays: [], rpDays: [], earned: freezes,
+    first: count >= 3 ? 1 : 0, best: count, ms: STK_MS.filter(n => n <= count).pop() || 0,
+    lost: null, dc: {d: today, k: learned.has(today) ? 1 : 0}, wbAt: null, pw: null,
+    fzNote: null, tz: new Date().getTimezoneOffset(),
+    // Migration has never been a cloud write. An existing remote v1 snapshot
+    // is newer than the just-reconstructed legacy rhythm.
+    at: 0
+  };
+  return true;
 }
-function recordActiveDay(){
-  const pr = state.progress;
-  rollWeeks();
-  const t = todayISO();
-  if(!pr.weekActiveDays.includes(t)) pr.weekActiveDays.push(t);
+function stk(){
+  stkMigrate();
+  return state.progress.stk;
+}
+function stkToday(){ return dn(todayISO()); }
+function stkDayISO(day){
+  const date = isoToDate(state.profile.activity.d0);
+  date.setDate(date.getDate() + day);
+  return localDateStr(date);
+}
+function stkCap(){ return typeof mbPlan === 'function' && mbPlan() !== 'free' ? 3 : 2; }
+function stkWeekStart(day){
+  const weekday = isoToDate(stkDayISO(day)).getDay();
+  const first = LANG === 'fa' ? 6 : 1;
+  return day - (weekday - first + 7) % 7;
+}
+function stkPerfectWeekNow(day){
+  const start = stkWeekStart(day);
+  if(day < start + 6) return false;
+  const learned = new Set(state.profile.activity.dd || []);
+  const {fzDays, rpDays} = stk();
+  for(let d = start; d <= day; d++){
+    if(!learned.has(d) || fzDays.includes(d) || rpDays.includes(d)) return false;
+  }
+  return true;
+}
+function stkRoll(force = false){
+  const pr = state.progress, s = stk(), today = stkToday();
+  if(!force && stkDailyRead && stkDailyRead.pending && stkDailyRead.progress === pr && stkDailyRead.date === todayISO()) return false;
+  if(s.last == null || !(pr.streak > 0) || today <= s.last) return false;
+  const from = Math.max(s.last, s.cov == null ? s.last : s.cov);
+  const missed = today - from - 1;
+  if(missed <= 0) return false;
+  const travelDay = missed === 1 && s.tz != null && s.tz !== new Date().getTimezoneOffset();
+  if(travelDay || missed <= s.fz){
+    for(let d = from + 1; d < today; d++) s.fzDays.push(d);
+    s.fzDays = stkDays(s.fzDays, STK_HISTORY);
+    if(!travelDay) s.fz -= missed;
+    s.cov = today - 1;
+    s.fzNote = today;
+  } else {
+    s.lost = pr.streak >= 3 ? {n: pr.streak, last: s.last, day: null} : null;
+    pr.streak = 0;
+    s.cov = null;
+  }
+  s.at = Date.now();
+  return true;
+}
+function stkEarn(gain, s, from, to){
+  let add = Math.floor(to / 7) - Math.floor(from / 7);
+  if(!s.first && to >= 3){ s.first = 1; add++; }
+  const earned = Math.min(add, Math.max(0, stkCap() - s.fz));
+  if(earned > 0){
+    s.fz += earned;
+    s.earned += earned;
+    gain.fz = (gain.fz || 0) + earned;
+  }
+}
+function stkWinBackOk(s, today){
+  return !!s.lost && s.lost.n >= 3 && today > s.lost.last && today - s.lost.last <= 7
+    && (s.wbAt == null || today - s.wbAt >= 30);
+}
+function stkTick(replay = false){
+  const pr = state.progress, s = stk(), today = stkToday();
+  // Crossing midnight can happen while an activity is open. Start the new-day
+  // read here too, but count the local finish even on a disconnected device.
+  if(today < 0 || (s.last != null && today < s.last)) return;
+  if(!replay) stkCapturePendingFinish();
+  stkRoll(true);
+  const gain = {};
+  s.dc = {d: today, k: s.dc && s.dc.d === today ? s.dc.k + 1 : 1};
+  p7RecordFinished(today);
   pr.comebackDone = true;
+  if(s.last !== today){
+    const before = pr.streak || 0;
+    pr.streak = before + 1;
+    gain.day = true;
+    gain.fresh = before === 0 && s.best > 0;
+    s.last = today;
+    s.cov = null;
+    s.tz = new Date().getTimezoneOffset();
+    stkEarn(gain, s, before, pr.streak);
+    if(s.lost && s.lost.day == null) s.lost = stkWinBackOk(s, today) ? {...s.lost, day: today} : null;
+  }
+  if(s.lost && s.lost.day === today){
+    if(s.dc.k >= 3){
+      for(let d = s.lost.last + 1; d < today; d++){
+        if(!s.fzDays.includes(d)) s.rpDays.push(d);
+      }
+      s.rpDays = stkDays(s.rpDays, STK_HISTORY);
+      const before = pr.streak;
+      pr.streak = s.lost.n + 1;
+      s.wbAt = today;
+      s.lost = null;
+      gain.wb = {done: true};
+      stkEarn(gain, s, before, pr.streak);
+    }else{
+      gain.wb = {k: s.dc.k, n: s.lost.n};
+    }
+  }else if(s.lost && s.lost.day != null){
+    s.lost = null;
+  }
+  s.best = Math.max(s.best, pr.streak);
+  const milestone = STK_MS.filter(n => n <= pr.streak && n > s.ms).pop();
+  if(milestone){ s.ms = milestone; gain.ms = milestone; }
+  if(stkPerfectWeekNow(today) && (s.pw == null || Math.abs(s.pw - stkWeekStart(today)) >= 7)){
+    s.pw = stkWeekStart(today);
+    gain.pw = true;
+  }
+  s.at = Date.now();
+  if(!replay && (gain.day || gain.wb || gain.fz || gain.ms || gain.pw)){
+    ui.streakGain = Object.assign(ui.streakGain || {}, gain, {n: pr.streak});
+  }
 }
-function weekDaysDone(){
-  const pr = state.progress || {};
-  return (pr.weekStart === weekStartISO() && Array.isArray(pr.weekActiveDays)) ? pr.weekActiveDays.length : 0;
+function stkView(){
+  stkRoll();
+  const s = stk(), today = stkToday();
+  const lost = stkWinBackOk(s, today) && (s.lost.day == null || s.lost.day === today) ? s.lost : null;
+  return {
+    n: state.progress.streak || 0, today: s.last === today, fz: s.fz,
+    cap: stkCap(), best: s.best, total: (state.profile.activity.dd || []).length,
+    lost, k: s.dc && s.dc.d === today ? s.dc.k : 0, fzNote: s.fzNote === today,
+    perfect: stkPerfectWeekNow(today)
+  };
 }
-function weekGoal(){ const g = state.progress && state.progress.weeklyGoal; return [2,3,5].includes(g) ? g : 3; }
-function weekDotsHtml(){
-  const goal = weekGoal(), n = Math.min(weekDaysDone(), goal);
-  return Array.from({length:goal}, (_,i)=>`<span class="wk-dot${i < n ? ' on' : ''}"></span>`).join('');
+// Capture the device's finished day immediately before replacing its state on login.
+function stkSnapshot(){
+  if(!state.profile || !state.progress || !state.profile.completedDiagnostic) return null;
+  const s = stk();
+  return s.last === stkToday() ? todayISO() : null;
 }
-function weekChipHtml(){
-  const goal = weekGoal(), n = weekDaysDone();
-  const label = L(`This week: ${Math.min(n, goal)} of ${goal} days`, `Bu hafta: ${Math.min(n, goal)}/${goal} gün`, `این هفته: ${Math.min(n, goal)} از ${goal} روز`, `Esta semana: ${Math.min(n, goal)} de ${goal} días`);
-  return `<button class="streak-chip wk-chip${n >= goal ? ' met' : ''}" data-action="open-rhythm" aria-label="${esc(label)}"><span style="color:var(--accent)">${ICONS.flame}</span><span class="wk-dots">${weekDotsHtml()}</span></button>`;
+function stkRestoreToday(snapshot){
+  if(snapshot !== todayISO() || stk().last === stkToday()) return false;
+  stkTick(true);
+  return true;
 }
-// 7+ days away: the companion greets them and offers a 3-card warm-up.
+function stkShift(s, offset){
+  const shift = day => Number.isInteger(day) ? day + offset : null;
+  return {
+    ...s,
+    last: shift(s.last), cov: shift(s.cov), wbAt: shift(s.wbAt), pw: shift(s.pw),
+    fzNote: shift(s.fzNote),
+    fzDays: stkDays((s.fzDays || []).map(shift), STK_HISTORY),
+    rpDays: stkDays((s.rpDays || []).map(shift), STK_HISTORY),
+    lost: s.lost ? {...s.lost, last: shift(s.lost.last), day: shift(s.lost.day)} : null,
+    dc: s.dc ? {...s.dc, d: shift(s.dc.d)} : null
+  };
+}
+// Merge just the streak and learning dates. Never hydrate the roadmap or replace
+// another account's progress while this background read is outstanding.
+function stkMergeCloud(data){
+  const remote = data && data.progress && data.progress.stk;
+  const remoteActivity = data && data.profile && data.profile.activity;
+  if(!remoteActivity || !stkISOValid(remoteActivity.d0)) return false;
+  const pr = state.progress, s = stk(), a = state.profile.activity;
+  const base = a.d0 < remoteActivity.d0 ? a.d0 : remoteActivity.d0;
+  const ahead = daysBetweenISO(base, remoteActivity.d0);
+  const shift = daysBetweenISO(base, a.d0);
+  const local = stkShift(s, shift);
+  const cloud = remote && remote.v === 1 ? stkShift(remote, ahead) : null;
+  const cloudWins = !!cloud && (
+    (Number(cloud.at) || 0) > (Number(local.at) || 0) ||
+    (Number(cloud.at) === Number(local.at) && cloud.last != null && (local.last == null || cloud.last > local.last))
+  );
+  const merged = {...(cloudWins ? cloud : local)};
+  const mergedCount = cloudWins ? Math.max(0, Number(data.progress.streak) || 0) : pr.streak;
+  const before = JSON.stringify([a.d0, a.dd, a.dl, a.fd, pr.streak, s]);
+  // dd is written by the P7 learning hook, including when a cached app does
+  // not yet know about the streak. When the base differs, compare actual dates.
+  a.d0 = base;
+  const remoteDays = Array.isArray(remoteActivity.dd) ? remoteActivity.dd : [];
+  a.dd = stkDays([
+    ...(a.dd || []).map(day => Number.isInteger(day) ? day + shift : null),
+    ...remoteDays.map(day => Number.isInteger(day) ? day + ahead : null)
+  ]);
+  if(shift && Array.isArray(a.dl)) a.dl = stkDays(a.dl.map(day => day + shift)).filter(day => day < P7_DL_DAYS);
+  if(Array.isArray(a.dl) && remoteActivity.fd){
+    a.fd = a.fd ? Math.min(a.fd, remoteActivity.fd) : remoteActivity.fd;
+  }
+  if(cloud){
+    merged.fzDays = stkDays([...local.fzDays, ...cloud.fzDays], STK_HISTORY);
+    merged.rpDays = stkDays([...local.rpDays, ...cloud.rpDays], STK_HISTORY);
+    merged.best = Math.max(local.best || 0, cloud.best || 0);
+    merged.ms = Math.max(local.ms || 0, cloud.ms || 0);
+    if(local.dc && cloud.dc && local.dc.d === cloud.dc.d && merged.dc){
+      merged.dc = {...merged.dc, k: Math.max(local.dc.k, cloud.dc.k)};
+    }
+  }
+  pr.streak = mergedCount;
+  pr.stk = merged;
+  return before !== JSON.stringify([a.d0, a.dd, a.dl, a.fd, pr.streak, merged]);
+}
+function stkCapturePendingFinish(){
+  stkRefreshDay();
+  const pending = stkDailyRead;
+  if(!pending || !pending.pending || pending.progress !== state.progress || pending.date !== todayISO()) return;
+  if(!pending.before){
+    const a = state.profile.activity;
+    pending.before = JSON.parse(JSON.stringify({
+      streak: state.progress.streak, stk: state.progress.stk, d0: a.d0, dd: a.dd, dl: a.dl, fd: a.fd
+    }));
+  }
+  pending.finishes++;
+}
+function stkMergePending(data, pending){
+  const before = pending.before;
+  const remote = data && data.progress && data.progress.stk;
+  if(!before || !remote || remote.v !== 1 || !(Number(remote.at) > Number(before.stk.at)) ||
+     !data.profile || !data.profile.activity || !stkISOValid(data.profile.activity.d0)){
+    return stkMergeCloud(data);
+  }
+  const a = state.profile.activity, pr = state.progress;
+  const learnedToday = a.dd.includes(stkToday());
+  const queuedGain = ui.streakGain;
+  const nowOpenDays = a.dl;
+  const nowFirstFinish = a.fd;
+  pr.streak = before.streak;
+  pr.stk = before.stk;
+  a.d0 = before.d0;
+  a.dd = before.dd;
+  a.dl = nowOpenDays;
+  a.fd = nowFirstFinish;
+  stkMergeCloud(data);
+  // Concurrent completions on the same day already count toward today's streak.
+  // Keep the larger count for recovery unless the remote snapshot predates today.
+  const remoteDone = stk().last === stkToday() && stk().dc && stk().dc.d === stkToday() ? stk().dc.k : 0;
+  const localDone = learnedToday ? pending.finishes : 0;
+  const replays = Math.max(0, localDone - remoteDone);
+  for(let i = 0; i < replays; i++) stkTick(true);
+  if(queuedGain) queuedGain.n = pr.streak;
+  return true;
+}
+// Call before the first backup or a new day's roll. One bounded read per
+// account and local date. Offline completion remains synchronous.
+function stkRefreshDay(){
+  if(!state.profile.completedDiagnostic) return Promise.resolve(false);
+  const migrated = stkMigrate();
+  const code = state.profile.recoveryCode;
+  const progress = state.progress, date = todayISO();
+  if(!code || typeof firebase === 'undefined' || navigator.onLine === false){
+    return Promise.resolve(stkRoll() || migrated);
+  }
+  const cached = stkDailyRead;
+  if(cached && cached.progress === progress && cached.code === code && cached.date === date){
+    return cached.pending ? cached.promise : Promise.resolve(stkRoll() || migrated);
+  }
+  const pending = stkDailyRead = {code, progress, date, pending: true, finishes: 0, before: null};
+  pending.promise = new Promise(resolve => {
+    const finish = doc => {
+      if(!pending.pending) return;
+      pending.pending = false;
+      clearTimeout(timer);
+      if(stkDailyRead !== pending || state.progress !== progress || state.profile.recoveryCode !== code ||
+        !state.profile.completedDiagnostic || todayISO() !== date){ resolve(false); return; }
+      let merged = false;
+      try{
+        const data = doc && doc.exists ? doc.data() : null;
+        if(data && (!data.app || data.app === LOGIN_APP)){
+          merged = stkMergePending(data, pending);
+        }
+      }catch(e){}
+      resolve(stkRoll() || merged || migrated);
+    };
+    const timer = setTimeout(() => finish(null), STK_DAY_TIMEOUT);
+    Promise.resolve().then(() => firebase.firestore().collection('progress').doc(code).get())
+      .then(finish, () => finish(null));
+  });
+  return pending.promise;
+}
+function adminStkLive(pr, profile, today = todayISO()){
+  const s = pr && pr.stk;
+  if(!s || s.v !== 1) return null;
+  const base = profile && profile.activity && profile.activity.d0;
+  if(s.last == null || !stkISOValid(base)) return 0;
+  const from = Math.max(s.last, s.cov == null ? s.last : s.cov);
+  const missed = daysBetweenISO(base, today) - from - 1;
+  return missed <= s.fz ? Math.max(0, Number(pr.streak) || 0) : 0;
+}
+function stkRefreshChip(){
+  const chip = document.querySelector('.stk-chip');
+  if(chip) chip.outerHTML = stkChipHtml();
+}
+function stkChipHtml(){
+  const {n, today} = stkView();
+  const days = rlN(n);
+  const label = !n ? L('No streak yet. Finish a card to start one.', 'Henüz serin yok. Başlamak için bir kart bitir.', 'هنوز رکوردی نداری. برای شروع یه کارت انجام بده.', 'Aún no tienes racha. Completa una tarjeta para empezar.')
+    : today ? L(`${days}-day streak. Today's card is done.`, `Üst üste ${days} gün. Bugünkü kartı bitirdin.`, `${days} روز پشت سر هم. کارت امروز رو انجام دادی.`, `${days} días seguidos. Ya completaste la tarjeta de hoy.`)
+    : L(`${days}-day streak. Finish a card today to keep it going.`, `Üst üste ${days} gün. Devam etmek için bugün bir kart bitir.`, `${days} روز پشت سر هم. امروز یه کارت انجام بده تا ادامه پیدا کنه.`, `${days} días seguidos. Completa una tarjeta hoy para seguir.`);
+  return `<button type="button" class="streak-chip stk-chip${today ? ' lit' : ''}" data-action="open-streak" aria-label="${esc(label)}">${ICONS.flame}<b>${days}</b>${today ? '<i class="sparkle" aria-hidden="true"></i>' : ''}</button>`;
+}
+
+const STK_SNOW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/></svg>';
+
+function openStreakSheet(){
+  if(document.querySelector('.celebrate-overlay')) return;
+  hideCharTip(true);
+  const previous = document.activeElement;
+  const dialog = document.createElement('div');
+  dialog.className = 'celebrate-overlay rh-overlay stk-overlay';
+  const labels = {
+    done:L('Card done','Kart tamam','کارت انجام شد','Tarjeta completada'),
+    freeze:L('Freeze','Seri koruması','محافظ','Protector'),
+    restored:L('Won back','Geri kazanıldı','برگشته','Recuperada'),
+    earlier:L('Earlier month','Önceki ay','ماه قبل','Mes anterior'),
+    later:L('Later month','Sonraki ay','ماه بعد','Mes siguiente')
+  };
+  const locale = {fa:'fa-IR',tr:'tr-TR',es:'es-ES'}[LANG] || 'en-GB';
+  const calendar = LANG === 'fa' ? 'persian' : 'gregory';
+  const date = d => isoToDate(stkDayISO(d));
+  const numDay = new Intl.DateTimeFormat('en-u-nu-latn', {calendar, day:'numeric'});
+  const monthName = new Intl.DateTimeFormat(locale, {calendar, year:'numeric', month:'long'});
+  const dateLabel = new Intl.DateTimeFormat(locale, {calendar, dateStyle:'full'});
+  const weekday = new Intl.DateTimeFormat(locale, {weekday:'narrow'});
+  const monthOf = d => d - Number(numDay.format(date(d))) + 1;
+  const t = stkToday(), week = stkWeekStart(t);
+  const history = state.profile.activity.dd || [];
+  const oldest = monthOf(history[0] ?? t), latest = monthOf(t);
+  let month = latest;
+  let freezeNote = false;
+  const label = L('Your daily streak','Günlük serin','رکورد روزهای پشت سر همت','Tu racha diaria');
+  function draw(){
+    const view = stkView();
+    const s = state.progress.stk;
+    const weekPerfect = stkPerfectWeekNow(week + 6);
+    freezeNote ||= s.fzNote === t;
+    const status = view.lost ? stkWinBackText(view.lost.n, view.k, false)
+      : freezeNote ? L('A streak freeze kept your streak safe.', 'Seri koruması serini korudu.', 'محافظ، رکوردت رو نگه داشت.', 'Un protector mantuvo tu racha.')
+      : view.today ? L("Today's done. See you tomorrow!", 'Bugünü tamamladın. Yarın görüşürüz!', 'امروز کارت رو انجام دادی. تا فردا!', '¡Por hoy ya está! ¡Hasta mañana!')
+      : view.n ? L(`Finish one card today to make it ${rlN(view.n + 1)}.`, `Bugün bir kart bitir, serin ${rlN(view.n + 1)} güne çıksın.`, `امروز یه کارت انجام بده تا بشه ${rlN(view.n + 1)} روز.`, `Completa una tarjeta hoy para llegar a ${rlN(view.n + 1)} días.`)
+      : L('Finish one card to start your streak.', 'Serini başlatmak için bir kart bitir.', 'برای شروع یه کارت انجام بده.', 'Completa una tarjeta para iniciar tu racha.');
+    const days = new Set(state.profile.activity.dd || []);
+    const frozen = new Set(s.fzDays), restored = new Set(s.rpDays);
+    function cell(d, isWeek){
+      const stateName = days.has(d) ? 'done' : frozen.has(d) ? 'freeze' : restored.has(d) ? 'restored' : '';
+      const plain = isWeek ? '' : rlN(Number(numDay.format(date(d))));
+      const content = isWeek && stateName ? {done:ICONS.check,freeze:STK_SNOW,restored:ICONS.flame}[stateName] : plain;
+      const aria = dateLabel.format(date(d)) + (stateName ? ' · ' + labels[stateName] : '');
+      return `<span class="stk-day ${stateName}${d === t ? ' today' : ''}" aria-label="${esc(aria)}" title="${esc(aria)}">${content}</span>`;
+    }
+    const weekDays = Array.from({length:7}, (_, i) => weekday.format(date(week + i)));
+    const gaps = '<span></span>'.repeat(month - stkWeekStart(month));
+    const monthDays = [];
+    for(let d = month; d < month + 31 && monthOf(d) === month; d++) monthDays.push(cell(d, false));
+    const freezes = Array.from({length:Math.max(view.cap, view.fz)}, (_, i) => `<i class="${i < view.fz ? 'held' : ''}">${STK_SNOW}</i>`).join('');
+    const memberNote = view.cap === 3 && !mbBazaar() ? `<p>${L('With Plus you can hold 3.', 'Plus ile 3 koruma saklayabilirsin.', 'با پلاس می‌تونی ۳ تا محافظ داشته باشی.', 'Con Plus puedes guardar 3.')}</p>` : '';
+    const description = view.n ? L(view.n === 1 ? 'day in a row' : 'days in a row', 'gün üst üste', 'روز پشت سر هم', view.n === 1 ? 'día seguido' : 'días seguidos')
+      : L('Start your streak','Serini başlat','رکوردت رو شروع کن','Empieza tu racha');
+    dialog.innerHTML = `<section class="rh-sheet stk-sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}">
+      <div class="stk-hero">${ICONS.flame}<b>${rlN(view.n)}</b></div>
+      <div class="rh-line">${description}</div>
+      <p class="stk-status">${esc(status)}</p>
+      <p class="stk-sub">${L('Best','Rekor','بهترین رکورد','Récord')}: ${rlN(view.best)} · ${L('Days learning','Öğrendiğin günler','روزهای یادگیری','Días de estudio')}: ${rlN(view.total)}</p>
+      <div class="rh-label">${L('This week','Bu hafta','این هفته','Esta semana')}</div>
+      <div class="stk-grid stk-week-names">${weekDays.map(n=>`<span>${esc(n)}</span>`).join('')}</div>
+      <div class="stk-grid stk-week${weekPerfect ? ' perfect' : ''}">${weekDays.map((_,i)=>cell(week+i, true)).join('')}</div>
+      ${weekPerfect ? `<p class="stk-status">${stkPerfectLabel()}</p>` : ''}
+      <div class="stk-month"><button class="btn btn-ghost" type="button" data-stk-month="-1" aria-label="${esc(labels.earlier)}"${month <= oldest ? ' disabled' : ''}>${LANG === 'fa' ? '›' : '‹'}</button>
+        <b aria-live="polite">${esc(monthName.format(date(month)))}</b>
+        <button class="btn btn-ghost" type="button" data-stk-month="1" aria-label="${esc(labels.later)}"${month >= latest ? ' disabled' : ''}>${LANG === 'fa' ? '‹' : '›'}</button></div>
+      <div class="stk-grid stk-calendar">${gaps}${monthDays.join('')}</div>
+      <div class="stk-legend"><span>✓ ${labels.done}</span><span>${STK_SNOW} ${labels.freeze}</span><span>◯ ${labels.restored}</span></div>
+      <div class="rh-label">${L('Streak freezes','Seri korumaları','محافظ‌های رکورد','Protectores de racha')} · ${rlN(view.fz)}/${rlN(view.cap)}</div>
+      <div class="stk-fz">${freezes}</div>
+      <p>${L('You earn one every 7 days in a row. If you miss a day, one is used by itself.', 'Üst üste her 7 günde bir koruma kazanırsın. Bir gün ara verirsen koruma kendiliğinden kullanılır.', 'هر ۷ روز پشت سر هم یه محافظ می‌گیری. اگه یه روز تمرین نکنی، محافظ خودبه‌خود استفاده می‌شه.', 'Ganas un protector cada 7 días seguidos. Si te saltas un día, se usa automáticamente.')}</p>
+      ${!s.first && !view.fz ? `<p>${L('Your first one comes on day 3 of a streak.', 'İlk koruman serinin 3. gününde gelir.', 'اولین محافظ رو روز سوم می‌گیری.', 'El primer protector llega al tercer día de racha.')}</p>` : ''}
+      ${memberNote}
+      <p>${L('A day counts when you finish at least one lesson, card or game.', 'Bir günü tamamlamak için en az bir ders, kart veya oyun bitir.', 'وقتی یه درس، کارت یا بازی رو تموم کنی، اون روز حساب می‌شه.', 'El día cuenta al completar al menos una lección, una tarjeta o un juego.')}</p>
+      <button class="btn btn-primary stk-close" type="button" data-stk-close>${L('Done','Tamam','باشه','Listo')}</button>
+    </section>`;
+    if(s.fzNote === t){ s.fzNote = null; save(); }
+  }
+  function close(){ dialog.remove(); previous?.focus(); }
+  dialog.addEventListener('keydown', e =>{
+    if(e.key === 'Escape'){ e.stopPropagation(); close(); }
+    if(e.key === 'Tab'){
+      const items = [...dialog.querySelectorAll('button:not([disabled])')];
+      if(e.shiftKey && document.activeElement === items[0]){ e.preventDefault(); items.at(-1)?.focus(); }
+      if(!e.shiftKey && document.activeElement === items.at(-1)){ e.preventDefault(); items[0]?.focus(); }
+    }
+  });
+  dialog.addEventListener('click', e =>{
+    const move = e.target.closest('[data-stk-month]');
+    if(move){
+      const delta = Number(move.dataset.stkMonth);
+      month = delta < 0 ? Math.max(oldest, monthOf(month - 1)) : Math.min(latest, monthOf(month + 31));
+      draw();
+      (dialog.querySelector(`[data-stk-month="${delta}"]:not([disabled])`) || dialog.querySelector('[data-stk-close]')).focus();
+    }else if(e.target.closest('[data-stk-close]') || e.target === dialog) close();
+  });
+  draw();
+  document.body.appendChild(dialog);
+  dialog.querySelector('[data-stk-close]').focus();
+}
+
+function stkPerfectLabel(){
+  return L('Perfect week!','Kusursuz hafta!','هفته کامل شد!','¡Semana perfecta!');
+}
+
+function stkWinBackText(n, k, done){
+  if(done) return L(`Your ${rlN(n)} days are back!`, `${rlN(n)} günlük serini geri kazandın!`, `رکورد ${rlN(n)} روزه‌ات برگشت!`, `¡Recuperaste tus ${rlN(n)} días!`);
+  return L(`Win back your ${rlN(n)} days: finish 3 cards today. ${rlN(k)} of 3 done.`, `${rlN(n)} günlük serini geri kazanmak için bugün 3 kart bitir. ${rlN(k)}/3 tamam.`, `برای برگردوندن رکورد ${rlN(n)} روزه‌ات، امروز ۳ کارت انجام بده. ${rlN(k)} از ۳ انجام شده.`, `Recupera tus ${rlN(n)} días al completar 3 tarjetas hoy. Llevas ${rlN(k)} de 3.`);
+}
+
+function stkTakeCelebration(){
+  const gain = ui.streakGain;
+  ui.streakGain = null;
+  return gain;
+}
+
+function stkCelebration(gain){
+  if(!gain) return '';
+  const days = rlN(gain.n);
+  const regular = gain.n === 1 ? (gain.fresh ? L('Day 1. A fresh start!', '1. gün. Taze bir başlangıç!', 'روز اول. یه شروع تازه!', 'Día 1. ¡Un nuevo comienzo!')
+    : L('Day 1. Your streak starts!', '1. gün. Serin başladı!', 'روز اول. رکوردت شروع شد!', 'Día 1. ¡Empieza tu racha!'))
+    : L(`${days} days in a row`, `Üst üste ${days} gün`, `${days} روز پشت سر هم`, `${days} días seguidos`);
+  const milestones = {
+    7:L('One whole week!', 'Tam bir hafta!', 'یه هفته‌ی کامل!', '¡Una semana entera!'),
+    14:L('Two whole weeks!', 'Tam iki hafta!', 'دو هفته‌ی کامل!', '¡Dos semanas enteras!'),
+    30:L('A whole month!', 'Tam bir ay!', 'یه ماه کامل!', '¡Un mes entero!'),
+    50:L('50 days. Wow!', '50 gün, harika!', '۵۰ روز! عالیه!', '¡50 días!'),
+    100:L("100 days. It's a habit now.", '100 gün. Artık bir alışkanlık.', '۱۰۰ روز! دیگه شده عادت.', '100 días. Ya es un hábito.'),
+    200:L('200 days!', '200 gün!', '۲۰۰ روز!', '¡200 días!'),
+    365:L('A whole year!', 'Tam bir yıl!', 'یه سال کامل!', '¡Un año entero!'),
+    500:L('500 days!', '500 gün!', '۵۰۰ روز!', '¡500 días!'),
+    1000:L('1,000 days!', '1.000 gün!', '۱٬۰۰۰ روز!', '¡1000 días!')
+  };
+  const moment = milestones[gain.ms] || '';
+  const text = gain.wb ? stkWinBackText(gain.wb.done ? gain.n : gain.wb.n, gain.wb.k, gain.wb.done) : regular;
+  return `<div class="stk-gains"><span class="cel-streak${gain.ms ? ' big' : ''}">${ICONS.flame}<b>${esc(text)}</b>${moment ? `<small>${moment}</small>` : ''}</span>
+    ${gain.fz ? `<span class="cel-streak fz">${STK_SNOW} ${L('+1 streak freeze','+1 seri koruması','۱ محافظ تازه','+1 protector de racha')}</span>` : ''}
+    ${gain.pw ? `<span class="cel-streak">${stkPerfectLabel()}</span>` : ''}</div>`;
+}
+
+function stkEveningReminder(day, n, go, H){
+  const end = new Date();
+  end.setDate(end.getDate() + day);
+  const at = new Date(end);
+  at.setHours(Math.max(19, Math.min(21, H)), Math.floor(Math.random() * 30), 0, 0);
+  end.setHours(22, 0, 0, 0);
+  return {at:at.getTime(), exp:end.getTime() - 1, k:'streak', v:{streak:n, go}};
+}
 function detectComeback(){
-  const pr = state.progress;
-  if(!pr || !pr.lastActiveDate || !state.profile || !state.profile.completedDiagnostic) return;
-  const t = todayISO();
-  if(pr.lastActiveDate !== t && daysBetweenISO(pr.lastActiveDate, t) >= 7){ pr.comebackOn = t; pr.comebackDone = false; }
+  const p = state.profile, pr = state.progress, day = p.activity?.lastDay || pr.lastActiveDate;
+  if(day && p.completedDiagnostic && daysBetweenISO(day, todayISO()) >= 7){ pr.comebackOn = todayISO(); pr.comebackDone = false; }
 }
 function isComeback(){
   const pr = state.progress || {};
   return pr.comebackOn === todayISO() && !pr.comebackDone;
-}
-function openRhythmSheet(){
-  if(document.querySelector('.celebrate-overlay')) return;
-  hideCharTip(true);
-  rollWeeks();
-  const el = document.createElement('div');
-  el.className = 'celebrate-overlay rh-overlay';
-  const draw = ()=>{
-    const pr = state.progress, goal = weekGoal(), n = Math.min(weekDaysDone(), goal);
-    el.innerHTML = `<div class="rh-sheet" role="dialog" aria-label="${esc(L('Your week','Haftan','هفته تو','Tu semana'))}">
-      <div class="rh-title">${L('Your week','Haftan','هفته تو','Tu semana')}</div>
-      <div class="rh-big-dots">${weekDotsHtml()}</div>
-      <div class="rh-line">${n >= goal ? L('Week goal reached — lovely rhythm!','Haftalık hedef tamam — harika bir ritim!','هدف این هفته کامل شد — ریتم قشنگی است!','¡Meta semanal cumplida! ¡Qué buen ritmo!') : L(`${n} of ${goal} days this week`, `Bu hafta ${n}/${goal} gün`, `${n} از ${goal} روز این هفته`, `${n} de ${goal} días esta semana`)}</div>
-      <div class="rh-label">${L('How many days a week?','Haftada kaç gün?','هفته‌ای چند روز؟','¿Cuántos días por semana?')}</div>
-      <div class="rh-goals">${[2,3,5].map(g=>`<button class="rh-goal${g===goal?' on':''}" data-rh-goal="${g}">${L(`${g} days`, `${g} gün`, `${g} روز`, `${g} días`)}</button>`).join('')}</div>
-      <div class="rh-stats">
-        <div class="rh-stat"><b>${pr.rhythmWeeks||0}</b><span>${L('weeks in rhythm','ritimde geçen hafta','هفته در ریتم','semanas con ritmo')}</span></div>
-        <div class="rh-stat"><b>${pr.streak||0}</b><span>${L('day streak','gün serisi','روز پشت سر هم','días seguidos')}</span></div>
-      </div>
-      <div class="rh-rest${pr.restWeekBanked ? ' on' : ''}">${pr.restWeekBanked ? L('✓ A rest week is saved for you','✓ Senin için bir dinlenme haftası ayrıldı','✓ یک هفته استراحت برایت کنار گذاشته شده','✓ Tienes una semana de descanso guardada') : L('Every 4 good weeks save you a rest week','Her 4 iyi hafta sana bir dinlenme haftası kazandırır','هر ۴ هفته خوب، یک هفته استراحت برایت ذخیره می‌کند','Cada 4 buenas semanas te guardan una de descanso')}</div>
-      <button class="btn btn-primary" data-rh-close="1" style="margin-top:14px; width:100%; justify-content:center;">${L('Done','Tamam','باشه','Listo')}</button>
-    </div>`;
-  };
-  draw();
-  el.addEventListener('click', (e)=>{
-    const g = e.target.closest('[data-rh-goal]');
-    if(g){
-      state.progress.weeklyGoal = Number(g.dataset.rhGoal);
-      state.progress.goalChosen = true;
-      save(); draw(); render(); sfx('flip');
-      return;
-    }
-    if(e.target.closest('[data-rh-close]') || !e.target.closest('.rh-sheet')) el.remove();
-  });
-  document.body.appendChild(el);
 }
 // What the companion bubble on Home says when it has something to offer (with
 // buttons); null = one of the usual greetings.
@@ -12512,11 +13045,6 @@ function companionPlanHtml(){
   if(!state.profile || !state.profile.completedDiagnostic) return '';
   const pr = state.progress;
   const name = '<bdi>'+esc(state.profile.name||'')+'</bdi>';
-  if(!pr.goalChosen){
-    return L(`How many days a week shall we meet, ${name}?`, `Haftada kaç gün buluşalım, ${name}?`, `هفته‌ای چند روز همدیگر را ببینیم، ${name}؟`, `¿Cuántos días por semana nos vemos, ${name}?`)
-      + `<div class="cb-btns">${[2,3,5].map(g=>`<button class="cb-btn${g===3?'':' alt'}" data-action="set-week-goal" data-goal="${g}">${L(`${g} days`, `${g} gün`, `${g} روز`, `${g} días`)}</button>`).join('')}</div>`
-      + `<span class="cb-small">${L('You can change it any time.','İstediğin zaman değiştirebilirsin.','هر وقت خواستی می‌توانی عوضش کنی.','Puedes cambiarlo cuando quieras.')}</span>`;
-  }
   const plan = todayPlan();
   if(!plan){
     return(companionLine('planOffer') || L('Quick stop or full stop today?','Bugün kısa mı uzun mu?','امروز توقف کوتاه یا کامل؟','¿Parada corta o completa hoy?'))
@@ -16589,7 +17117,7 @@ function showCharTip(motivOnly, line){
   // line (2026-10-18): a fixed hint instead of the plan/greeting — used by the locked roadmap step
   const offer = (motivOnly || line) ? null : companionBubbleContent();
   if(!line && !offer && !CHAR_TIP_MOTIV_ON) return 0;   // nothing to say: no bubble (0 = done, false = not on Home yet)
-  const asksWeekGoal = !!offer && !isComeback() && (!state.progress.goalChosen || /data-action="calib-move"/.test(offer));
+  const asksWeekGoal = !!offer && !isComeback() && /data-action="calib-move"/.test(offer);
   const text = line || offer || pickGreeting(state.profile, dueItems().length, charTipRot++);
   const el = document.createElement('div');
   el.className = 'char-tip'; el.id = 'char-tip';
@@ -17305,12 +17833,17 @@ function souvenirAltContent(sv){
 function showCelebration(kind, detail, low, extra){
   extra = extra || {};
   if(document.querySelector('.celebrate-overlay')) return;
+  const p5First = p5FirstFinish === state.profile;
+  if(p5First) p5FirstFinish = null;
+  const p5Reminder = p5First && notifAskEligible('p5-first');
+  const onRoadmap = !(state.viewParams && state.viewParams.shelf) && !state.courseReturn;
   hideCharTip(true);
   clearCelebrateSeq();
   // Farin 2026-12-05 ("these reminding cards (passports) dont have a point, no need for that system"): no souvenir card flies in and
   // nothing says "Added to your journal". extra.fresh still opens the page-complete moment when the page's last card is done.
   const sv = null;
   const alt = null;
+  const streakGain = stkTakeCelebration();
   const stickers = (extra.stickers || []).map(t=>({t, hot:false}));
   if(extra.newBest) stickers.push({t:L('New best!','Yeni rekor!','رکورد تازه!','¡Nuevo récord!'), hot:true});
   (extra.badges || []).forEach(id=>{ const b = BADGES.find(x=>x.id===id); if(b) stickers.push({t:L('New badge','Yeni rozet','نشان تازه','Insignia nueva') + ': ' + (b.title[LANG] || b.title.en), hot:true}); });
@@ -17324,6 +17857,7 @@ function showCelebration(kind, detail, low, extra){
     <div class="cute-bubble">🎉 ${celebrationText(kind, low)}${stickers.length
       ? `<div class="cel-stickers">${stickers.map(s=>`<span class="cel-sticker ${s.hot?'hot':''}">${esc(s.t)}</span>`).join('')}</div>`
       : (detail ? `<small>${esc(detail)}</small>` : '')}</div>
+    ${stkCelebration(streakGain)}
     ${kind === 'game' || kind === 'path' ? '' : `<img class="celebrate-char farin-cel" id="cel-char" src="${farinSrc(farinCelebrateFace(detail, low))}" alt="">`}
     ${sv ? `<div class="cel-sv" id="cel-sv"><div class="cel-flip" id="cel-flip">
         <div class="cel-side cel-back">${souvenirCardHtml(sv, 'big', souvenirBackHtml(sv))}</div>
@@ -17331,6 +17865,8 @@ function showCelebration(kind, detail, low, extra){
       </div></div>
       ${alt ? `<button class="cel-alt" id="cel-alt" type="button">↻ ${L('Take the other one','Diğerini al','آن یکی را بردار','Toma la otra')}</button>` : ''}
       <div class="celebrate-hint cel-caption" id="cel-caption">${esc(L('Added to your '+journalName(), journalName()+' koleksiyonuna eklendi', 'به '+journalName()+' تو اضافه شد', 'Añadido a tu '+journalName()))}</div>` : ''}
+    ${onRoadmap ? p5NextCardHtml() : ''}
+    ${p5Reminder ? p5ReminderHtml() : ''}
     <div class="celebrate-hint">${(state.viewParams && state.viewParams.shelf) ? L('Back to your games in a moment…','Birazdan oyunlarına dönüyorsun…','تا چند لحظه دیگر به بازی‌هات برمی‌گردی…','En un momento vuelves a tus juegos…') : state.courseReturn ? esc(courseCelebrateHint()) : L('Back to your roadmap in a moment…','Birazdan yol haritana dönüyorsun…','تا چند لحظه دیگر به نقشه‌ی راهت برمی‌گردی…','En un momento vuelves a tu hoja de ruta…')}</div>
   </div>`;
   document.body.appendChild(el);
@@ -17338,6 +17874,16 @@ function showCelebration(kind, detail, low, extra){
   const seq = celebrateSeq = {timers:[], done:false, revealed:false, exit: extra.onExit || ((extra.fresh && roadmapAllDone()) ? ()=>{ backToRoadmap(); showPageComplete(); } : backToRoadmap)};
   const at = (ms, fn)=>seq.timers.push(setTimeout(()=>{ try{ fn(); }catch(e){} }, ms));
   const q = sel=>el.querySelector(sel);
+  const p5Button = q('.p5-remind');
+  if(p5Button) p5Button.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    if(!p5Prompt(p5Button, ()=>{
+      if(!el.isConnected) return;
+      celebrateTimer = setTimeout(()=>seq.exit(), CELEBRATE_MS);
+    })) return;
+    clearTimeout(celebrateTimer);
+    celebrateTimer = null;
+  });
   const reveal = ()=>{
     if(seq.revealed || !sv) return;
     seq.revealed = true;
@@ -17385,6 +17931,16 @@ function showCelebration(kind, detail, low, extra){
     sparkBurst(c.x, c.y - 40, 3, '#ffd166', 90);
   });
   at(900, ()=>{
+    const streakMoment = q('.stk-gains');
+    if(streakMoment){
+      streakMoment.style.opacity = '1';
+      anim(streakMoment, [{transform:'scale(.6)',opacity:0}, {transform:'scale(1)',opacity:1}], {duration:260,easing:SPRING});
+      if(streakGain && streakGain.ms){
+        const c = centerOf(streakMoment);
+        sparkBurst(c.x, c.y, 12, '#ffd166', 110);
+        sfx('reveal'); buzz([8,40,8]);
+      }
+    }
     el.querySelectorAll('.cel-sticker').forEach((s,k)=>{
       seq.timers.push(setTimeout(()=>{
         s.style.opacity = '1';
@@ -17481,6 +18037,7 @@ function render(){
   if(state.courseReturn && courseReturnEnds(state.view)) state.courseReturn = null;
   deleSync();   // DELE: the full course for a preview (?dele=1, Farin's review password) or once live (Claude/tools/dele)
   lifeSync();   // life courses: Settle In / Vivir for a test (?settle=1, ?vivir=1, Farin's review password) or once live (Claude/tools/life)
+  p5TrackHome();
   const screenHtml = screens[state.view] ? screens[state.view]() : screens['dashboard']();
   root.innerHTML = courseWrapViewer(screenHtml);   // a reused viewer opened from a course lesson gets the lesson shell (Phase 0)
   courseAfterRender(root);
@@ -17539,7 +18096,7 @@ function topbar(showGear, showEnglishLink){
   return `<div class="topbar">
     <div class="wordmark">Farin<span>Spanish</span></div>
     <div class="row" style="gap:8px;">
-      ${weekChipHtml()}
+      ${stkChipHtml()}
       ${langToggle()}
       ${showGear ? `<button class="icon-btn" data-action="nav" data-view="profile" aria-label="${esc(L('Your Profile','Profilin','پروفایل تو','Tu perfil'))}">${ICONS.profile}</button>` : ''}
     </div>
@@ -18619,22 +19176,21 @@ function pdHeroHtml(p){
 function pdTilesHtml(pr, states){
   const played = PD_KINDS.filter(k=>states[k] === 'ok').length;
   return `<div class="pd-tiles">
-    <div class="pd-tile pd-t1"><span class="pd-tile-ic">${PD_FLAME}</span><span><b>${pdNum(pr.streak || 0)}</b><small>${L('Day streak','Gün serisi','روزهای متوالی','Días seguidos')}</small></span></div>
+    <button class="pd-tile pd-t1" data-action="open-streak" type="button"><span class="pd-tile-ic">${PD_FLAME}</span><span><b>${pdNum(stkView().n)}</b><small>${L('Day streak','Gün serisi','روزهای متوالی','Días seguidos')}</small></span></button>
     <div class="pd-tile pd-t2"><span class="pd-tile-ic">${PD_CHECK}</span><span><b>${pdNum(pdSouvenirs().length)}</b><small>${L('Cards done','Biten kart','کارت تمام‌شده','Tarjetas hechas')}</small></span></div>
     <button class="pd-tile pd-t3" data-action="pd-town"><span class="sparkle" style="top:6px; right:8px; left:auto; width:5px; height:5px;"></span><span class="sparkle" style="bottom:6px; left:10px; width:4px; height:4px; animation-delay:.7s;"></span><span class="pd-tile-ic">${PD_BOLT}</span><span><b>${pdNum(played)}</b><small>${L('Games played','Oynanan oyun','بازی انجام‌شده','Juegos jugados')}</small></span></button>
   </div>`;
 }
-// This week, Monday first (the app's weeks), from progress.weekActiveDays.
-function pdWeekHtml(pr){
-  const ws = weekStartISO(), on = new Set((pr.weekStart === ws && Array.isArray(pr.weekActiveDays)) ? pr.weekActiveDays : []), today = todayISO();
-  const names = LANG === 'tr' ? ['P','S','Ç','P','C','C','P'] : LANG === 'fa' ? ['د','س','چ','پ','ج','ش','ی'] : LANG === 'es' ? ['L','M','X','J','V','S','D'] : ['M','T','W','T','F','S','S'];
-  const start = isoToDate(ws), days = [];
-  for(let i = 0; i < 7; i++){
-    const d = new Date(start.getTime()); d.setDate(d.getDate() + i);
-    const iso = localDateStr(d), isOn = on.has(iso);
-    days.push(`<i class="${isOn ? 'on' : ''}${iso === today ? ' today' : ''}">${isOn ? PD_CHECK : names[i]}</i>`);
-  }
-  return `<div class="pd-week"><span>${L('This week','Bu hafta','این هفته','Esta semana')}</span><div class="pd-days" aria-label="${esc(L(on.size + ' days this week', 'Bu hafta ' + on.size + ' gün', pdNum(on.size) + ' روز در این هفته', on.size + ' días esta semana'))}">${days.join('')}</div></div>`;
+function pdWeekHtml(){
+  const t = stkToday(), start = stkWeekStart(t), s = stk();
+  const on = new Set(state.profile.activity.dd || []);
+  const labels = new Intl.DateTimeFormat({fa:'fa-IR',tr:'tr-TR',es:'es-ES'}[LANG] || 'en-GB', {weekday:'narrow'});
+  const days = Array.from({length:7}, (_, i)=>{
+    const d = start + i;
+    const icon = on.has(d) ? PD_CHECK : s.fzDays.includes(d) ? STK_SNOW : s.rpDays.includes(d) ? PD_FLAME : labels.format(isoToDate(stkDayISO(d)));
+    return `<i class="${on.has(d) ? 'on' : ''}${d === t ? ' today' : ''}">${icon}</i>`;
+  });
+  return `<div class="pd-week"><span>${L('This week','Bu hafta','این هفته','Esta semana')}</span><div class="pd-days">${days.join('')}</div></div>`;
 }
 function pdProgressHtml(){
   const g = pdPageProgress(), st = pdStageName(g.lv);
@@ -18968,6 +19524,7 @@ function storyBannerMedia(genre){
 // Home (Farin 2026-11-26): the header, the membership box (FE in his season clothes), "Let's keep training" and the roadmap. The profile
 // box is gone (the header's settings button opens Profile) and so is the Premium courses box (Courses is a tab in the bottom bar).
 function renderDashboard(){
+  ui.streakGain = null;
   const p = state.profile;
   if(p.roadmapSetupPending) return `<div class="fade-in">
     ${topbar(true, true)}
@@ -18981,8 +19538,8 @@ function renderDashboard(){
     </div>
   </div>`;
   const dueCount = dueItems().length;
-  const showIntro = !p.dashboardIntroShown;
-  if(showIntro){ p.dashboardIntroShown = true; save(); }
+  const showIntro = p.p5 ? p.p5.homeVisits === 2 : !p.dashboardIntroShown;
+  if(showIntro && !p.p5){ p.dashboardIntroShown = true; save(); }
   return `<div class="fade-in">
     ${topbar(true, true)}
     <div class="screen home-screen">
@@ -18995,7 +19552,7 @@ function renderDashboard(){
           <button class="btn btn-ghost" data-action="copy-recovery-code" style="padding:8px 14px;">${L('Copy','Kopyala','کپی','Copiar')}</button>
         </div>
       </div>` : ''}
-      <h2 class="display home-train-h" style="font-size:16px; margin:4px 0 14px;">${L("Let's keep training","Hadi antrenmana devam",'بیا تمرین را ادامه بدیم','Sigamos entrenando')}</h2>
+      <h2 class="display home-train-h" style="font-size:16px; margin:4px 0 14px;">${p.p5 && !p.p5.firstDone ? L('Your first step', 'İlk adımın', 'اولین قدمت', 'Tu primer paso') : L("Let's keep training","Hadi antrenmana devam",'بیا تمرین را ادامه بدیم','Sigamos entrenando')}</h2>
       ${renderRoadmapCard(p)}
     </div>
   </div>`;
@@ -20368,30 +20925,23 @@ function notifPlanItems(){
   const first = open[0], act = p.activity || {}, days = Number(act.days) || 0;
   const firstWeek = !p.joinedAt || now - Number(p.joinedAt) < 7 * 86400000;
   // +1 day: A1 after their first day, A2 after two days in a row in the first week, else whatever is next
-  if(days <= 1) add(1, null, {k:'day2', v:{go:first ? go(first) : 'home'}});
-  else if(days === 2 && firstWeek) add(1, null, {k:'three', v:{go:first ? go(first) : 'home'}});
+  const streak = stkView(), next = first ? go(first) : 'home';
+  if(streak.n >= 3){
+    const thisEvening = stkEveningReminder(0, streak.n, next, H);
+    if(!streak.today && thisEvening.at > now + 15 * 60000) out.push(thisEvening);
+    if(streak.today || streak.fz) out.push(stkEveningReminder(1, streak.n, next, H));
+  }else if(days <= 1) add(1, null, {k:'day2', v:{go:next}});
+  else if(streak.n === 2 && streak.today && firstWeek) add(1, null, {k:'three', v:{go:next}});
   else add(1, first, nudge(first));
   add(2, null, null) || (first && first.type === 'game'
     ? add(2, free(open.filter(n=>n.type !== 'game')), nudge(free(open.filter(n=>n.type !== 'game'))))
     : add(2, free(plain), nudge(free(plain))));
-  if((Number(pr.streak) || 0) >= 3 && pr.lastActiveDate === todayISO()) add(3, null, {k:'streak', v:{streak:Number(pr.streak), go:'home'}});
-  else if(path && used.indexOf(path) === -1) add(3, path, nudge(path));
+  if(path && used.indexOf(path) === -1) add(3, path, nudge(path));
   if(mys && used.indexOf(mys) === -1) add(5, mys, nudge(mys));
   else if(path && used.indexOf(path) === -1) add(5, path, nudge(path));
   if(!notifPromoOn()){ const g2 = free(plain); if(g2) add(8, g2, nudge(g2)); }
   add(14, null, {k:'back', v:{go:'home'}});
   add(21, null, {k:'stop', v:{go:'home', words:notifWords()}});
-  // B1: their week closes tonight (Sunday) and one more day reaches the weekly goal
-  try{
-    const goal = weekGoal(), done = weekDaysDone(), sun = isoToDate(weekStartISO()); sun.setDate(sun.getDate() + 6);
-    const countedToday = Array.isArray(pr.weekActiveDays) && pr.weekActiveDays.indexOf(todayISO()) !== -1;
-    const isSunday = localDateStr(new Date()) === localDateStr(sun);
-    if(goal - done === 1 && !(isSunday && countedToday)){
-      const h = Math.max(10, Math.min(20, H - 2)); sun.setHours(h, 5 + Math.floor(Math.random() * 20), 0, 0);
-      let at = sun.getTime(); if(isSunday && at < now + 30 * 60000 && new Date().getHours() < 20) at = now + 60 * 60000;
-      if(at > now) out.push({at, k:'week', v:{wk:goal, go:'home'}});
-    }
-  }catch(e){}
   // B4: they moved up a level since the last plan: tomorrow "I'm proud of you"; course-news learners at B1+ hear about the courses 3 days later
   const lvl = p.level;
   if(NOTIF_LEVELS.indexOf(lvl) !== -1){
@@ -20455,11 +21005,12 @@ function notifSpkReady(){
 function notifRegister(force){
   if(!notifOn() || location.hash === '#admin') return Promise.resolve(null);
   const p = state.profile, n = notifState();
-  return notifSubscription(true).then(sub=>{ if(n.subErr){ delete n.subErr; save(); } return sub; }).then(sub=>notifSpkReady().then(()=>sub)).then(sub=>(p.recoveryCode ? courseSha256Hex(p.recoveryCode).catch(()=>null) : Promise.resolve(null)).then(acct=>{
+  return stkRefreshDay().then(()=>notifSubscription(true)).then(sub=>{ if(n.subErr){ delete n.subErr; save(); } return sub; }).then(sub=>notifSpkReady().then(()=>sub)).then(sub=>(p.recoveryCode ? courseSha256Hex(p.recoveryCode).catch(()=>null) : Promise.resolve(null)).then(acct=>{
+    if(state.profile !== p) return null;
     const plan = notifPlanItems(), promoItem = notifPromoItem();
     const body = {sub:sub.toJSON(), acct, app:LOGIN_APP, lang:notifLang(), level:p.level || '', goal:notifGoals()[0] || '', courses:notifOwned(), promo:notifPromoOn(),
       remind:n.remind !== false, tz:notifTz(), hour:notifHour(), name:String(p.name || '').trim().split(/\s+/)[0].slice(0, 30), plan, promoItem};
-    const sig = JSON.stringify([plan.map(i=>i.k + (i.v.go || '')), body.lang, body.level, body.promo, body.remind, body.courses, sub.endpoint, promoItem && promoItem.v.ck]);
+    const sig = JSON.stringify([plan.map(i=>i.k + (i.v.go || '') + (i.k === 'streak' ? localDateStr(new Date(i.at)) : '')), body.lang, body.level, body.promo, body.remind, body.courses, sub.endpoint, promoItem && promoItem.v.ck]);
     if(!force && sig === notifRegSig && Date.now() - notifRegAt < 3 * 3600000) return null;
     notifRegSig = sig; notifRegAt = Date.now();
     return notifPost('/register', body);
@@ -20467,26 +21018,31 @@ function notifRegister(force){
 }
 
 // After every finished activity (markActivity): a fresh plan when notifications are on, else the question, from the second day or third open.
-function notifAfterActivity(){
+function notifAfterActivity(opts){
   try{
+    const p5 = state.profile.p5;
+    const learning = !(opts && opts.noStreak) && !/^(mb-|msg)/.test(state.view || '');
+    if(p5 && learning) p5NoteFinish();
     if(notifOn()){ setTimeout(()=>notifRegister(false), 1200); return; }
+    if(p5){ if(learning) notifMaybeAsk('p5-return'); return; }
     if(/^msg/.test(state.view || '')) return;
     const a = (state.profile && state.profile.activity) || {};
     if((Number(a.days) || 0) >= 2 || (Number(a.opens) || 0) >= 3) notifMaybeAsk('card');
   }catch(e){}
 }
 /* ---------- the question (the app's pop-up sheet, no motion) ---------- */
-function notifAskEligible(){
+function notifAskEligible(reason){
   if(!notifServer || !notifSupported() || location.hash === '#admin' || !state.profile || !state.profile.completedDiagnostic) return false;
   const n = state.profile.notif || {};
   if(notifOn() || (notifPerm() === 'denied' && !notifAskAfterNo) || (n.asks || 0) >= 2) return false;
+  if(state.profile.p5) return p5ReminderEligible(reason, n);
   return !(n.askAt && Date.now() - n.askAt < 14 * 86400000);
 }
 function notifAskBlocked(){ return document.hidden || !!document.querySelector('#char-tip, .celebrate-overlay, .splash-overlay, .msg-zoom, .club-ask, [role="dialog"]'); }
 function notifMaybeAsk(reason){
-  if(!notifAskEligible()) return;
+  if(!notifAskEligible(reason)) return;
   let tries = 0;
-  const tick = ()=>{ if(!notifAskEligible()) return; if(notifAskBlocked()){ if(++tries < 30) setTimeout(tick, 3000); return; } notifAskShow(reason); };
+  const tick = ()=>{ if(!notifAskEligible(reason)) return; if(notifAskBlocked()){ if(++tries < 30) setTimeout(tick, 3000); return; } notifAskShow(reason === 'p5-return' ? 'card' : reason); };
   setTimeout(tick, reason === 'msg' ? 1500 : reason === 'start' ? 1200 : 2500);
 }
 function notifAskHtml(reason, phase){
@@ -20523,14 +21079,14 @@ function notifAskHtml(reason, phase){
       <button class="msg-link" style="margin-top:0;" data-notif="later">${CL('Not now','Şimdi değil','الان نه','Ahora no')}</button></div>`;
 }
 function notifAskClose(){ const el = document.querySelector('.notif-ask'); if(el) el.remove(); }
-function notifAskShow(reason){
+function notifAskShow(reason, onClose){
   const n = notifState(); n.asks = (n.asks || 0) + 1; n.askAt = Date.now(); n.askFor = reason; save();
   const el = document.createElement('div');
   el.className = 'club-ask notif-ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'notif-ask-title');
   el.innerHTML = notifAskHtml(reason, 'ask');
   const promo = null;   // no tick: course news is on for everyone with notifications (Farin 2026-11-16)
   let answered = false;   // P7: closed before Turn on (Not now, or a tap outside) = 'closed'; after it, the phone's answer stays
-  const notifAskShut = ()=>{ if(!answered){ notifRes('closed'); save(); } notifAskClose(); };
+  const notifAskShut = ()=>{ if(!answered){ notifRes('closed'); save(); } notifAskClose(); if(onClose) onClose(); };
   el.addEventListener('click', e=>{
     if(e.target === el){ notifAskShut(); return; }
     const b = e.target.closest('[data-notif]'); if(!b) return;
@@ -35208,6 +35764,7 @@ function bindEvents(root){
 }
 
 const HANDLERS = {
+  'p5-remind'(el){ p5Prompt(el); },
   // Teaching redesign phase 2: dialogue node (renderDialogue)
   'dlg-step'(el){
     const vp = state.viewParams, s = Math.min(Math.max((vp.step || 0) + (+el.dataset.d || 0), 0), DLG_STEPS - 1);
@@ -35296,8 +35853,8 @@ const HANDLERS = {
     markSpeakingTopicUsed(el.dataset.topicId);
     window.top.location.href = el.dataset.walink;
   },
-  'toggle-lang'(){ LANG = LANG==='tr' ? 'fa' : LANG==='fa' ? 'en' : LANG==='en' ? 'es' : 'tr'; save(); render(); },
-  'set-lang'(el){ LANG = el.dataset.lang; save(); render(); },
+  'toggle-lang'(){ p5SelectLang(LANG==='tr' ? 'fa' : LANG==='fa' ? 'en' : LANG==='en' ? 'es' : 'tr'); save(); render(); },
+  'set-lang'(el){ p5SelectLang(el.dataset.lang); save(); render(); },
   'set-accent'(el){
     ttsSetAccent(el.dataset.accent || ''); render();
     const sample = TTS_ACCENTS[0] === 'd' ? 'Hola' : 'Hi';
@@ -35369,7 +35926,7 @@ const HANDLERS = {
   },
   'diag-start'(){ go('diagnostic-step'); },
   // Language-choice screen + header language sheet (2026-10-27): byte-identical in both apps
-  'onb-native'(el){ LANG = el.dataset.lang; save(); render(); },
+  'onb-native'(el){ p5SelectLang(el.dataset.lang); save(); render(); },
   'onb-learn'(el){
     const k = el.dataset.learn;
     if(langSheet) langSheet.learn = k; else state.viewParams = Object.assign({}, state.viewParams, {onbLearn:k});
@@ -35486,7 +36043,7 @@ const HANDLERS = {
       render();
       return;
     }
-    if(!checkoutSignup && !prev.completedDiagnostic && !prev.joinedAt && typeof notifSignupStart === 'function') notifSignupStart();   // the phone's notifications question, inside the Go! tap (Farin 2026-11-17)
+    const p5New = !prev.completedDiagnostic && !prev.joinedAt && !prev.recoveryCode;
     // Redoing the diagnostic keeps the same recovery code, so an existing
     // name + password login still points at this learner's cloud save.
     const recoveryCode = prev.recoveryCode || generateRecoveryCode();
@@ -35510,7 +36067,8 @@ const HANDLERS = {
         // news-and-offers opt-in: chosen with the number (box unticked by default); redoing the diagnostic keeps the earlier choice
         promoOk: promoEl ? signupPromoDraft : (prev.promoOk === true), promoAt: promoEl ? Date.now() : (prev.promoAt || null), promoSource: promoEl ? 'signup' : (prev.promoSource || null),
         clubAskAt: prev.clubAskAt || null,
-        notif: prev.notif || null   // phone notifications (2026-11-15)
+        notif: prev.notif || null,  // phone notifications (2026-11-15)
+        p5: p5New ? {homeVisits:0} : (prev.p5 || null)
       };
       // where they found FEschool (2026-12-01): only a first sign-up gets a source; a redo keeps the one it had, an older account stays without
       { const src = prev.source || (!prev.completedDiagnostic && !prev.joinedAt && !prev.recoveryCode ? srcForProfile() : null); if(src) state.profile.source = src; }
@@ -35522,6 +36080,8 @@ const HANDLERS = {
       // of recomputing live (see regenerateRoadmap() comment above).
       if(checkoutSignup) state.profile.roadmapSetupPending = true;
       regenerateRoadmap();
+      if(p5New || (prev.roadmapSetupPending && prev.p5 && !prev.p5.firstDone)) p5FirstRoadmap(state.roadmap);
+      state.p5AutoLang = false;
       save();
       if(phone){ contactSavePhone(phone, 'signup'); signupPhoneDraft = ''; }
       signupPromoDraft = false;
@@ -35531,7 +36091,7 @@ const HANDLERS = {
       else {
         if(!courseLinkLand()) go('dashboard');
         showSplash();
-        if(firstTime) setTimeout(()=>{ try{ notifAfterSignup(); }catch(err){} }, 400);   // the notifications question (2026-11-16)
+
       }
     };
     if(keepLogin){ finish(null); return; }
@@ -35551,9 +36111,9 @@ const HANDLERS = {
   'welcome-continue'(){
     const redo = state.view === 'roadmap-build' && !!(state.viewParams || {}).redo;
     rbStart = 0;
+    if(!redo && p5OpenFirstLesson()) return;
     go('dashboard');
-    navHistory.length = 0;   // Back on Home never returns to the welcome card (cleared after go(), which pushes the screen it leaves)
-    if(!redo) setTimeout(()=>{ try{ notifAfterSignup(); }catch(err){} }, 400);   // the notifications question (2026-11-16), after the welcome; a redo never asked it
+    navHistory.length = 0;   // Back on Home never returns to the welcome card
   },
   'rb-skip'(){ if(rbStart) rbStart = Date.now() - RB_T.sheet; render(); },   // Skip on the roadmap build: straight to the welcome card (its confetti still plays)
   'checkout-roadmap'(){
@@ -35672,7 +36232,8 @@ const HANDLERS = {
     else if(willCelebrate) showCelebration('media', '', false, {stickers});
   },
   'open-souvenir'(el){ openSouvenirModal(Number(el.dataset.i)); },
-  'open-rhythm'(){ openRhythmSheet(); },
+  'open-rhythm'(){ openStreakSheet(); },
+  'open-streak'(){ openStreakSheet(); },
   'open-page-complete'(){ showPageComplete(); },
   // Page report card (Farin 2026-11-21): the last card of every roadmap page. Locked until the page is done (its tap gives the
   // usual locked-step hint); then it builds this page's report, keeps it (progress.roadmapReports), marks it seen and opens it.
@@ -35844,17 +36405,12 @@ const HANDLERS = {
   },
   'calib-stay'(){ const c = state.progress.calibration, r = state.profile && c && c[stageKeyOf(state.profile)]; if(r && r.dir && !r.answer){ r.answer = 'stay'; save(); render(); } },
   'plan-replay'(){ startReplayGame(); },
-  'set-week-goal'(el){
-    state.progress.weeklyGoal = [2,3,5].includes(Number(el.dataset.goal)) ? Number(el.dataset.goal) : 3;
-    state.progress.goalChosen = true;
-    save(); render(); scheduleCharTips(700);
-  },
   'reset-all'(){
     if(!resetConfirmPending){ resetConfirmPending = true; render(); return; }
     resetConfirmPending = false;
     const lang = LANG;
     state = freshState();
-    LANG = lang;
+    p5SelectLang(lang);
     save();
     render();
   },
@@ -35871,7 +36427,7 @@ const HANDLERS = {
       const lang = LANG;
       clearRecoveryCookie();
       state = freshState();
-      LANG = lang;
+      p5SelectLang(lang);
       navHistory = [];
       save();
       render();
@@ -46182,6 +46738,7 @@ function courseRDoneLessonHtml(cid, uid){
       <div class="tr-target">${courseRImg('art/course-clay/tile-goals-cutout-320.webp', '', 'tile-goals-cutout.png')}</div>
       ${courseRTicketHtml([true, true, true], -1)}
       <h1 class="display cs-h1 tr-h1" dir="${courseTD()}">${esc(trs('l.done', {no:trN(courseUnitNo(cid, uid))}))}</h1>
+      ${stkCelebration(stkTakeCelebration())}
       ${ba}${courseRIe(cid) ? courseIeDoneWork(cid, uid, it) : ''}
       ${cando || rem ? `<div class="card-flat cs-card-green tr-cando"><b>${esc(trs('l.cando'))}</b>${cando ? `<p dir="${courseTD()}">${isoHtml(cando)}</p>` : ''}${rem ? `<p class="tr-rem" dir="${courseTD()}">${isoHtml(rem)}</p>` : ''}</div>` : ''}
       ${back.map(n=>`<p class="tr-line" dir="${courseTD()}">${trsH('l.back', {no:nl, n})}</p>`).join('')}
@@ -51483,7 +52040,7 @@ function mbSentHtml(head, vp){
       <span class="mb-sent-ic">${ICONS.check}</span>
       <h2 class="display">${CL('Sent for checking','Kontrole gönderildi','برای بررسی فرستاده شد','Enviado para revisar')}<span class="dot">.</span></h2>
       ${p ? `<p class="mb-sent-what">${mbTagHtml(p.plan)} ${esc(mbPeriodName(p.period))} · <bdi dir="${mbMoneyDir()}">${esc(mbMoney(p.amount, p.zone))}</bdi> · <bdi dir="ltr" translate="no">${esc(p.ref)}</bdi></p>` : ''}
-      <p dir="auto">${esc(CL('Farin will check your payment. You will see the result here, and on your phone if notifications are on.','Farin ödemeni kontrol edecek. Sonucu burada göreceksin; bildirimler açıksa telefonunda da.','فرین پرداختت را بررسی می‌کند. نتیجه را همین‌جا می‌بینی و اگر اعلان‌ها روشن باشد، روی گوشی‌ات هم.','Farin revisará tu pago. Verás el resultado aquí y en tu móvil si tienes las notificaciones activadas.'))}</p>
+      <p dir="auto">${esc(CL('Farin checks receipts within 24 hours. You will see the result here, and on your phone if notifications are on.','Farin dekontları 24 saat içinde kontrol eder. Sonucu burada göreceksin; bildirimler açıksa telefonunda da.','فرین رسیدت رو تا ۲۴ ساعت دیگه بررسی می‌کنه. نتیجه رو همین‌جا می‌بینی؛ اگه اعلان‌ها روشن باشن، روی گوشیت هم می‌بینیش.','Farin revisa los comprobantes en un plazo de 24 horas. Verás el resultado aquí y en tu móvil si tienes las notificaciones activadas.'))}</p>
       <div class="mb-plan-btns"><button class="cu-btn cu-orange mb-btn" data-action="nav" data-view="dashboard">${CL('Back to Home','Ana sayfaya dön','برگشت به خانه','Volver al inicio')}</button>
       <button class="mb-link" data-action="mb-open">${CL('My membership','Üyeliğim','عضویت من','Mi membresía')}</button></div>
     </div></div></div>`;
@@ -52494,9 +53051,12 @@ if(location.hash === '#admin'){
   migrateRoadmapChecked();
   if(roadmapMediaAdded) save();
   detectComeback();
-  if(state.profile.completedDiagnostic){ rollWeeks(); }
-  if(state.profile.completedDiagnostic) trackAppOpen();
-  if(state.profile.completedDiagnostic && markDailyVisit()){ save(); }
+  if(state.profile.completedDiagnostic){
+    stkRefreshDay().then(changed=>{
+      if(changed && state.profile.completedDiagnostic){ save(); stkRefreshChip(); }
+    });
+    trackAppOpen();
+  }
   const fromPlanLink = !!mbLinkPending();
   const fallbackRecoveryCode = (!loadedFromStorage && !state.profile.completedDiagnostic) ? getRecoveryCookie() : null;
   if(fallbackRecoveryCode && typeof firebase !== 'undefined'){
@@ -52523,7 +53083,9 @@ if(location.hash === '#admin'){
       state.progress = Object.assign({}, freshState().progress, data.progress);
       state.roadmap = data.roadmap || null;
       migrateProgressV3(state.progress);
+      p5RestoreLang();
       repairRestoredProfile();
+      stkMigrate();
       ensureRoadmap();
       migrateRoadmapChecked();
       state.view = state.profile.completedDiagnostic ? 'dashboard' : 'diagnostic-intro';

@@ -11450,12 +11450,14 @@ function renderDiagSource(){
 function srcAnswer(v){ state.diag.src = v; state.diag.srcAt = Date.now(); state.diag.step = 6; save(); render(); pushHistoryEntry(); }
 /* SIGN-UP-SOURCE-END */
 try{
-  const incomingLang = new URLSearchParams(location.search).get('lang');
+  const incoming = new URLSearchParams(location.search);
+  const incomingLang = incoming.get('lang');
+  const planLink = incoming.get('plan') === 'plus' || incoming.get('plan') === 'guided';
   if(incomingLang !== null){
     // ?lang= from a link sets the language once, then leaves the address: a reload keeps the language the learner picks later
     // (h6g92jOi, 2026-11-15). save() can't run this early (syncToCloud's timer is declared further down, so it threw before the
     // address was cleaned): the language is stored here and the next save() backs it up. A value this app doesn't speak is dropped too.
-    if(['tr','fa','en','es'].includes(incomingLang)){
+    if(['tr','fa','en','es'].includes(incomingLang) && !(planLink && loadedFromStorage)){
       LANG = incomingLang; state.lang = LANG;
       try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
     }
@@ -11493,6 +11495,40 @@ try{
     history.replaceState(null, '', url);
   }
 }catch(e){}
+// Keep the plan in the address while signing in or creating an account, including across reloads.
+function mbLinkPending(){
+  if(mbBazaar()) return '';
+  const plan = new URLSearchParams(location.search).get('plan');
+  return plan === 'plus' || plan === 'guided' ? plan : '';
+}
+function mbLinkLand(){
+  const plan = mbLinkPending();
+  if(!plan || !state.profile.completedDiagnostic) return false;
+  const url = new URL(location.href);
+  url.searchParams.delete('plan');
+  history.replaceState(history.state, '', url);
+  try{ localStorage.removeItem(COURSE_LINK_KEY); }catch(e){}
+  navHistory.length = 0;
+  state.view = 'dashboard';
+  state.viewParams = {};
+  // Guided already includes Plus. Open the learner's membership in that case.
+  if(plan === 'plus' && mbPlan() === 'guided') HANDLERS['mb-open']();
+  else HANDLERS['mb-buy']({dataset:{plan}});
+  return true;
+}
+function mbLinkBoot(){
+  if(mbLinkLand() || courseLinkLand()) return;
+  if(mbLinkPending() && !state.profile.recoveryCode){
+    if(state.view !== 'restore-code' && state.view !== 'checkout-signup'){
+      state.view = 'checkout-signup';
+      state.viewParams = {};
+    }
+  } else if(state.view === 'checkout-signup') {
+    state.view = 'diagnostic-intro';
+    state.viewParams = {};
+  }
+  render();
+}
 function load(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -12072,9 +12108,10 @@ function restoreFromCode(code){
     ensureRoadmap();
     migrateRoadmapChecked();
     save();
-    if(!courseLinkLand()) go('dashboard');
+    const checkout = mbLinkLand();
+    if(!checkout && !courseLinkLand()) go('dashboard');
     songHashOpen();
-    showSplash();
+    if(!checkout) showSplash();
     return true;
   });
 }
@@ -12150,7 +12187,9 @@ function goBack(){
   // Course steps (Trello yNFXBq6k): Back out of a step opened from a course unit lands on its step list.
   if(state.courseReturn && state.view !== 'course-waitlist' && courseBackLeavesStep() && courseReturnGo()) return;
   const prev = navHistory.pop();
-  if(prev){ state.view = prev.view; state.viewParams = prev.params; }
+  if(!prev && state.view === 'restore-code' && mbLinkPending() && !state.profile.recoveryCode){
+    state.view = 'checkout-signup'; state.viewParams = {};
+  } else if(prev){ state.view = prev.view; state.viewParams = prev.params; }
   else { state.view = !state.profile.completedDiagnostic ? 'diagnostic-intro' : /^msg-/.test(state.view || '') ? 'messages' : 'dashboard'; state.viewParams = {}; }   // a chat opened cold goes back to Messages
   save(); render(); window.scrollTo(0,0);
 }
@@ -17454,8 +17493,8 @@ function render(){
   root.insertAdjacentHTML('beforeend', nav);
   if(langSheet && langSheet.view !== state.view) langSheet = null;   // the header language sheet belongs to the screen it was opened on
   langSheetPaint();
-  const noHomeButtonViews = bottomNavViews.concat(['diagnostic-intro','diagnostic-step','onb-intro','welcome','roadmap-build','roadmap-report','msg-thread','msg-compose']);
-  if(!noHomeButtonViews.includes(state.view)){
+  const noHomeButtonViews = bottomNavViews.concat(['diagnostic-intro','diagnostic-step','checkout-signup','onb-intro','welcome','roadmap-build','roadmap-report','msg-thread','msg-compose']);
+  if(!noHomeButtonViews.includes(state.view) && !(state.view === 'restore-code' && mbLinkPending())){
     root.insertAdjacentHTML('beforeend', `<div class="home-fab-wrap"><button class="home-fab" data-action="nav" data-view="dashboard" aria-label="${L('Home','Ana Sayfa','خانه', 'Inicio')}">${ICONS.home}</button></div>`);
   }
   if(state.view === 'story-detail'){
@@ -17566,7 +17605,13 @@ const ONB_FLAGS = {
 };
 const ONB_NATIVE = {tr:'Türkçe', fa:'فارسی', en:'English', es:'Español'};
 function onbLearnName(k){ return k === 'es' ? L('Spanish','İspanyolca','اسپانیایی','Español') : L('English','İngilizce','انگلیسی','Inglés'); }
-function onbOtherUrl(){ return ONB_APP.otherUrl + '?lang=' + (ONB_APP.otherLangs.includes(LANG) ? LANG : 'en') + (typeof mbBazaar === 'function' && mbBazaar() ? '&store=bazaar' : ''); }   // the Bazaar app stays the Bazaar app in the other language's page
+function onbOtherUrl(){
+  const params = new URLSearchParams({lang:ONB_APP.otherLangs.includes(LANG) ? LANG : 'en'});
+  const plan = mbLinkPending();
+  if(plan) params.set('plan', plan);
+  if(mbBazaar()) params.set('store', 'bazaar');
+  return ONB_APP.otherUrl + '?' + params;
+}
 function onbOpenApp(url){ try{ window.top.location.href = url; }catch(e){ window.location.href = url; } }
 let onbLeaveTimer = 0;
 let langSheet = null;   // header language sheet: {view, learn} while open
@@ -18024,19 +18069,27 @@ function renderDiagPriority(){
   </div>`;
 }
 function renderDiagUnlock(){
+  const plan = state.view === 'checkout-signup' ? mbLinkPending() : '';
+  const accountCta = L('Create account','Hesap oluştur','ساخت حساب','Crear cuenta');
   const showErr = state.viewParams && state.viewParams.showError;
   const pwErr = state.viewParams && state.viewParams.pwError;
   const keepsPassword = !!state.profile.loginId; // redoing the diagnostic: the existing password stays
   return `<div class="fade-in fs-scr onb-q-scr onb-acct">
-    ${diagProgressBar(DIAG_TOTAL_STEPS, DIAG_TOTAL_STEPS)}
+    ${plan ? '' : diagProgressBar(DIAG_TOTAL_STEPS, DIAG_TOTAL_STEPS)}
     <div class="screen">
-      <div class="onb-nav"><button class="back" data-action="back">${ICONS.back} ${L('Back','Geri','برگشت','Volver')}</button>${langToggle()}</div>
+      <div class="onb-nav">${plan ? '<span></span>' : `<button class="back" data-action="back">${ICONS.back} ${L('Back','Geri','برگشت','Volver')}</button>`}${langToggle()}</div>
+      ${plan ? `
+        <h1 class="onb-h2">${accountCta}</h1>
+        <p class="onb-sub">${L('Create your account to continue with', 'Devam etmek için hesabını oluştur:', 'برای ادامه حسابت رو بساز:', 'Crea tu cuenta para continuar con')} <bdi translate="no">${mbPlanName(plan)}</bdi></p>
+        <button class="onb-login" data-action="nav" data-view="restore-code">${L('Already have an account? Log in','Zaten hesabın var mı? Giriş yap','قبلاً حساب ساختی؟ وارد شو','¿Ya tienes una cuenta? Inicia sesión')}</button>
+      ` : `
       <div class="onb-eb">${L('Last step','Son adım','قدم آخر','Último paso')}</div>
       <h2 class="onb-h2">${L("One last thing and you're in",'Son bir adım ve içeridesin','یک قدم دیگر و وارد می‌شوی','Un último paso y ya estás dentro')}</h2>
       <p class="onb-sub">${keepsPassword ? L('Just your name, and the whole app opens. Free, no catch.','Sadece adın yeter, tüm uygulama açılsın. Ücretsiz, hiçbir gizli şart yok.','فقط اسمت را بگو تا کل اپ باز شود. رایگان، بدون هیچ شرطی.','Solo tu nombre y toda la app se abre. Gratis, sin trampa.') : L('Your name, a password and your number, and the whole app opens. Free, no catch.','Adın, bir şifre ve numaran yeter, tüm uygulama açılsın. Ücretsiz, hiçbir gizli şart yok.','اسمت، یک رمز و شماره‌ات را بگو تا کل اپ باز شود. رایگان، بدون هیچ شرطی.','Tu nombre, una contraseña y tu número, y toda la app se abre. Gratis, sin trampa.')}</p>
+      `}
       <div class="stack">
         <div>
-          <label class="field-label">${L('What is your beautiful name?','Senin güzel adın ne?','اسم زیبای تو چیست؟', '¿Cuál es tu hermoso nombre?')}</label>
+          <label class="field-label" for="unlock-name">${L('What is your beautiful name?','Senin güzel adın ne?','اسم زیبای تو چیست؟', '¿Cuál es tu hermoso nombre?')}</label>
           <input class="name-input" id="unlock-name" type="text" placeholder="${L('First name','Adın','نام', 'Nombre')}" value="${esc(state.viewParams.name || state.profile.name || '')}" />
         </div>
         ${keepsPassword ? `<p class="field-hint" style="margin-top:0;">${L('Your password stays the same.', 'Şifren aynı kalıyor.', 'رمزت همان قبلی می‌ماند.', 'Tu contraseña sigue siendo la misma.')}</p>` : `<div>
@@ -18047,8 +18100,8 @@ function renderDiagUnlock(){
         ${state.profile.contactPhone ? '' : signupPhoneFieldHtml()}
         ${showErr ? `<div class="unlock-error">${L("Oops — we need your name to continue.", 'Hop — devam etmek için adını almamız lazım.', 'اوپس — برای ادامه باید اسمت را بگویی.', 'Ups — necesitamos tu nombre para continuar.')}</div>` : ''}
         ${pwErr ? `<div class="unlock-error">${pwErrorText(pwErr)}</div>` : ''}
-        <button class="btn btn-primary" data-action="unlock-submit" ${farinPwBusy?'disabled':''}>${farinPwBusy ? L('Saving…', 'Kaydediliyor…', 'در حال ذخیره…', 'Guardando…') : L('Go!', 'Hadi!', 'برو!', '¡Vamos!')}</button>
-        <p style="font-size:11px; color:var(--ink-faint); text-align:center;">${L('By tapping Go!, you agree to our','Hadi\'ya dokunarak şunu kabul edersin:','با زدن دکمه برو، این را می‌پذیری:', 'Al tocar ¡Vamos!, aceptas nuestra')} <button data-action="nav" data-view="privacy-policy" style="background:none; border:none; padding:0; color:var(--ink-soft); text-decoration:underline; font-size:11px; cursor:pointer;">${L('Privacy Policy','Gizlilik Politikası','حریم خصوصی', 'Política de Privacidad')}</button>${L('. Signing up turns on notifications; you can turn them off in Settings.','. Kayıt olunca bildirimler açılır; Ayarlar\'dan kapatabilirsin.','. با ثبت‌نام اعلان‌ها روشن می‌شوند؛ از تنظیمات می‌توانی خاموششان کنی.', '. Al registrarte se activan las notificaciones; puedes desactivarlas en Configuración.')}</p>
+        <button class="btn btn-primary" data-action="unlock-submit" ${farinPwBusy?'disabled':''}>${farinPwBusy ? L('Saving…', 'Kaydediliyor…', 'در حال ذخیره…', 'Guardando…') : plan ? accountCta : L('Go!', 'Hadi!', 'برو!', '¡Vamos!')}</button>
+        <p style="font-size:11px; color:var(--ink-faint); text-align:center;">${plan ? L('By creating an account, you agree to our', 'Hesap oluşturarak şunu kabul edersin:', 'با ساخت حساب می‌پذیری:', 'Al crear una cuenta, aceptas nuestra') : L('By tapping Go!, you agree to our','Hadi\'ya dokunarak şunu kabul edersin:','با زدن دکمه برو، این را می‌پذیری:', 'Al tocar ¡Vamos!, aceptas nuestra')} <button data-action="nav" data-view="privacy-policy" style="background:none; border:none; padding:0; color:var(--ink-soft); text-decoration:underline; font-size:11px; cursor:pointer;">${L('Privacy Policy','Gizlilik Politikası','حریم خصوصی', 'Política de Privacidad')}</button>${plan ? '.' : L('. Signing up turns on notifications; you can turn them off in Settings.','. Kayıt olunca bildirimler açılır; Ayarlar\'dan kapatabilirsin.','. با ثبت‌نام اعلان‌ها روشن می‌شوند؛ از تنظیمات می‌توانی خاموششان کنی.', '. Al registrarte se activan las notificaciones; puedes desactivarlas en Configuración.')}</p>
       </div>
     </div>
   </div>`;
@@ -18916,6 +18969,17 @@ function storyBannerMedia(genre){
 // box is gone (the header's settings button opens Profile) and so is the Premium courses box (Courses is a tab in the bottom bar).
 function renderDashboard(){
   const p = state.profile;
+  if(p.roadmapSetupPending) return `<div class="fade-in">
+    ${topbar(true, true)}
+    <div class="screen home-screen">
+      ${mbTopHtml()}
+      <div class="card-flat stack">
+        <h1 class="display">${L('Set up your roadmap','Yol haritanı oluştur','نقشه‌ی راهت رو بساز','Crea tu hoja de ruta')}</h1>
+        <p>${L('Choose your goals and level to get your lessons.', 'Derslerin için hedeflerini ve seviyeni seç.', 'هدفت و سطحت رو انتخاب کن تا درس‌هات آماده بشن.', 'Elige tus objetivos y tu nivel para recibir tus lecciones.')}</p>
+        <button class="btn btn-primary" data-action="checkout-roadmap">${L('Get started','Başla','شروع کن','Empezar')}</button>
+      </div>
+    </div>
+  </div>`;
   const dueCount = dueItems().length;
   const showIntro = !p.dashboardIntroShown;
   if(showIntro){ p.dashboardIntroShown = true; save(); }
@@ -33710,6 +33774,7 @@ const LEVEL_HANDLERS = {
 
 /* ============================= SCREENS TABLE ============================= */
 const screens = {
+  'checkout-signup':renderDiagUnlock,
   'diagnostic-intro': renderDiagIntro,
   'welcome': renderWelcome,
   'onb-intro': renderOnbIntro,
@@ -35397,6 +35462,7 @@ const HANDLERS = {
   'diag-src-skip'(){ srcAnswer('skip'); },
   'unlock-submit'(){
     if(farinPwBusy) return;
+    const checkoutSignup = state.view === 'checkout-signup' && !!mbLinkPending() && !state.profile.recoveryCode;
     const nameEl = document.getElementById('unlock-name');
     const name = (nameEl && nameEl.value || '').trim();
     const pwEl = document.getElementById('unlock-password');
@@ -35420,13 +35486,14 @@ const HANDLERS = {
       render();
       return;
     }
-    if(!prev.completedDiagnostic && !prev.joinedAt && typeof notifSignupStart === 'function') notifSignupStart();   // the phone's notifications question, inside the Go! tap (Farin 2026-11-17)
+    if(!checkoutSignup && !prev.completedDiagnostic && !prev.joinedAt && typeof notifSignupStart === 'function') notifSignupStart();   // the phone's notifications question, inside the Go! tap (Farin 2026-11-17)
     // Redoing the diagnostic keeps the same recovery code, so an existing
     // name + password login still points at this learner's cloud save.
     const recoveryCode = prev.recoveryCode || generateRecoveryCode();
     const finish = (login)=>{
       farinPwBusy = false; farinPwDraft = '';
-      const d = state.diag;
+      // Use the ordinary account and backup format. The learner sets their own roadmap after checkout.
+      const d = checkoutSignup ? {goals:['everyday'], level:'A1', topics:[], learnerType:null, priorityArea:null} : state.diag;
       state.profile = {
         name, motivationTag:d.goals[0], goals:d.goals.slice(), archetype:ARCHETYPES[d.goals[0]].name.en,
         level:d.level, levelStage:1, topics:(d.topics||[]).slice(), learnerType:d.learnerType, priorityArea:d.priorityArea, completedDiagnostic:true, dashboardIntroShown:false,
@@ -35453,12 +35520,14 @@ const HANDLERS = {
       // the one point where a fresh buildRoadmap() call is correct — from here on,
       // everything reads the persisted state.roadmap via currentRoadmap() instead
       // of recomputing live (see regenerateRoadmap() comment above).
+      if(checkoutSignup) state.profile.roadmapSetupPending = true;
       regenerateRoadmap();
       save();
       if(phone){ contactSavePhone(phone, 'signup'); signupPhoneDraft = ''; }
       signupPromoDraft = false;
       const firstTime = !prev.completedDiagnostic && !prev.joinedAt;
-      if(!courseLinkPending()){ rbPlay(!firstTime); }   // the roadmap build, ending on the welcome card (Farin 2026-11-21 + 2026-11-25); 'welcome-continue' opens Home (the first time, it asks about notifications)
+      if(mbLinkLand()) return;
+      if(!courseLinkPending()){ rbPlay(!firstTime && !prev.roadmapSetupPending); }   // the roadmap build, ending on the welcome card (Farin 2026-11-21 + 2026-11-25); 'welcome-continue' opens Home (the first time, it asks about notifications)
       else {
         if(!courseLinkLand()) go('dashboard');
         showSplash();
@@ -35487,6 +35556,9 @@ const HANDLERS = {
     if(!redo) setTimeout(()=>{ try{ notifAfterSignup(); }catch(err){} }, 400);   // the notifications question (2026-11-16), after the welcome; a redo never asked it
   },
   'rb-skip'(){ if(rbStart) rbStart = Date.now() - RB_T.sheet; render(); },   // Skip on the roadmap build: straight to the welcome card (its confetti still plays)
+  'checkout-roadmap'(){
+    if(state.profile.roadmapSetupPending) go('diagnostic-step');
+  },
   'retake-diagnostic'(){
     state.diag = {step:0, goals:[], level:null, topics:[], learnerType:null, priorityArea:null, test:null};
     state.profile.completedDiagnostic = false;
@@ -52425,6 +52497,7 @@ if(location.hash === '#admin'){
   if(state.profile.completedDiagnostic){ rollWeeks(); }
   if(state.profile.completedDiagnostic) trackAppOpen();
   if(state.profile.completedDiagnostic && markDailyVisit()){ save(); }
+  const fromPlanLink = !!mbLinkPending();
   const fallbackRecoveryCode = (!loadedFromStorage && !state.profile.completedDiagnostic) ? getRecoveryCookie() : null;
   if(fallbackRecoveryCode && typeof firebase !== 'undefined'){
     // localStorage looks wiped/fresh but a recovery cookie survived — try a
@@ -52438,7 +52511,7 @@ if(location.hash === '#admin'){
       settled = true;
       state.view = 'diagnostic-intro';
       state.viewParams = {};
-      render();
+      mbLinkBoot();
     };
     firebase.firestore().collection('progress').doc(fallbackRecoveryCode).get().then(doc=>{
       if(settled) return;
@@ -52456,12 +52529,12 @@ if(location.hash === '#admin'){
       state.view = state.profile.completedDiagnostic ? 'dashboard' : 'diagnostic-intro';
       state.viewParams = {};
       save();
-      if(!courseLinkLand()) render();
+      mbLinkBoot();
       songHashOpen();
     }).catch(giveUp);
     setTimeout(giveUp, 6000);
   } else {
-    if(!courseLinkLand()) render();
+    mbLinkBoot();
     songHashOpen();
     bootBackEntry();   // the phone's Back from the screen it opened on stays in the app
   }
@@ -52471,7 +52544,7 @@ if(location.hash === '#admin'){
   // it (see showSplash()'s comment above miniSparkles()). After a slow open the
   // learner has already looked at the same logo on the loading screen (#fe-boot)
   // for a while, so the app opens straight away instead (2026-11-14).
-  if(!(window.__feBootStart && Date.now() - window.__feBootStart > 4000)) showSplash();
+  if(!fromPlanLink && !(window.__feBootStart && Date.now() - window.__feBootStart > 4000)) showSplash();
   scheduleCharTips(6000);
   clubRefresh();
   setTimeout(courseLazyWarm, 3000);   // HR learners get HR's lessons in the background (they left the page 2026-11-14)

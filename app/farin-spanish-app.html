@@ -4714,6 +4714,8 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
      purple gradient and orange/white dot texture (.fs-hero), three twinkling orange stars, FE standing on the bottom edge at the end */
   .mb-top{all:unset; box-sizing:border-box; cursor:pointer; position:relative; overflow:hidden; display:flex; align-items:center; gap:10px; width:calc(100% - 40px); min-height:86px; margin:0 20px 12px; padding:12px 16px; padding-inline-end:98px; border-radius:22px; color:#fff; background:linear-gradient(140deg, var(--fs-purple), var(--fs-purple-2)); box-shadow:0 14px 26px -18px rgba(90,63,214,.75);}
   .mb-top::before{content:""; position:absolute; inset:0; pointer-events:none; background-image:radial-gradient(circle, rgba(255,165,61,.6) 0 2.5px, transparent 3px), radial-gradient(circle, rgba(255,255,255,.28) 0 2px, transparent 2.5px); background-size:120px 74px, 86px 58px; background-position:14px 12px, 52px 40px;}
+  .mb-top.mb-top-compact{min-height:54px; padding-block:6px; border-radius:17px;}
+  .mb-top.mb-top-compact .mb-top-fe{height:51px;}
   .mb-top:focus-visible{outline:2px solid var(--fs-orange); outline-offset:2px;}
   .mb-top > *{position:relative; z-index:1;}
   .mb-top .sparkle{position:absolute; color:var(--fs-orange); z-index:1;}
@@ -4865,6 +4867,8 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
   .mb-pop-btns .cu-btn{width:100%; box-sizing:border-box; min-height:50px; font-size:15.5px;}
   /* course page box */
   .mb-cbox{background:var(--bg-elevated); border:2px solid var(--fs-purple); border-radius:22px; padding:16px; display:flex; flex-direction:column; gap:10px; box-shadow:0 10px 28px -16px rgba(90,63,214,.45);}
+  .mb-review-example summary{cursor:pointer; font-weight:800; color:var(--fs-purple-ink); padding:10px 0;}
+  .mb-review-example p{margin:8px 0;}
   .mb-cbox-top{display:flex; align-items:center; gap:8px;}
   .mb-cbox-top b{font-size:16px;}
   .mb-cbox > p{margin:0; font-size:14px; line-height:1.45; color:var(--ink-soft);}
@@ -20605,7 +20609,7 @@ function renderRoadmapCard(p){
         <div class="rm2-sub" style="font-size:11px; font-weight:900; color:${look.sub}; text-transform:uppercase; letter-spacing:.05em;">${subtitleHtml}</div>
         <div class="rm2-title" style="${titleFont} margin-top:8px; color:${look.ink}; line-height:1.28;">${bidiMix(title)}</div>
         ${!isReport && item.type === 'song' ? songCardFaceHtml(item) : ''}
-        ${isCurrent && !checked ? `<div class="pill" style="margin-top:14px; background:${look.pillBg}; color:${look.pillInk}; font-weight:900; text-transform:uppercase; letter-spacing:.03em; box-shadow:0 4px 10px -3px rgba(0,0,0,.3);">${L("You're here","Buradasın","اینجایی","Estás aquí")}</div>` : ''}
+        ${isCurrent && !checked ? `<div class="pill" style="margin-top:14px; background:${look.pillBg}; color:${look.pillInk}; font-weight:900; text-transform:uppercase; letter-spacing:.03em; box-shadow:0 4px 10px -3px rgba(0,0,0,.3);">${locked || isReport ? L("You're here","Buradasın","اینجایی","Estás aquí") : L("Continue learning","Öğrenmeye devam et","ادامه‌ی یادگیری","Sigue aprendiendo")}</div>` : ''}
       ${studyCloseTag}
     </div>`;
   }
@@ -40840,9 +40844,9 @@ function courseAccessLineHtml(c){
 // The course buy box on the course page, the gate and the chapter-done screen (Farin 2026-10-29: "make just 2 orange and purple
 // button, saying i want this course, or i already have the password!"): exactly two pill buttons, orange = the waiting list page (2026-11-01),
 // purple = the password entry. The password field opens under them only after a tap. `lead`/`bare` are kept for the callers.
-function courseUnlockBoxHtml(c, lead, bare){
+function courseUnlockBoxHtml(c, lead, bare, secondary){
   if(courseUnlocked(c.id) || coursePreviewOn() || !courseHasContent(c.id)) return '';
-  return mbCourseBoxHtml(c);   // Membership (2026-11-25): Included in Plus + Get Plus; the course password and "only this course" stay under it
+  return mbCourseBoxHtml(c, secondary);   // Membership (2026-11-25): Included in Plus + Get Plus; the course password and "only this course" stay under it
 }
 
 /* ---------- first open (Phase 0 S1): one screen, no scrolling at 390 x 844 ----------
@@ -43414,6 +43418,7 @@ function renderCourseDone(){
   const c = f.c, no = courseUnitNo(cid, uid), it = courseUnitItems(uid), cp = courseProg(cid);
   const persp = cp.answers[uid+':perspective'], wr = cp.answers[uid+':writing'], pm = COURSE_CARD.empathy;
   const nextUid = courseUnitAfter(cid, uid), nf = nextUid ? courseFindUnit(cid, nextUid) : null, pd = courseFinalData(c), mock = courseMockAfter(cid, uid);
+  const sampleOffer = mbSampleEndHtml(c, uid);
   let nextCard = '', btn = '';
   if(nf){
     const access = courseUnitAccess(c, nextUid), nobj = courseUnitObjective(cid, nextUid);
@@ -43447,11 +43452,12 @@ function renderCourseDone(){
         <p style="margin:4px 0 0; font-size:14.5px; line-height:1.45;" dir="${courseTD()}">${esc(courseQuote(cl(f.u.cando)))}</p></div>` : ''}
       ${work.length ? `<div class="cd-works"><div class="cl-steps-h">${esc(courseUp(CL('Your work','Çalışmaların','کارهای تو','Tu trabajo')))}</div>${work.join('')}</div>` : ''}
       ${nextCard}
-      ${typeof mbSampleEndHtml === 'function' ? mbSampleEndHtml(c, uid) : ''}
+      ${sampleOffer}
       ${mockCard}
+      ${sampleOffer ? `<button class="link-btn cs-back-course" data-action="nav" data-view="dashboard" style="display:block; margin:16px auto 0;">${CL('Back to my roadmap','Yol haritama dön','برگشت به نقشه‌ی راهم','Volver a mi hoja de ruta')}</button>` : ''}
       <button class="link-btn cs-back-course" data-action="course-close" data-cid="${cid}" style="display:block; margin:16px auto 0;">${CL('Back to the course','Kursa dön','برگشت به دوره','Volver al curso')}</button>
     </div>
-    <div class="cs-foot">${btn}</div>
+    ${sampleOffer ? '' : `<div class="cs-foot">${btn}</div>`}
   </div>`;
 }
 
@@ -43531,7 +43537,7 @@ function courseNextCardHtml(c, nx){
       : !started ? (courseIsCp(cid, uid) ? CL('Start the chapter review','Bölüm tekrarına başla','شروع مرور فصل','Empezar el repaso del capítulo') : CL('Start '+courseLessonHeadName(cid, uid), 'Başla: '+courseLessonHeadName(cid, uid), 'شروع '+courseLessonHeadName(cid, uid), 'Empezar: '+courseLessonHeadName(cid, uid)))
       : CL('Continue: '+courseLessonHeadName(cid, uid), 'Devam et: '+courseLessonHeadName(cid, uid), 'ادامه: '+courseLessonHeadName(cid, uid), 'Sigue: '+courseLessonHeadName(cid, uid));
     btn = nx.locked ? `<button class="btn btn-primary fs-cta" data-action="course-open" data-view="course-gate" data-cid="${cid}" data-uid="${esc(uid)}">${esc(label)}</button>`
-      : `<button class="btn btn-primary cd-go fs-cta" data-action="course-go" data-cid="${cid}" data-uid="${esc(uid)}">${esc(label)}</button>`;
+      : `<button class="btn btn-primary cd-go fs-cta" data-action="course-go" data-cid="${cid}" data-uid="${esc(uid)}">${esc(mbSampleLabel(c, uid, started, label))}</button>`;
     mini = courseMiniStepsHtml(cid, uid);
   }
   return `<div class="cd-next-card">
@@ -43680,6 +43686,7 @@ function renderCourseDetail(cid){
   if(open && content && courseUi.introOpen === cid) return renderCourseAbout(c);
   courseAccessRefresh(cid);
   const nx = courseNext(cid);
+  const freeNext = content && !courseUnlocked(cid) && !coursePreviewOn() && nx && !nx.locked && (c.freeUnits || []).includes(nx.uid);
   if(content) courseLazyPrefetch(c, nx);
   const nMods = c.modules.length, chHead = c.chapterName ? CL('The course map','Kurs haritası','نقشه‌ی دوره','El mapa del curso') : CL('Chapters','Bölümler','فصل‌ها','Capítulos');
   const chTitle = c.chapterName ? CL(nMods+' exams', nMods+' sınav', nMods+' آزمون', nMods+' exámenes') : CL(nMods+' chapters', nMods+' bölüm', nMods+' فصل', nMods+' capítulos');
@@ -43695,7 +43702,7 @@ function renderCourseDetail(cid){
       ${content ? courseHeroHtml(c) : ''}
       ${courseUi.reviewMsg === cid ? `<div class="card-flat" role="status" style="margin-top:12px; font-size:14px; font-weight:700;">${CL('Review mode is on. Every lesson is open on this device.','İnceleme modu açık. Bu cihazda bütün dersler açık.','حالت بررسی روشن است. همه‌ی درس‌ها روی این دستگاه باز است.','El modo de revisión está activado. Todas las lecciones están abiertas en este dispositivo.')}</div>` : ''}
       ${content ? courseRebuiltNoteHtml(c) : ''}
-      ${content ? courseNextCardHtml(c, nx) : courseComingSoonHtml(c)}
+      ${!content ? courseComingSoonHtml(c) : freeNext ? '' : courseNextCardHtml(c, nx)}
       ${content ? courseHowCardHtml(c) : ''}
       ${courseReviewNoticeHtml(c)}
       ${content ? courseSkillTilesHtml(c, nx) : ''}
@@ -43707,7 +43714,8 @@ function renderCourseDetail(cid){
       ${courseWorkRowHtml(c)}
       ${content ? courseLastReviewedHtml(c) : ''}
       ${warn ? courseAccessLineHtml(c) : ''}
-      ${courseUnlockBoxHtml(c)}
+      ${freeNext ? courseNextCardHtml(c, nx) : ''}
+      ${courseUnlockBoxHtml(c, '', false, freeNext)}
       ${mbCourseLineHtml(c)}
       ${courseUnlockBoxHtml(c) && content ? `<p class="cd-free" dir="${courseTD()}" style="margin:8px 4px 0; font-size:12.5px; line-height:1.45; color:var(--ink-soft); text-align:center;">${esc(courseFreeUnitsText(c))}</p>` : ''}
       ${content ? courseFootHtml(c) : ''}
@@ -46864,7 +46872,7 @@ function courseRNextCardHtml(c, nx){
     <div class="lx-eyebrow cd-next-eb">${CL('Your next step', 'Sıradaki adımın', 'قدم بعدی تو', 'Tu siguiente paso')}</div>
     <h2 class="display" dir="${courseTD()}"><bdi>${esc(title)}</bdi><span class="dot">.</span></h2>
     ${obj ? `<p class="cd-obj" dir="${courseTD()}">${esc(obj)}</p>` : ''}${chips}
-    <div class="fs-btnrow"><button class="btn btn-primary cd-go fs-cta" data-action="course-r-start" data-cid="${cid}" data-uid="${esc(uid)}">${esc(label)}</button></div>
+    <div class="fs-btnrow"><button class="btn btn-primary cd-go fs-cta" data-action="course-r-start" data-cid="${cid}" data-uid="${esc(uid)}">${esc(mbSampleLabel(c, uid, started, label))}</button></div>
   </div>`;
 }
 
@@ -46887,6 +46895,7 @@ function courseRDoneLessonHtml(cid, uid){
   const back = []; if(R && nl && !R.ie) R.forEach(x=>x.screens.filter(y=>y.t === 'q' && y.kind !== 'fresh').forEach(y=>{ const s = courseRQState(cid, uid, y.key), n = y.o.kp || y.o.item.point;
     if((s.res === 'soft' || s.res === 'look') && n && n !== 'b2' && !back.includes(n) && back.length < 2) back.push(n); }));
   const nextUid = courseUnitAfter(cid, uid), nf = nextUid ? courseFindUnit(cid, nextUid) : null, pd = courseFinalData(c), mock = courseMockAfter(cid, uid);
+  const sampleOffer = mbSampleEndHtml(c, uid);
   let nextCard = '', btn = '';
   if(nf){ const access = courseUnitAccess(c, nextUid), nobj = courseUnitObjective(cid, nextUid);
     nextCard = `<div class="card-flat cs-card-lav cd-next" style="margin-top:12px; text-align:start;">${claySparkles()}
@@ -46909,10 +46918,11 @@ function courseRDoneLessonHtml(cid, uid){
       ${cando || rem ? `<div class="card-flat cs-card-green tr-cando"><b>${esc(trs('l.cando'))}</b>${cando ? `<p dir="${courseTD()}">${isoHtml(cando)}</p>` : ''}${rem ? `<p class="tr-rem" dir="${courseTD()}">${isoHtml(rem)}</p>` : ''}</div>` : ''}
       ${back.map(n=>`<p class="tr-line" dir="${courseTD()}">${trsH('l.back', {no:nl, n})}</p>`).join('')}
       ${btxt && atxt ? `<p class="tr-line" dir="${courseTD()}">${trsH('l.saved')}</p>` : ''}
-      ${nextCard}${typeof mbSampleEndHtml === 'function' ? mbSampleEndHtml(c, uid) : ''}${mockCard}
+      ${nextCard}${sampleOffer}${mockCard}
+      ${sampleOffer ? `<button class="link-btn cs-back-course" data-action="nav" data-view="dashboard" style="display:block; margin:16px auto 0;">${CL('Back to my roadmap','Yol haritama dön','برگشت به نقشه‌ی راهم','Volver a mi hoja de ruta')}</button>` : ''}
       <button class="link-btn cs-back-course" data-action="course-close" data-cid="${cid}" style="display:block; margin:16px auto 0;">${CL('Back to the course', 'Kursa dön', 'برگشت به دوره', 'Volver al curso')}</button>
     </div>
-    <div class="cs-foot">${btn}</div>
+    ${sampleOffer ? '' : `<div class="cs-foot">${btn}</div>`}
   </div>`;
 }
 
@@ -51867,11 +51877,13 @@ function mbTopHtml(){
   if(mbPendingPop()) setTimeout(mbMaybePop, 500);
   if(bz && plan === 'free') return '';   // Bazaar app: no invitation to the plans (nothing can be bought there yet)
   let sub;
-  if(plan === 'free') sub = CL('Explore more membership options','Diğer üyelik seçeneklerini keşfet','گزینه‌های بیشتر عضویت را ببین','Descubre más opciones de membresía');
+  const openPayment = !bz && plan === 'free' && mbOpenPayment();
+  if(openPayment) sub = openPayment[1].status === 'pending' ? CL('Receipt under review','Dekont inceleniyor','رسیدت در حال بررسیه','Comprobante en revisión') : CL('Continue payment','Ödemeye devam et','ادامه‌ی پرداخت','Continuar el pago');
+  else if(plan === 'free') sub = CL('Explore more membership options','Diğer üyelik seçeneklerini keşfet','گزینه‌های بیشتر عضویت را ببین','Descubre más opciones de membresía');
   else if(ending) sub = (days <= 1 ? CL('Ends today','Bugün bitiyor','امروز تمام می‌شود','Termina hoy') : CL('Ends in ' + days + ' days','' + days + ' gün sonra bitiyor', (LANG === 'fa' ? mbFa(days) : days) + ' روز دیگر تمام می‌شود','Termina en ' + days + ' días'))
     + (bz ? '' : ' · ' + CL('Renew','Yenile','تمدید','Renovar'));
   else sub = CL('Active until ','',  'فعال تا ','Activa hasta el ') + mbDate(m.end) + (LANG === 'tr' ? ' tarihine kadar aktif' : '');
-  return `<button class="mb-top${ending ? ' is-ending' : ''}" data-action="mb-open" aria-label="${esc(CL('Your membership','Üyeliğin','عضویت تو','Tu membresía') + ': ' + mbPlanName(plan))}">
+  return `<button class="mb-top${state.view === 'dashboard' && plan === 'free' ? ' mb-top-compact' : ''}${ending ? ' is-ending' : ''}" data-action="mb-open" aria-label="${esc(CL('Your membership','Üyeliğin','عضویت تو','Tu membresía') + ': ' + mbPlanName(plan))}">
     <span class="sparkle mb-top-sp1" aria-hidden="true"></span><span class="sparkle mb-top-sp2" aria-hidden="true"></span><span class="sparkle mb-top-sp3" aria-hidden="true"></span>
     <span class="mb-top-tx"><b>${CL('Your membership:','Üyeliğin:','عضویت تو:','Tu membresía:')} ${mbTagHtml(plan)}</b><small dir="auto">${esc(sub)}</small></span>
     <span class="mb-top-chev" aria-hidden="true">›</span>
@@ -51998,6 +52010,7 @@ function renderMembership(){
         <p class="fs-sub" dir="auto">${esc(sub)}</p>
         <div class="fs-art sm"><div class="fs-disc" style="--g:rgba(255,255,255,.18);"></div><img src="${esc(feGoalSrc(g))}" alt=""></div>
       </header>
+      ${bz ? '' : mbPaymentPromptHtml()}
       ${plan === 'guided' ? mbGuidedPanelHtml() : ''}
       ${mbEnding() && !bz ? `<div class="mb-renew card-flat"><b dir="auto">${esc(CL('Your ' + mbPlanName(plan) + ' ends on ' + mbDate(m.end) + '.', mbPlanName(plan) + ' üyeliğin ' + mbDate(m.end) + ' tarihinde bitiyor.', 'عضویت ' + mbPlanName(plan) + ' تو ' + mbDate(m.end) + ' تمام می‌شود.', 'Tu ' + mbPlanName(plan) + ' termina el ' + mbDate(m.end) + '.'))}</b>
         <div class="mb-plan-btns"><button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="${plan}" data-period="year">${CL('Renew for a year','1 yıllığına yenile','تمدید یک‌ساله','Renovar por un año')} →</button>
@@ -52022,12 +52035,23 @@ function mbPayStatusLabel(s){
     : s === 'accepted' ? CL('Accepted','Onaylandı','تأیید شد','Aceptado') : CL('Not accepted','Onaylanmadı','تأیید نشد','No aceptado');
 }
 function mbPeriodName(per){ return per === 'year' ? CL('Yearly','Yıllık','سالانه','Anual') : CL('Monthly','Aylık','ماهانه','Mensual'); }
+function mbOpenPayment(){
+  return Object.entries(mbPays()).filter(([, p])=>p && (p.status === 'pending' || (p.status === 'started' && Date.now() - (p.at || 0) < MB_HOLD_MS)))
+    .sort((a, b)=>(b[1].at || 0) - (a[1].at || 0))[0];
+}
+function mbPaymentPromptHtml(){
+  const open = mbOpenPayment(); if(!open) return '';
+  const [id, p] = open, pending = p.status === 'pending';
+  return `<div class="mb-box card-flat"><b>${pending ? CL('Receipt under review','Dekont inceleniyor','رسیدت در حال بررسیه','Comprobante en revisión') : CL('Continue your payment','Ödemene devam et','ادامه‌ی پرداخت','Continúa con tu pago')}</b>
+    <p class="mb-small" dir="auto">${esc(mbPlanName(p.plan))} · <bdi dir="ltr">${esc(p.ref || '')}</bdi></p>
+    ${pending ? '' : `<button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-step="pay" data-id="${esc(id)}">${CL('Continue payment','Ödemeye devam et','ادامه‌ی پرداخت','Continuar el pago')}</button>`}</div>`;
+}
 function mbPaysHtml(){
   const pays = mbPays(), ids = Object.keys(pays).filter(id=>pays[id] && pays[id].status).sort((a, b)=>(pays[b].at || 0) - (pays[a].at || 0)).slice(0, 6);
   if(!ids.length) return '';
   return `<section class="mb-pays"><div class="lx-head"><div class="lx-eyebrow">${CL('Payments','Ödemeler','پرداخت‌ها','Pagos')}</div><h2 class="display">${CL('Your payments','Ödemelerin','پرداخت‌هایت','Tus pagos')}<span class="dot">.</span></h2></div>
     ${ids.map(id=>{ const p = pays[id];
-      const more = p.status === 'started' && Date.now() - (p.at || 0) < MB_HOLD_MS ? `<button class="mb-link" data-action="mb-buy" data-plan="${p.plan}" data-period="${p.period}" data-step="pay">${CL('Continue','Devam et','ادامه','Continuar')}</button>`
+      const more = p.status === 'started' && Date.now() - (p.at || 0) < MB_HOLD_MS ? `<button class="mb-link" data-action="mb-buy" data-plan="${p.plan}" data-period="${p.period}" data-step="pay" data-id="${esc(id)}">${CL('Continue','Devam et','ادامه','Continuar')}</button>`
         : p.status === 'rejected' ? `<button class="mb-link" data-action="mb-buy" data-plan="${p.plan}" data-period="${p.period}">${CL('Try again','Tekrar dene','دوباره امتحان کن','Intentar de nuevo')}</button>` : '';
       return `<div class="mb-pay-row"><div><b>${mbTagHtml(p.plan)} ${esc(mbPeriodName(p.period))} · <bdi dir="${mbMoneyDir()}">${esc(mbMoney(p.amount, p.zone))}</bdi></b>
         <small dir="auto">${esc(CL('Reference','Referans','کد پیگیری','Referencia'))} <bdi dir="ltr" translate="no">${esc(p.ref || '')}</bdi> · ${esc(mbDate(p.sub || p.at))}${p.status === 'rejected' && p.reason ? ' · ' + esc(p.reason) : ''}</small></div>
@@ -52095,8 +52119,12 @@ function mbDraftFor(plan, period){
   return Object.keys(pays).filter(id=>{ const p = pays[id]; return p && p.status === 'started' && p.plan === plan && p.period === period && p.zone === zone && !!p.renew === renew && now - (p.at || 0) < MB_HOLD_MS; })
     .sort((a, b)=>(pays[b].at || 0) - (pays[a].at || 0))[0] || '';
 }
-function mbPayStart(plan, period){
-  const keep = mbDraftFor(plan, period); if(keep) return Promise.resolve(keep);
+function mbPayStart(plan, period, courseTarget){
+  const keep = mbDraftFor(plan, period);
+  if(keep){
+    if(courseTarget){ mbPays()[keep].courseTarget = courseTarget; save(); }
+    return Promise.resolve(keep);
+  }
   const zone = mbZone(), pr = mbPrice(plan, period, zone);
   if(!pr) return Promise.reject(new Error('zone'));
   if(typeof firebase === 'undefined') return Promise.reject(new Error('offline'));
@@ -52107,7 +52135,7 @@ function mbPayStart(plan, period){
     const doc = {kind:'payment', v:1, app:LOGIN_APP, plan, period, zone, cur, amount:pr.amount, regular:pr.regular, promo:pr.promo, pct:pr.promo ? pr.pct : 0,
       offer:o ? {start:Number(o.start), end:Number(o.start) + MB_OFFER_MS, doc:ids.offer} : null, ref, status:'started', renew:mbIsActive(mbRec()), mbDoc:ids.doc, learner, createdAt:now};
     return firebase.firestore().collection('progress').doc(id).set(doc).then(()=>{
-      mbPays()[id] = {plan, period, zone, cur, amount:pr.amount, regular:pr.regular, promo:pr.promo, pct:doc.pct, ref, status:'started', at:now, renew:doc.renew};
+      mbPays()[id] = {plan, period, zone, cur, amount:pr.amount, regular:pr.regular, promo:pr.promo, pct:doc.pct, ref, status:'started', at:now, renew:doc.renew, courseTarget:courseTarget || null};
       save(); return id;
     });
   });
@@ -52126,7 +52154,7 @@ function renderMbBuy(){
   if(mbBazaar() || !(state.profile && state.profile.completedDiagnostic)) return renderMembership();   // Bazaar app: no buying steps
   if(step === 'pay' && !(vp.id && mbPays()[vp.id])){ const d = mbDraftFor(plan, period); if(d) vp.id = d; else step = 'period'; }
   const head = `<div class="cp-head"><button class="cp-back" data-action="back">${LANG === 'fa' ? '›' : '‹'} ${CL('Back','Geri','برگشت','Atrás')}</button></div>`;
-  if(step === 'sent') return mbSentHtml(head, vp);
+  if(step === 'sent' || (step === 'pay' && vp.id && mbPays()[vp.id]?.status === 'pending')) return mbSentHtml(head, vp);
   if(step !== 'plan' && zone) mbOfferSeen();   // the offer starts when prices are on the screen, not on the package step
   let body = '';
   if(step === 'plan'){
@@ -52152,7 +52180,8 @@ function renderMbBuy(){
       <h2 class="display mb-h">${mbTagHtml(plan)} ${CL('How do you want to pay?','Nasıl ödemek istersin?','چطور می‌خواهی پرداخت کنی؟','¿Cómo quieres pagar?')}</h2>
       ${mbOfferBannerHtml()}
       ${mbZoneLineHtml(zone)}
-      ${zone ? `<div class="mb-opts" role="radiogroup">${opt('month')}${opt('year')}</div>
+      ${zone ? `<p class="mb-small" dir="auto">${zone === 'ir' ? CL('Pay card to card, then upload the receipt. Access starts after approval.','Karttan karta öde, sonra dekontu yükle. Onaydan sonra erişimin açılır.','کارت‌به‌کارت کن و رسید رو بفرست. بعد از تأیید، دسترسی‌ات فعال می‌شه.','Paga de tarjeta a tarjeta y sube el comprobante. El acceso empieza tras la aprobación.') : CL('Pay by bank transfer, then upload the receipt. Access starts after approval.','Havale veya EFT yap, sonra dekontu yükle. Onaydan sonra erişimin açılır.','حواله‌ی بانکی رو انجام بده و رسید رو بفرست. بعد از تأیید، دسترسی‌ات فعال می‌شه.','Paga por transferencia bancaria y sube el comprobante. El acceso empieza tras la aprobación.')}</p>
+      <div class="mb-opts" role="radiogroup">${opt('month')}${opt('year')}</div>
       <p class="mb-small" dir="auto">${esc(CL('Nothing renews by itself. You get a reminder 7 days before it ends.','Hiçbir şey kendiliğinden yenilenmez. Bitmeden 7 gün önce sana hatırlatırız.','هیچ چیزی خودکار تمدید نمی‌شود. ۷ روز قبل از پایان، یادت می‌اندازیم.','Nada se renueva solo. Te avisamos 7 días antes de que termine.'))}</p>
       ${mbUi.err ? `<p class="wl-err" role="alert">${esc(mbUi.err)}</p>` : ''}
       <button class="cu-btn cu-orange mb-next" data-action="mb-step" data-step="pay" ${mbUi.busy ? 'disabled' : ''}>${mbUi.busy ? '…' : CL('Continue to payment','Ödemeye geç','ادامه برای پرداخت','Continuar al pago') + ' →'}</button>` : ''}`;
@@ -52232,10 +52261,14 @@ function mbMaybePop(){
     const p = mbPays()[pend.id]; p.seen = p.status; save();
     if(p.status === 'accepted'){
       const end = (p.act && p.act.end) || (m && m.end);
+      const target = p.plan === 'plus' && p.courseTarget;
+      const course = target && courseGet(target.cid);
+      const resume = course && courseFindUnit(target.cid, target.uid) && courseUnitAccess(course, target.uid);
+      const next = resume ? `<button class="cu-btn cu-orange" data-action="mb-pop-course" data-cid="${esc(target.cid)}" data-uid="${esc(target.uid)}">${CL('Continue your course','Kursuna devam et','ادامه‌ی دوره‌ات','Continuar tu curso')}</button>` : '';
       html = `<img class="mb-pop-fe" src="${esc(feSrc('p-hooray'))}" alt="">
         <h2 class="display">${esc(CL('Your ' + mbPlanName(p.plan) + ' is on' + (name ? ', ' + name : '') + '!', mbPlanName(p.plan) + ' üyeliğin açıldı' + (name ? ', ' + name : '') + '!', (name ? name + '، ' : '') + 'عضویت ' + mbPlanName(p.plan) + ' تو فعال شد!', '¡Tu ' + mbPlanName(p.plan) + ' está activo' + (name ? ', ' + name : '') + '!'))}</h2>
         <p dir="auto">${esc((end ? CL('Active until ' + mbDate(end) + '. ', mbDate(end) + ' tarihine kadar aktif. ', 'تا ' + mbDate(end) + ' فعال است. ', 'Activo hasta el ' + mbDate(end) + '. ') : '') + CL('Every premium course is open, and your page reports and certificates too.','Bütün premium kurslar, sayfa karnelerin ve sertifikaların artık açık.','همه‌ی دوره‌های ویژه، کارنامه‌های صفحه و گواهی‌هایت برایت باز شد.','Todos los cursos premium, tus informes y tus certificados ya están abiertos.') + (p.plan === 'guided' ? ' ' + CL('Book your first coaching session from your membership page.','İlk koçluk seansını üyelik sayfandan ayarla.','اولین جلسه‌ی کوچینگت را از صفحه‌ی عضویت هماهنگ کن.','Reserva tu primera sesión de coaching desde tu página de membresía.') : ''))}</p>
-        <div class="mb-pop-btns"><button class="cu-btn cu-orange" data-action="mb-pop-go" data-go="${p.plan === 'guided' ? 'membership' : 'courses-home'}">${p.plan === 'guided' ? CL('My membership','Üyeliğim','عضویت من','Mi membresía') : CL('See premium courses','Premium kurslara bak','دیدن دوره‌های ویژه','Ver cursos premium')}</button>
+        <div class="mb-pop-btns">${next || `<button class="cu-btn cu-orange" data-action="mb-pop-go" data-go="${p.plan === 'guided' ? 'membership' : 'courses-home'}">${p.plan === 'guided' ? CL('My membership','Üyeliğim','عضویت من','Mi membresía') : CL('See premium courses','Premium kurslara bak','دیدن دوره‌های ویژه','Ver cursos premium')}</button>`}
         <button class="mb-link" data-action="mb-pop-close">OK</button></div>`;
     } else {
       html = `<h2 class="display">${CL('Your payment wasn\'t accepted','Ödemen onaylanmadı','پرداختت تأیید نشد','Tu pago no fue aceptado')}</h2>
@@ -52268,13 +52301,13 @@ function mbMaybePop(){
 function mbPopClose(){ document.querySelectorAll('.mb-pop-wrap').forEach(n=>n.remove()); mbUi.popOpen = false; }
 
 /* ---------- a premium course: the Plus box under its information (course page, lesson gate, chapter done) ---------- */
-function mbCourseBoxHtml(c){
+function mbCourseBoxHtml(c, secondary){
   const bz = mbBazaar(), waiting = bz ? '' : msgCourseBtnHtml(c);   // Bazaar app: no Get Plus, no course request
   const st = courseUi.pwStatus && courseUi.pwStatus.cid === c.id ? courseUi.pwStatus : null;
   return `<div class="course-unlock mb-cbox">
     <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('Included in Plus','Plus\'a dahil','جزو Plus','Incluido en Plus')}</b></div>
     <p dir="auto">${esc(CL('Plus opens every premium course, this one too, and gives you a report on each roadmap page.','Plus bütün premium kursları (bu kurs da dahil) açar ve her yol haritası sayfası için sana bir karne verir.','با Plus همه‌ی دوره‌های ویژه، از جمله همین دوره، باز می‌شوند و برای هر صفحه‌ی نقشه‌ی راه کارنامه می‌گیری.','Plus abre todos los cursos premium, también este, y te da un informe de cada página de tu hoja de ruta.'))}</p>
-    ${bz ? '' : `<button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>`}
+    ${bz ? '' : `<button class="cu-btn ${secondary ? 'cu-purple' : 'cu-orange'} mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>`}
     ${waiting ? `<div class="mb-cbox-wait">${waiting}</div>` : ''}
     <div class="mb-cbox-more"><button class="mb-link" data-action="course-pw-toggle">${CL('I already have a course password','Kurs şifrem var','رمز دوره را دارم','Ya tengo la contraseña del curso')}</button></div>
     ${courseUi.pwOpen || st ? coursePasswordBoxHtml(c) : ''}
@@ -52546,19 +52579,29 @@ function mbReviewLockHtml(cid, uid, w){
   if(!c || !c.teacherReview || !w || (typeof deleItem === 'function' && deleItem(w)) || !courseUnlocked(cid) || courseReviewTestOn() || mbReviewOk(cid)) return '';
   return `<div class="card-flat course-review dl-rvlock mb-rvlock" style="margin-top:14px;"><div class="dl-rvtop">${mbTagHtml('guided')}<span class="eyebrow">${CL('Teacher review','Öğretmen incelemesi','بررسی معلم','Revisión del profesor')}</span></div>
     <p dir="auto">${esc(CL('Guided members can send this to Farin for review.','Guided üyeler bunu incelemesi için Farin\'e gönderebilir.','اعضای Guided می‌توانند این را برای بررسی برای فرین بفرستند.','Los miembros Guided pueden enviar esto a Farin para que lo revise.'))}</p>
-    ${mbBazaar() ? '' : `<button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${typeof COURSE_LOCK_SVG === 'string' ? COURSE_LOCK_SVG : ICONS.lock} <span>${esc(CL('Send to Farin for review','Farin\'e incelemeye gönder','ارسال برای بررسی فرین','Enviar a Farin para revisión'))}</span></button>`}</div>`;
+    ${mbBazaar() ? '' : `<details class="mb-review-example">
+      <summary>${CL('See sample feedback','Geri bildirim örneğini gör','نمونه‌ی بازخورد رو ببین','Ver un ejemplo de corrección')}</summary>
+      <p dir="ltr" lang="${LOGIN_APP === 'es' ? 'es' : 'en'}"><s>${LOGIN_APP === 'es' ? 'Las personas trabaja desde casa.' : 'People works from home.'}</s><br><b>${LOGIN_APP === 'es' ? 'Las personas trabajan desde casa.' : 'People work from home.'}</b></p>
+      <p dir="auto">${CL('The subject is plural, so use the plural verb. Try adding a reason or an example.','Özne çoğul, bu yüzden fiili de çoğul çekimle. Bir neden veya örnek eklemeyi dene.','فاعل جمعه، پس فعل هم باید جمع باشه. حالا یه دلیل یا یه مثال اضافه کن.','El sujeto está en plural, así que el verbo también. Prueba a añadir un motivo o un ejemplo.')}</p>
+      <button class="btn dl-rvbtn" data-action="mb-buy" data-plan="guided" data-from="${esc(cid)}">${CL('Choose Guided','Guided paketini seç','انتخاب Guided','Elegir Guided')} →</button>
+    </details>`}</div>`;
 }
 
 /* ---------- the end of a course's free lesson: the Plus invitation (Free only; none in the Bazaar app) ---------- */
+function mbSampleLabel(c, uid, started, fallback){
+  if(courseUnlocked(c.id) || coursePreviewOn() || !(c.freeUnits || []).includes(uid)) return fallback;
+  return started ? CL('Continue free lesson','Ücretsiz derse devam et','ادامه‌ی درس رایگان','Continuar la lección gratis')
+    : CL('Start free lesson','Ücretsiz derse başla','شروع درس رایگان','Empezar la lección gratis');
+}
 function mbSampleEndHtml(c, uid){
   if(!c || mbPlan() !== 'free' || mbBazaar() || courseUnlocked(c.id) || coursePreviewOn() || !(c.freeUnits || []).includes(uid)) return '';
   const next = courseUnitAfter(c.id, uid);
-  if(next && courseUnitAccess(c, next)) return '';   // more of the free part to come
+  if(!next || courseUnitAccess(c, next)) return '';   // more of the free part to come
   return `<div class="course-unlock mb-cbox mb-sample">
     <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('You finished your free lesson','Ücretsiz dersini bitirdin','درس رایگانت را تمام کردی','Terminaste tu lección gratis')}</b></div>
     <p dir="auto">${esc(CL('Plus opens the rest of this course.','Plus bu kursun devamını açar.','Plus بقیه‌ی این دوره را باز می‌کند.','Plus abre el resto de este curso.'))}</p>
     <p dir="auto">${esc(mbPitch())}</p>
-    <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}">${CL('Get Plus','Plus\'a geç','گرفتن Plus','Obtener Plus')} →</button>
+    <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}" data-uid="${esc(next)}">${CL('Continue with Plus','Plus ile devam et','ادامه با Plus','Continuar con Plus')} →</button>
   </div>`;
 }
 
@@ -52613,8 +52656,15 @@ Object.assign(HANDLERS, {
     mbPopClose(); mbUi.err = ''; mbUi.busy = false;
     const plan = el.dataset.plan === 'guided' ? 'guided' : 'plus', period = el.dataset.period === 'year' ? 'year' : 'month';
     if(mbBazaar()){ go('membership', {}); return; }   // Bazaar app: never the buying steps (no button leads here; a safety net)
+    if(el.dataset.step === 'pay' && el.dataset.id){
+      const id = el.dataset.id, p = mbPays()[id];
+      if(p && p.status === 'started' && Date.now() - (p.at || 0) < MB_HOLD_MS){ go('mb-buy', {plan:p.plan, period:p.period, step:'pay', id}); return; }
+      go('membership', {}); return;
+    }
     if(el.dataset.step === 'pay'){ HANDLERS['mb-step']({dataset:{step:'pay'}}, null, {plan, period}); return; }
-    go('mb-buy', {plan, period, step:'period'});   // straight to Billing: the package was chosen with this tap (Farin 2026-12-05)
+    const cid = el.dataset.from, uid = el.dataset.uid;
+    const courseTarget = cid && uid && courseFindUnit(cid, uid) ? {cid, uid} : null;
+    go('mb-buy', {plan, period, step:'period', courseTarget});   // straight to Billing: the package was chosen with this tap (Farin 2026-12-05)
   },
   'mb-period'(el){
     const per = el.dataset.period === 'year' ? 'year' : 'month';
@@ -52629,7 +52679,7 @@ Object.assign(HANDLERS, {
     if(!mbZone()){ mbUi.zonePick = true; render(); return; }
     if(mbUi.busy) return;
     mbUi.busy = true; mbUi.err = ''; if(state.view === 'mb-buy') render();
-    mbPayStart(vp.plan, vp.period || 'month').then(id=>{
+    mbPayStart(vp.plan, vp.period || 'month', vp.courseTarget).then(id=>{
       mbUi.busy = false; go('mb-buy', {plan:vp.plan, period:vp.period || 'month', step:'pay', id}); window.scrollTo(0, 0);
     }).catch(()=>{
       mbUi.busy = false; mbUi.err = CL("We couldn't reach the server. Check your connection and try again.",'Sunucuya ulaşamadık. Bağlantını kontrol edip tekrar dene.','نتوانستیم به سرور وصل شویم. اتصالت را بررسی کن و دوباره امتحان کن.','No pudimos conectar con el servidor. Revisa tu conexión e inténtalo otra vez.');
@@ -52639,7 +52689,7 @@ Object.assign(HANDLERS, {
   'mb-pick'(){ const f = document.getElementById('mb-file'); if(f) f.click(); },
   'mb-submit'(el){
     const id = el.dataset.id, p = mbPays()[id], r = mbUi.receipt;
-    if(!p || !r || r.id !== id || mbUi.busy || mbBazaar()) return;
+    if(!p || p.status !== 'started' || !r || r.id !== id || mbUi.busy || mbBazaar()) return;
     mbUi.busy = true; mbUi.err = ''; render();
     const db = firebase.firestore().collection('progress'), img = msgNewId(MB_RECEIPT_PREFIX), now = Date.now();
     db.doc(img).set({kind:'payReceipt', v:1, pay:id, data:r.data, at:now})
@@ -52651,6 +52701,7 @@ Object.assign(HANDLERS, {
       })
       .catch(()=>{ mbUi.busy = false; mbUi.err = CL("We couldn't send it. Check your connection and try again.",'Gönderemedik. Bağlantını kontrol edip tekrar dene.','ارسال نشد. اتصالت را بررسی کن و دوباره امتحان کن.','No pudimos enviarlo. Revisa tu conexión e inténtalo otra vez.'); render(); });
   },
+  'mb-pop-course'(el){ mbPopClose(); HANDLERS['course-go'](el); },
   'mb-pop-close'(){ mbPopClose(); },
   'mb-pop-go'(el){
     const g = String(el.dataset.go || ''); mbPopClose();

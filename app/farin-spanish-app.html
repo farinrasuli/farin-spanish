@@ -5100,65 +5100,64 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
 <script src="vendor/firebase-10.7.1/firebase-app-compat.js"></script>
 <script src="vendor/firebase-10.7.1/firebase-auth-compat.js"></script>
 <script>
-// Some countries block Google's googleapis.com domains, which breaks Firebase Auth/Firestore
-// even though the rest of the internet works fine. This routes those specific calls through a
-// Cloudflare Worker instead, so the browser never has to reach googleapis.com directly.
-// Set FIREBASE_PROXY_BASE to your deployed Worker URL (e.g. "https://fe-proxy.YOURNAME.workers.dev").
-// Leave it as '' to disable the proxy and call Google directly (the old, default behavior).
+// Keep the last working Firebase route for this page. The two proxy addresses share the existing host allowlist.
+function feRoadDown(resp){
+  return resp.status === 429 || resp.status >= 500 ||
+    (resp.status >= 400 && !/json/i.test(resp.headers.get('content-type') || ''));
+}
 (function(){
-  var FIREBASE_PROXY_BASE = 'https://fe-proxy.farinrasuli.workers.dev';
-  if(!FIREBASE_PROXY_BASE) return;
-  var PROXIED_HOSTS = ['firestore.googleapis.com','identitytoolkit.googleapis.com','securetoken.googleapis.com','firebaseinstallations.googleapis.com'];
-  function rewrite(url){
-    try{
-      var u = new URL(url, location.href);
-      if(PROXIED_HOSTS.indexOf(u.hostname) === -1) return url;
-      return FIREBASE_PROXY_BASE + '/proxy/' + u.hostname + u.pathname + u.search;
-    }catch(e){ return url; }
+  var proxies = ['https://proxy.thefeschool.com', 'https://fe-proxy.farinrasuli.workers.dev'];
+  var hosts = ['firestore.googleapis.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com', 'firebaseinstallations.googleapis.com'];
+  var fsRoad = 0, authRoad = 0;
+  function proxied(url){
+    try{ var u = new URL(url, location.href); return hosts.indexOf(u.hostname) >= 0 ? u : null; }
+    catch(e){ return null; }
   }
-  // Two roads to Firestore (2026-12-02): a learner finished the placement test and the Go! sign-up said "We couldn't reach the
-  // server" while Firestore and this Worker both answered fine. Some networks block *.workers.dev (or drop it), and the app had
-  // no other road, so every save failed there. Now a Firestore call that fails on one road (no answer, 429 or 5xx) is sent once
-  // the other way (proxy <-> googleapis.com direct), and the page keeps using the road that worked. A read that timed out is not
-  // resent (its signal is spent) but the next try goes the other way. A POST that adds a doc is never sent twice (no duplicates).
-  var FS_HOST = 'firestore.googleapis.com';
-  var fsDirect = false;   // this page's road to Firestore: false = the proxy, true = googleapis.com
-  function fsUrl(url){ try{ return new URL(url, location.href).hostname === FS_HOST; }catch(e){ return false; } }
-  function fsRepeatable(init, url){ var m = String((init && init.method) || 'GET').toUpperCase(); return m !== 'POST' || /:runQuery(\?|$)/.test(url); }
-  // 2026-12-03: an error answer that is not Firestore's own JSON (a sanctions or filter page: googleapis.com can answer a learner in Iran
-  // with a 403 page) means this road is down, not a refusal. Before, a proxy blip moved the page to that road and every save failed with 403.
-  function fsRoadDown(resp){
-    if(resp.status === 429 || resp.status >= 500) return true;
-    if(resp.status < 400) return false;
-    var ct = ''; try{ ct = resp.headers.get('content-type') || ''; }catch(e){}
-    return !/json/i.test(ct);
+  function routeUrl(u, road){ return road < proxies.length ? proxies[road] + '/proxy/' + u.hostname + u.pathname + u.search : u.href; }
+  function canRepeat(u, method){
+    if(u.hostname === hosts[0]) return method !== 'POST' || /:runQuery$/.test(u.pathname);
+    return method === 'GET' || method === 'HEAD' || /\/accounts:(lookup|signInWithPassword)$/.test(u.pathname);
   }
   var origFetch = window.fetch;
   window.fetch = function(input, init){
-    if(typeof input === 'string' && fsUrl(input)){
-      var self = this, usedDirect = fsDirect, other = !usedDirect;
-      var first = usedDirect ? input : rewrite(input), second = other ? input : rewrite(input);
-      var retry = function(){ return origFetch.call(self, second, init).then(function(resp){ if(!fsRoadDown(resp)) fsDirect = other; return resp; }); };
-      return origFetch.call(self, first, init).then(function(resp){
-        if(!fsRoadDown(resp) || !fsRepeatable(init, input)) return resp;
-        return retry().catch(function(){ return resp; });   // the other road is down too: answer with the first road's response
+    var isString = typeof input === 'string', u = proxied(isString ? input : input && input.url);
+    if(!u) return origFetch.call(this, input, init);
+    var self = this, fs = u.hostname === hosts[0], first = fs ? fsRoad : authRoad;
+    var order = [first, (first + 1) % 3, (first + 2) % 3];
+    var repeatable = canRepeat(u, String((init && init.method) || (!isString && input.method) || 'GET').toUpperCase());
+    var signal = (init && init.signal) || (!isString && input.signal);
+    function remember(road){ if(fs) fsRoad = road; else authRoad = road; }
+    function tryRoad(k){
+      var road = order[k], url = routeUrl(u, road), next = k + 1;
+      var req = isString ? url : new Request(url, input.clone());
+      return origFetch.call(self, req, init).then(function(resp){
+        if(!feRoadDown(resp)){ remember(road); return resp; }
+        if(next >= order.length) return resp;
+        if(!repeatable || (signal && signal.aborted)){ remember(order[next]); return resp; }
+        return tryRoad(next).catch(function(){ return resp; });
       }, function(err){
-        if((init && init.signal && init.signal.aborted) || !fsRepeatable(init, input)){ fsDirect = other; throw err; }
-        return retry();
+        if(next >= order.length) throw err;
+        // An expired request can only switch routes for the next call. A write which may have landed is sent once.
+        if(!repeatable || (signal && signal.aborted)){ remember(order[next]); throw err; }
+        return tryRoad(next);
       });
     }
-    if(typeof input === 'string'){
-      input = rewrite(input);
-    }else if(input && typeof input === 'object' && input.url){
-      var newUrl = rewrite(input.url);
-      if(newUrl !== input.url){ input = new Request(newUrl, input); }
-    }
-    return origFetch.call(this, input, init);
+    return tryRoad(0);
   };
   var origOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(method, url){
-    var args = Array.prototype.slice.call(arguments);
-    args[1] = rewrite(url);
+    var args = Array.prototype.slice.call(arguments), u = proxied(url);
+    if(u){
+      var fs = u.hostname === hosts[0], road = fs ? fsRoad : authRoad;
+      args[1] = routeUrl(u, road);
+      this.addEventListener('loadend', function(){
+        if(this.status === 0 || this.status === 429 || this.status >= 500 ||
+          (this.status >= 400 && !/json/i.test(this.getResponseHeader('content-type') || ''))){
+          if(fs && fsRoad === road) fsRoad = (road + 1) % 3;
+          else if(!fs && authRoad === road) authRoad = (road + 1) % 3;
+        }
+      }, {once:true});
+    }
     return origOpen.apply(this, args);
   };
 })();
@@ -20943,7 +20942,31 @@ clubAskSchedule(8000);
    - Farin's announcements (admin › Notifications) reach phones with notifications on; everyone else gets them once as a pop-up on the
      next open (GET /news). Messages shows only the chats (Farin 2026-11-26: "in messages dont show the notifications, just the messages").
    - A tap opens the right screen: #n=<go> on a fresh open, or a 'notif-go' message from farin-sw.js when the app is already open. */
-const NOTIF_URL = 'https://fe-notify.farinrasuli.workers.dev';
+const NOTIF_ROADS = ['https://notify.thefeschool.com', 'https://fe-notify.farinrasuli.workers.dev'];
+let notifRoad = 0, notifRoadReady = false;
+async function notifFetch(path, init){
+  const method = (init && init.method) || 'GET';
+  const repeatable = method === 'GET' || path === '/register' || path === '/unregister';
+  // Messages, announcements and open counts may already have landed if a response is lost. Check the route before sending once.
+  if(!repeatable && !notifRoadReady) await notifFetch('/health');
+  const order = repeatable ? [notifRoad, 1 - notifRoad] : [notifRoad];
+  let error;
+  for(const road of order){
+    const controller = new AbortController(), timer = setTimeout(()=>controller.abort(), 6000);
+    try{
+      const response = await fetch(NOTIF_ROADS[road] + path, Object.assign({}, init, {signal:controller.signal}));
+      if(!feRoadDown(response) && /json/i.test(response.headers.get('content-type') || '')){
+        notifRoad = road;
+        notifRoadReady = true;
+        return response;
+      }
+      error = new Error('HTTP ' + response.status);
+    }catch(e){ error = e; }
+    finally{ clearTimeout(timer); }
+    if(notifRoad === road) notifRoadReady = false;
+  }
+  throw error;
+}
 const NOTIF_LIVE = true;    // fe-notify is online since 2026-11-16; false = no notification calls at all and nothing shows (Claude/tools/fe-notify)
 const NOTIF_KEY = 'BAiR9hkir2Hb9Ut__rIl3_FhAKjDvBWp0KYHNlipNvhUNXsdscq1puolZ3vRvwEfkpyW6DIyAcmC1xdypeGcfBI';
 const NOTIF_SW = ['farin-sw.js', 'farin-spanish-app.html'];
@@ -20954,7 +20977,7 @@ let notifBusy = false, notifRegAt = 0, notifRegSig = '', notifNews = null, notif
 let notifServer = NOTIF_LIVE && (()=>{ try{ return Date.now() - Number(localStorage.getItem('farinNotifOk') || 0) < 86400000; }catch(e){ return false; } })();
 function notifServerCheck(){
   if(!NOTIF_LIVE) return Promise.resolve(false);
-  return fetch(NOTIF_URL + '/health').then(r=>r.json()).then(j=>{
+  return notifFetch('/health').then(r=>r.json()).then(j=>{
     notifServer = !!(j && j.ok && j.key === NOTIF_KEY);
     try{ if(notifServer) localStorage.setItem('farinNotifOk', String(Date.now())); else localStorage.removeItem('farinNotifOk'); }catch(e){}
     return notifServer;
@@ -20983,7 +21006,7 @@ function notifSubscription(create){
   return notifReg().then(reg=>reg.pushManager.getSubscription().then(s=>s || (create ? reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:notifKeyBytes()}) : null)));
 }
 function notifPost(path, body){
-  return fetch(NOTIF_URL + path, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body), keepalive:true}).then(r=>r.json()).catch(()=>null);
+  return notifFetch(path, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify(body), keepalive:true}).then(r=>r.json()).catch(()=>null);
 }
 // Course news and offers: on for everyone with notifications (Farin 2026-11-16: "offer those to everyone", chose "no question"). Off only
 // when the learner turns it off in Settings (promoOff; before 2026-11-16 a Settings untick saved promo:false, source 'settings').
@@ -21320,7 +21343,7 @@ function notifNewsName(b){
 function notifNewsLoad(force){
   const now = Date.now();
   try{ const c = JSON.parse(localStorage.getItem('farinNews') || 'null'); if(c && c.lang === notifLang() && c.app === LOGIN_APP){ notifNews = c.list; if(!force && now - c.at < 3600000) return Promise.resolve(notifNews); } }catch(e){}
-  return fetch(NOTIF_URL + '/news?lang=' + encodeURIComponent(notifLang()) + '&app=' + LOGIN_APP + notifNewsWho()).then(r=>r.json()).then(j=>{
+  return notifFetch('/news?lang=' + encodeURIComponent(notifLang()) + '&app=' + LOGIN_APP + notifNewsWho()).then(r=>r.json()).then(j=>{
     notifNews = (j && Array.isArray(j.news) ? j.news : []).filter(notifNewsFits).map(notifNewsName);
     try{ localStorage.setItem('farinNews', JSON.stringify({at:now, lang:notifLang(), app:LOGIN_APP, list:notifNews})); }catch(e){}
     return notifNews;
@@ -21447,7 +21470,7 @@ let adminNt = {stats:null, copy:null, err:'', loading:false, phones:null, countF
 const NT_CHARS = {explorer:'FE the explorer (curiosity)', climber:'FE at his laptop (effort, wins)', graduate:'FE with his books (exams)', traveller:'FE with binoculars (moving abroad)', friends:'FE with his mug (warmth, groups)', none:'No picture'};   // FE since 2026-11-19 (notif/<key>-icon.png, -wide.jpg); the keys stay for the notify worker
 function adminNtToken(){ const u = firebase.auth && firebase.auth().currentUser; return u ? u.getIdToken() : Promise.reject(new Error('Sign in again.')); }
 function adminNtFetch(path, body){
-  return adminNtToken().then(tok=>fetch(NOTIF_URL + path, body ? {method:'POST', headers:{'Authorization':'Bearer ' + tok, 'Content-Type':'application/json'}, body:JSON.stringify(body)}
+  return adminNtToken().then(tok=>notifFetch(path, body ? {method:'POST', headers:{'Authorization':'Bearer ' + tok, 'Content-Type':'application/json'}, body:JSON.stringify(body)}
     : {headers:{'Authorization':'Bearer ' + tok}})).then(r=>r.json().then(j=>{ if(!r.ok || !j.ok) throw new Error(j.error === 'not-admin' ? 'This account is not the admin.' : (j.error || 'HTTP ' + r.status)); return j; }));
 }
 // After adminChatPost: Farin's answer or a password, to the learner's phones.
@@ -21493,7 +21516,7 @@ function adminNtLoad(){
   if(!NOTIF_LIVE) return;
   if(adminNt.loading) return;
   adminNt.loading = true; adminNt.err = '';
-  Promise.all([adminNtFetch('/stats'), adminNt.copy ? Promise.resolve(adminNt.copy) : fetch(NOTIF_URL + '/copy').then(r=>r.json())])
+  Promise.all([adminNtFetch('/stats'), adminNt.copy ? Promise.resolve(adminNt.copy) : notifFetch('/copy').then(r=>r.json())])
     .then(([s, c])=>{ adminNt.stats = s; adminNt.copy = c; }).catch(e=>{ adminNt.err = e.message || String(e); })
     .then(()=>{ adminNt.loading = false; if(adminTab === 'notify' || adminTab === 'home') renderAdminPage(); adminNtCount(); });
 }

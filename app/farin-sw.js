@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v105';   // 2026-12-07: Full-body Freeze FE; v104 2026-12-07: High-resolution white FE; v103 2026-12-07: Lightbulb FE starts a streak; v102 2026-12-07: Themed FE streak artwork; v101 2026-12-07: FE character streak screen; v100 2026-12-07: First-session lessons and daily streaks; v99 2026-12-07: Website membership checkout; v98 2026-12-06: Vivir en España lesson 1.4: the Persian gloss of «Soy la inquilina del tercero B» shows the flat number as 3B (it read B3)
+const CACHE = 'farin-spanish-v106';   // 2026-12-07: Full-body Freeze FE; v104 2026-12-07: High-resolution white FE; v103 2026-12-07: Lightbulb FE starts a streak; v102 2026-12-07: Themed FE streak artwork; v101 2026-12-07: FE character streak screen; v100 2026-12-07: First-session lessons and daily streaks; v99 2026-12-07: Website membership checkout; v98 2026-12-06: Vivir en España lesson 1.4: the Persian gloss of «Soy la inquilina del tercero B» shows the flat number as 3B (it read B3)
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -295,7 +295,26 @@ self.addEventListener('fetch', (e) => {
 /* ---------- Phone notifications (2026-11-15): fe-notify sends {title, body, go, k, id, tag, icon, image}, encrypted for this phone ----------
    icon / image = FE in a goal outfit (notif/<name>-icon.png, notif/<name>-wide.jpg, next to this file; 2026-11-16, FE since 2026-11-19).
    The tap opens the app on the right screen: an open app gets a 'notif-go' message, otherwise the page opens with #n=<go>. */
-const NOTIF_OPENED_URL = 'https://fe-notify.farinrasuli.workers.dev/opened';
+const NOTIF_ROADS = ['https://notify.thefeschool.com', 'https://fe-notify.farinrasuli.workers.dev'];
+async function notifOpened(data){
+  // The counter is incremented on the server. Find a working route with a read, then send the tap only once.
+  for(const base of NOTIF_ROADS){
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 4000);
+    let ready = false;
+    try {
+      const response = await fetch(base + '/health', {signal: controller.signal});
+      if(response.ok){ const health = await response.json(); ready = health.ok && health.service === 'fe-notify'; }
+    } catch(e) {}
+    finally { clearTimeout(timer); }
+    if(ready){
+      const opened = new AbortController(), deadline = setTimeout(() => opened.abort(), 4000);
+      try { await fetch(base + '/opened', {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({k:data.k, id:data.id}), signal:opened.signal}); }
+      catch(e) {}
+      finally { clearTimeout(deadline); }
+      return;
+    }
+  }
+}
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = {body: e.data ? e.data.text() : ''}; }
@@ -332,8 +351,8 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const d = e.notification.data || {};
   const page = self.registration.scope;   // this worker's scope is the app page itself
+  e.waitUntil(notifOpened(d));
   e.waitUntil((async () => {
-    fetch(NOTIF_OPENED_URL, {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: JSON.stringify({k: d.k, id: d.id})}).catch(() => {});
     const wins = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
     const open = wins.find((c) => c.url.split('#')[0].split('?')[0] === page.split('?')[0]);
     if (open) { open.postMessage({type: 'notif-go', go: d.go}); return open.focus(); }

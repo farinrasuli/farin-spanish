@@ -52154,7 +52154,8 @@ function renderMbBuy(){
   if(mbBazaar() || !(state.profile && state.profile.completedDiagnostic)) return renderMembership();   // Bazaar app: no buying steps
   if(step === 'pay' && !(vp.id && mbPays()[vp.id])){ const d = mbDraftFor(plan, period); if(d) vp.id = d; else step = 'period'; }
   const head = `<div class="cp-head"><button class="cp-back" data-action="back">${LANG === 'fa' ? '›' : '‹'} ${CL('Back','Geri','برگشت','Atrás')}</button></div>`;
-  if(step === 'sent' || (step === 'pay' && vp.id && mbPays()[vp.id]?.status === 'pending')) return mbSentHtml(head, vp);
+  const payStatus = vp.id && mbPays()[vp.id]?.status;
+  if(step === 'sent' || (step === 'pay' && ['pending', 'accepted', 'rejected'].includes(payStatus))) return mbSentHtml(head, vp);
   if(step !== 'plan' && zone) mbOfferSeen();   // the offer starts when prices are on the screen, not on the package step
   let body = '';
   if(step === 'plan'){
@@ -52230,12 +52231,15 @@ function mbPayStepHtml(plan, period, id){
 }
 function mbSentHtml(head, vp){
   const p = vp.id && mbPays()[vp.id];
+  const status = p?.status, decided = status === 'accepted' || status === 'rejected';
+  const title = decided ? mbPayStatusLabel(status) : CL('Sent for checking','Kontrole gönderildi','برای بررسی فرستاده شد','Enviado para revisar');
+  const detail = status === 'rejected' ? p.reason : decided ? '' : CL('Farin checks receipts within 24 hours. You will see the result here, and on your phone if notifications are on.','Farin dekontları 24 saat içinde kontrol eder. Sonucu burada göreceksin; bildirimler açıksa telefonunda da.','فرین رسیدت رو تا ۲۴ ساعت دیگه بررسی می‌کنه. نتیجه رو همین‌جا می‌بینی؛ اگه اعلان‌ها روشن باشن، روی گوشیت هم می‌بینیش.','Farin revisa los comprobantes en un plazo de 24 horas. Verás el resultado aquí y en tu móvil si tienes las notificaciones activadas.');
   return `<div class="fade-in lx-page fs-scr mb-page mb-buy">${head}<div class="screen" style="padding-top:0;">
     <div class="mb-sent card-flat">
-      <span class="mb-sent-ic">${ICONS.check}</span>
-      <h2 class="display">${CL('Sent for checking','Kontrole gönderildi','برای بررسی فرستاده شد','Enviado para revisar')}<span class="dot">.</span></h2>
+      ${status === 'rejected' ? '' : `<span class="mb-sent-ic">${ICONS.check}</span>`}
+      <h2 class="display">${esc(title)}<span class="dot">.</span></h2>
       ${p ? `<p class="mb-sent-what">${mbTagHtml(p.plan)} ${esc(mbPeriodName(p.period))} · <bdi dir="${mbMoneyDir()}">${esc(mbMoney(p.amount, p.zone))}</bdi> · <bdi dir="ltr" translate="no">${esc(p.ref)}</bdi></p>` : ''}
-      <p dir="auto">${esc(CL('Farin checks receipts within 24 hours. You will see the result here, and on your phone if notifications are on.','Farin dekontları 24 saat içinde kontrol eder. Sonucu burada göreceksin; bildirimler açıksa telefonunda da.','فرین رسیدت رو تا ۲۴ ساعت دیگه بررسی می‌کنه. نتیجه رو همین‌جا می‌بینی؛ اگه اعلان‌ها روشن باشن، روی گوشیت هم می‌بینیش.','Farin revisa los comprobantes en un plazo de 24 horas. Verás el resultado aquí y en tu móvil si tienes las notificaciones activadas.'))}</p>
+      ${detail ? `<p dir="auto">${esc(detail)}</p>` : ''}
       <div class="mb-plan-btns"><button class="cu-btn cu-orange mb-btn" data-action="nav" data-view="dashboard">${CL('Back to Home','Ana sayfaya dön','برگشت به خانه','Volver al inicio')}</button>
       <button class="mb-link" data-action="mb-open">${CL('My membership','Üyeliğim','عضویت من','Mi membresía')}</button></div>
     </div></div></div>`;

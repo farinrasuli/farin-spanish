@@ -49912,10 +49912,20 @@ function sessionPlanForLearnerType(learnerType){
   if(learnerType==='driller') return ['grammar','grammar','vocab','grammar','speaking','grammar','vocab','vocab','grammar','speaking'];
   return ['grammar','grammar','vocab','grammar','speaking','grammar','vocab','grammar','speaking','grammar'];
 }
-function generateClubCourseSessions(student, level){
-  const baseLevel = level.replace('.2','');
+const CLUB_COURSE_SESSION_COUNT = 10;
+function clubCourseItems(course, roadmap){
+  const ids = Array.isArray(course.sessionIds) ? course.sessionIds : [];
+  return [...new Set(ids)].map(id=>roadmap.find(r=>r.id===id)).filter(Boolean);
+}
+function canFillClubCourse(course, sessionCount){
+  return ['active', 'upcoming'].includes(course.status) && sessionCount < CLUB_COURSE_SESSION_COUNT;
+}
+function generateClubCourseSessions(student, level, existingItems = []){
+  if(!LEVEL_STAGES.includes(level)) return [];
+  const baseLevel = level.replace(/\.2$/,'');
   const stage = level.endsWith('.2') ? 2 : 1;
-  const goals = studentGoalKeys(student).length ? studentGoalKeys(student) : ['everyday'];
+  const goals = studentGoalKeys(student);
+  if(!goals.length) goals.push('everyday');
   const focusHint = (Array.isArray(student.focusAreas) && student.focusAreas.length) ? 'Focus on: '+focusAreasText(student.focusAreas) : '';
   const matchesGoal = arr => {
     const buckets = goals.map(()=>[]);
@@ -49932,49 +49942,39 @@ function generateClubCourseSessions(student, level){
   const gPoolOrdered = gPoolGoal.length ? gPoolGoal : gPoolAll;
   const gHalf = Math.ceil(gPoolOrdered.length/2);
   const gStageSlice = stage===1 ? gPoolOrdered.slice(0, gHalf) : gPoolOrdered.slice(gHalf);
-  const gPool = gStageSlice.length ? gStageSlice : gPoolOrdered;
+  const grammar = [...new Set([...gStageSlice, ...gPoolOrdered, ...gPoolAll])]
+    .map(g=>typeof g.title==='string' ? g.title : g.title.en);
   const vPoolAll = VOCAB_SETS_FREE.filter(s=>s.level===baseLevel && s.category==='vocab');
   const vPoolGoal = matchesGoal(vPoolAll);
-  const vPool = vPoolGoal.length ? vPoolGoal : vPoolAll;
+  const vocab = [...new Set([...vPoolGoal, ...vPoolAll])].map(v=>v.title.en);
+  const titleKey = title => String(title || '').trim().toLowerCase()
+    .replace(/^(grammar|vocabulary|live speaking session):\s*/, '');
+  const used = new Set(existingItems.map(item=>titleKey(item.title || item.label)));
+  const history = new Set((student.roadmap || []).map(item=>titleKey(item.title || item.label)));
   const items = [];
-  const usedSpeakingIds = [];
-  let gi = 0, vi = 0, turn = 0;
-  const blankItem = (title, type) => ({id: makeRoadmapItemId(), date:'', title, type, focus:focusHint, homework:'', tips:'', done:false});
-  const pushGrammar = () => {
-    if(!gPool.length) return false;
-    const g = gPool[gi % gPool.length]; gi++;
-    // Always English, regardless of the shared LANG toggle - that's a student-facing
-    // preference, irrelevant to Farin's own admin-authoring workflow (every real Club
-    // session title in LESSON-ENGINE.md's log is English).
-    items.push(blankItem('Grammar: '+g.title, 'grammar'));
+  const labels = {grammar:'Grammar', vocab:'Vocabulary', speaking:'Live speaking session'};
+  const speakingLevel = baseLevel==='A1' ? 'A2' : baseLevel;
+  let speakingTurn = 0;
+  function addSession(type){
+    let pool = type==='grammar' ? grammar : vocab;
+    if(type==='speaking'){
+      const goalIndex = speakingTurn % goals.length;
+      const orderedGoals = new Set([...goals.slice(goalIndex), ...goals.slice(0, goalIndex), 'everyday']);
+      pool = [...orderedGoals].flatMap(goal=>SPEAKING_TOPICS[goal]?.[speakingLevel] || [])
+        .map(topic=>topic.topic.en);
+    }
+    const available = pool.filter(title=>title && !used.has(titleKey(title)));
+    const title = available.find(title=>!history.has(titleKey(title))) || available[0];
+    if(!title) return false;
+    if(type==='speaking') speakingTurn++;
+    used.add(titleKey(title));
+    items.push({id: makeRoadmapItemId(), date:'', title:labels[type]+': '+title, type, focus:focusHint, homework:'', tips:'', done:false});
     return true;
-  };
-  const pushVocab = () => {
-    if(!vPool.length) return false;
-    const v = vPool[vi % vPool.length]; vi++;
-    items.push(blankItem('Vocabulary: '+v.title.en, 'vocab'));
-    return true;
-  };
-  const pushSpeaking = () => {
-    const primary = goals[turn % goals.length]; turn++;
-    const levelKey = baseLevel==='A1' ? 'A2' : baseLevel;
-    const pool = (SPEAKING_TOPICS[primary] && SPEAKING_TOPICS[primary][levelKey]) || (SPEAKING_TOPICS.everyday && SPEAKING_TOPICS.everyday[levelKey]) || (SPEAKING_TOPICS.everyday && SPEAKING_TOPICS.everyday.A2) || [];
-    if(!pool.length) return false;
-    const candidates = pool.filter(t=>!usedSpeakingIds.includes(t.id));
-    const topic = (candidates.length ? candidates : pool)[0];
-    usedSpeakingIds.push(topic.id);
-    items.push(blankItem('Live speaking session: '+topic.topic.en, 'speaking'));
-    return true;
-  };
-  // 10-session mix, shaped by learner type (see sessionPlanForLearnerType above) - grammar-
-  // led by default, matching how Club courses have actually been authored so far per
-  // LESSON-ENGINE.md's session log. A starting point Farin edits/reorders/retitles freely
-  // before Save - not meant to be the final word on any course.
-  const plan = sessionPlanForLearnerType(student.learnerType);
-  const pushers = {grammar:pushGrammar, vocab:pushVocab, speaking:pushSpeaking};
-  plan.forEach(kind=>{
-    if(!pushers[kind]()) { if(!pushGrammar()) pushVocab(); }
-  });
+  }
+  const plan = sessionPlanForLearnerType(student.learnerType).slice(existingItems.length);
+  for(const type of plan){
+    [type, ...Object.keys(labels).filter(other=>other!==type)].some(addSession);
+  }
   return items;
 }
 function harvestHomeworkFromDOM(){
@@ -50283,8 +50283,8 @@ function renderAdminStudentsTab(){
     if(!Array.isArray(s.goals)) s.goals = studentGoalKeys(s);
     const courses = Array.isArray(s.courses) ? s.courses : [];
     const activeCourse = courses.find(c=>c.id===adminActiveCourseId) || null;
-    const visibleRoadmap = activeCourse ? (activeCourse.sessionIds||[]).map(id=>roadmap.find(r=>r.id===id)).filter(Boolean) : roadmap;
-    const courseDone = activeCourse ? (activeCourse.sessionIds||[]).filter(id=>{ const r = roadmap.find(x=>x.id===id); return r && r.done; }).length : 0;
+    const visibleRoadmap = activeCourse ? clubCourseItems(activeCourse, roadmap) : roadmap;
+    const courseDone = visibleRoadmap.filter(r=>r.done).length;
     return `<button class="back" data-admin-action="cancel-edit-student">${ICONS.back} All students</button>
     <header class="fs-hero ap-mini" style="margin:12px 0 18px;">
       <span class="fs-pill">1-to-1 · ${esc(adminCourseLabel(s.course))}</span>
@@ -50356,11 +50356,11 @@ function renderAdminStudentsTab(){
       ${activeCourse ? `
       <div class="row between" style="align-items:center; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:var(--bg-sunken);">
         <span style="font-size:12.5px; font-weight:700;">Course ${activeCourse.number} — ${esc(activeCourse.level)} <span style="font-weight:400; color:var(--ink-faint);">(${courseStatusLabel(activeCourse.status)})</span></span>
-        <span style="font-size:12px; font-weight:700; color:var(--ink-soft);">${courseDone}/${(activeCourse.sessionIds||[]).length}</span>
+        <span style="font-size:12px; font-weight:700; color:var(--ink-soft);">${courseDone}/${visibleRoadmap.length}</span>
       </div>` : ''}
-      ${activeCourse && !(activeCourse.sessionIds||[]).length ? `
-      <button type="button" class="btn btn-primary btn-sm" style="width:100%; margin-bottom:12px;" data-admin-action="generate-course-sessions">✨ Generate 10 sessions for this course</button>
-      <p style="font-size:11px; color:var(--ink-faint); margin:-8px 0 12px;">Picks grammar/vocab/speaking topics for ${esc(activeCourse.level)} from the student's goals — review, edit, reorder or delete any of them below before saving.</p>` : ''}
+      ${activeCourse && canFillClubCourse(activeCourse, visibleRoadmap.length) ? `
+      <button type="button" class="btn btn-primary btn-sm" style="width:100%; margin-bottom:12px;" data-admin-action="generate-course-sessions">✨ ${visibleRoadmap.length ? 'Fill to 10 sessions' : 'Generate 10 sessions for this course'}</button>
+      <p style="font-size:11px; color:var(--ink-faint); margin:-8px 0 12px;">Review the suggested ${esc(activeCourse.level)} sessions below, then tap Save.</p>` : ''}
       ${activeCourse && activeCourse.status==='completed' ? renderCourseReportAdmin(activeCourse) : ''}
       <div id="roadmap-items-list" style="margin-bottom:8px;">
         ${visibleRoadmap.map((r,idx)=>`
@@ -50666,10 +50666,12 @@ function bindAdminActions(root){
         adminStudentOpenSection = adminStudentOpenSection === section ? null : section;
         renderAdminPage();
       } else if(action === 'select-course-chip'){
+        adminEditingStudent.roadmap = harvestRoadmapFromDOM();
         adminActiveCourseId = el.dataset.courseId;
         adminAddingCourse = false;
         renderAdminPage();
       } else if(action === 'show-add-course-form'){
+        adminEditingStudent.roadmap = harvestRoadmapFromDOM();
         adminAddingCourse = true;
         renderAdminPage();
       } else if(action === 'cancel-add-course'){
@@ -50682,11 +50684,8 @@ function bindAdminActions(root){
         adminEditingStudent.homework = harvestHomeworkFromDOM();
         const courses = Array.isArray(adminEditingStudent.courses) ? adminEditingStudent.courses : (adminEditingStudent.courses = []);
         const nextOrder = courses.reduce((m,c)=>Math.max(m, c.order||c.number||0), 0) + 1;
-        // Any roadmap sessions not already grouped into a course (typically the very first
-        // course being created for a legacy student) get adopted into this new course, so
-        // nothing becomes an orphaned, invisible session.
-        const grouped = new Set(courses.reduce((ids,c)=>ids.concat(c.sessionIds||[]), []));
-        const orphanIds = adminEditingStudent.roadmap.map(r=>r.id).filter(id=>!grouped.has(id));
+        // Only the first course can adopt a legacy roadmap.
+        const sessionIds = courses.length ? [] : adminEditingStudent.roadmap.map(r=>r.id);
         const course = {
           id: makeCourseId(),
           number: nextOrder,
@@ -50694,7 +50693,7 @@ function bindAdminActions(root){
           status: courses.some(c=>c.status==='active') ? 'upcoming' : 'active',
           order: nextOrder,
           autoProgress: autoEl ? !!autoEl.checked : true,
-          sessionIds: orphanIds
+          sessionIds
         };
         courses.push(course);
         adminActiveCourseId = course.id;
@@ -50705,12 +50704,14 @@ function bindAdminActions(root){
         const courses = Array.isArray(s.courses) ? s.courses : [];
         const course = courses.find(c=>c.id===adminActiveCourseId);
         if(!course) return;
-        s.roadmap = harvestRoadmapFromDOM();
-        s.homework = harvestHomeworkFromDOM();
-        const newItems = generateClubCourseSessions(s, course.level);
-        s.roadmap = s.roadmap.concat(newItems);
-        if(!Array.isArray(course.sessionIds)) course.sessionIds = [];
-        newItems.forEach(it=>course.sessionIds.push(it.id));
+        const roadmap = harvestRoadmapFromDOM();
+        const existingItems = clubCourseItems(course, roadmap);
+        if(!canFillClubCourse(course, existingItems.length)) return;
+        const newItems = generateClubCourseSessions({...s, roadmap}, course.level, existingItems);
+        s.roadmap = roadmap.concat(newItems);
+        if(newItems.length) course.sessionIds = existingItems.concat(newItems).map(item=>item.id);
+        adminStudentError = newItems.length ? '' : 'No more sessions could be generated for this course level.';
+        adminStudentInfo = newItems.length ? 'Added '+newItems.length+' draft sessions. Tap Save when ready.' : '';
         renderAdminPage();
       } else if(action === 'start-admin-placement-test'){
         adminPlacementTest = initPlacementTest();

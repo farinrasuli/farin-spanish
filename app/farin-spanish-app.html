@@ -14504,7 +14504,7 @@ function radioTitle(m, showReplay){
     : L('Another excerpt','Başka bir bölüm','یه بخش دیگه','Otro fragmento');
   return revisit + ' · ' + title;
 }
-const RADIO_WATCH_SECONDS = 60;
+const RADIO_WATCH_SECONDS = 180;
 let radioWatchSession = null;
 let radioYouTubeApi = null;
 
@@ -14516,7 +14516,7 @@ function radioSavedSeconds(m){
 }
 function radioWatchLabel(done){
   return done ? L('Roadmap activity complete','Yol haritası etkinliği tamamlandı','فعالیت نقشهٔ راه کامل شد','Actividad de la ruta completada')
-    : L('Watch for 1 minute here to complete the card.','Kartı tamamlamak için burada 1 dakika izle.','برای کامل کردن کارت، همین‌جا ۱ دقیقه تماشا کن.','Mira 1 minuto aquí para completar la tarjeta.');
+    : L('Watch here for 3 minutes to complete the card. Time counts across visits.','Kartı tamamlamak için burada 3 dakika izle. İzleme süren kaydedilir.','برای کامل کردن کارت، همین‌جا ۳ دقیقه تماشا کن. زمان تماشات ذخیره می‌شه.','Mira 3 minutos aquí para completar la tarjeta. El tiempo se guarda entre visitas.');
 }
 function renderRadioTv(m){
   const title = radioTitle(m, true);
@@ -14593,7 +14593,19 @@ function radioWatchUnavailable(run){
   stopRadioWatch();
   run.link.dataset.youtubeFallback = '1';
   run.link.textContent = L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube');
-  run.status.textContent = L('The TV player is unavailable.','TV oynatıcısı şu anda kullanılamıyor.','پخش‌کنندهٔ تلویزیونی فعلاً در دسترس نیست.','El reproductor de TV no está disponible.');
+  run.status.textContent = L('Playback here is unavailable. Watching on YouTube does not count toward this card.','Burada oynatma kullanılamıyor. YouTube’da izlemek bu karta sayılmaz.','پخش اینجا در دسترس نیست. تماشا در یوتیوب برای این کارت حساب نمی‌شه.','La reproducción aquí no está disponible. Ver el vídeo en YouTube no cuenta para esta tarjeta.');
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn btn-ghost';
+  retry.textContent = L('Retry here','Burada tekrar dene','دوباره اینجا امتحان کن','Reintentar aquí');
+  retry.addEventListener('click', event=>{
+    retry.remove();
+    delete run.link.dataset.youtubeFallback;
+    run.link.textContent = L('Watch it','İzle','تماشا کن','Ver el vídeo');
+    run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS);
+    watchRadioInTv(run.link, event);
+  });
+  run.link.after(retry);
 }
 function sampleRadioWatch(run){
   if(radioWatchSession !== run || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
@@ -14643,7 +14655,9 @@ function watchRadioInTv(link, event){
     url.searchParams.set('autoplay','1');
   }
   if(/^https?:$/.test(location.protocol)) url.searchParams.set('origin', location.origin);
-  if(m.startAt) url.searchParams.set('start', String(m.startAt));
+  // Start replays at the cue on first visit, but start at zero on return
+  // so late cues never make the remaining watch time impossible.
+  if(m.startAt && !radioSavedSeconds(m)) url.searchParams.set('start', String(m.startAt));
   frame.title = radioTitle(m, false) + ' · YouTube';
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
   frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
@@ -14664,7 +14678,16 @@ function watchRadioInTv(link, event){
         clearTimeout(run.readyTimer);
         if(run.seconds < RADIO_WATCH_SECONDS) run.timer = setInterval(()=>sampleRadioWatch(run),1000);
       },
-      onStateChange(){ run.sample = null; },
+      onStateChange(event){
+        run.sample = null;
+        if(radioWatchSession !== run || event.data !== 0 || run.seconds >= RADIO_WATCH_SECONDS) return;
+        // A replay can start near the end. YouTube's replay control or the
+        // next visit starts at zero while keeping already earned watch time.
+        saveRadioWatch(run);
+        if(run.seconds > 0) run.player.seekTo(0, true);
+        run.player.pauseVideo();
+        run.status.textContent = L('Press play to finish your 3 minutes.','3 dakikayı tamamlamak için oynat.','برای کامل شدن ۳ دقیقه، دوباره پخش کن.','Pulsa reproducir para completar los 3 minutos.');
+      },
       onPlaybackRateChange(){ run.sample = null; },
       onError(){ radioWatchUnavailable(run); }
     }});
@@ -14775,8 +14798,8 @@ function songRoadmapNode(s){ return {type:'song', refId:s.id, goal:null, title:L
 // Farin 2026-10-22 ("the cards are all locked, I can't open, just give me the card open"): the song is an optional
 // bonus card. It is never the open step, never locked, and a page is complete without it.
 function isRadioNode(n){ return n.type==='media' && n.refId.startsWith('fe-radio-'); }
-// Radio records personal listening completion without making YouTube a gate for the rest of the roadmap.
-function rmRequired(n){ return n.type !== 'song' && !isRadioNode(n); }
+// Radio is a required listening step; songs remain optional.
+function rmRequired(n){ return n.type !== 'song'; }
 function songHeard(id){ const sh = state.progress && state.progress.songsHeard; return Array.isArray(sh) && sh.includes(id); }
 // Saved roadmaps (and goal-edit merges), Farin OngcvWIs 2026-10-22: every page gets its song once. Right after Writing
 // when nothing after Writing is done; otherwise right after the open step (the first unfinished node), or after the last

@@ -15045,7 +15045,7 @@ function pickRoadmapRadio(profile, completed){
   const affinity = m => m.topics.filter(t=>topics.includes(t)).length * 3
     + Math.max(0, ...m.goals.map(g=>goals.includes(g) ? goals.length - goals.indexOf(g) : 0));
   const ranked = RADIO_LIBRARY.filter(m=>!m.replay && Number.isFinite(fit(m)))
-    .sort((a,b)=>fit(a) - fit(b) || affinity(b) - affinity(a) || Number(watched.has(a.id)) - Number(watched.has(b.id)));
+    .sort((a,b)=>fit(a) - fit(b) || Number(watched.has(a.id)) - Number(watched.has(b.id)) || affinity(b) - affinity(a));
   const doneIds = new Set(completed.map(n=>n.refId));
   const heardHere = new Set(RADIO_LIBRARY.filter(m=>doneIds.has(m.id)).map(m=>m.episode));
   const reviews = ranked.flatMap(m=>RADIO_LIBRARY.filter(r=>r.episode===m.episode && r.replay));
@@ -15053,53 +15053,61 @@ function pickRoadmapRadio(profile, completed){
     .filter(m=>!doneIds.has(m.id)).slice(0, Math.max(0, 3 - completed.length));
 }
 
-// Reuse pending watch slots and space the remaining Radio cards in the work ahead.
-// Completed slots keep their IDs, including older watch cards with saved souvenirs.
+// Put Radio near the beginning of new pages and close to the current step on
+// old pages. Keep the open Radio card and all completed cards in place.
 function updateRoadmapRadio(items, profile, saved){
   if(!items.length || !RADIO_LIBRARY.length) return false;
   const done = n => saved && isRoadmapNodeDone(n);
   const firstOpen = items.findIndex(n=>rmRequired(n) && !done(n));
   if(firstOpen < 0 || (saved && stageCheckRecord(stageKeyOf(profile)))) return false;
-  const completed = items.filter(n=>n.type==='media' && n.refId.startsWith('fe-radio-') && done(n));
-  const picks = pickRoadmapRadio(profile, completed);
+  const retained = [], pending = [];
+  items.forEach((n, i)=>{
+    if(n.type!=='media') return;
+    const finished = done(n), currentRadio = saved && i===firstOpen && n.refId.startsWith('fe-radio-');
+    if(n.refId.startsWith('fe-radio-') && (finished || currentRadio)) retained.push(n);
+    if(!finished && !currentRadio) pending.push(i);
+  });
+  const picks = pickRoadmapRadio(profile, retained);
   if(!picks.length) return false;
-  const pending = [];
-  items.forEach((n, i)=>{ if(n.type==='media' && !done(n)) pending.push(i); });
-  if(pending.length===picks.length && pending.every((i, j)=>items[i].refId===picks[j].id)) return false;
-  const slots = pending.slice(0, picks.length);
-  const start = saved ? Math.max(firstOpen + 1, items.findLastIndex(done) + 1) : 1;
-  // Pick spaced positions independently of the course level and reuse the old watch
-  // position even when it is the open card. Near the end there may only be one gap.
-  while(slots.length < picks.length){
-    let at = start;
-    let best = -1;
-    for(let i = start; i <= items.length; i++){
-      const distance = Math.min(i - start + 1, items.length - i + 1, ...slots.map(s=>Math.abs(s - i)));
-      if(distance > best){ at = i; best = distance; }
-    }
-    slots.push(Math.min(at, items.length));
-  }
-  slots.sort((a,b)=>a-b);
-  const byIndex = new Map();
+  const placed = picks.length===pending.length && pending.every(i=>items[i].radioPlacement===1);
+  if(placed && pending.every((i, j)=>items[i].refId===picks[j].id)) return false;
+  const pendingSet = new Set(pending);
+  const start = saved
+    ? Math.max(firstOpen + (pendingSet.has(firstOpen) ? 0 : 1), items.findLastIndex(done) + 1)
+    : 0;
+  const ahead = [];
+  items.forEach((n, i)=>{ if(i >= start && !pendingSet.has(i) && rmRequired(n)) ahead.push(i); });
+  const anchors = placed ? pending : picks.map((_, i)=>{
+    if(saved && i===0) return start;
+    const distance = Math.max(saved ? 0 : 2, Math.round(ahead.length * [0, 0.35, 0.65][i]));
+    return ahead[distance] ?? items.length;
+  });
   const gold = saved && state.progress.roadmapGolden;
-  slots.forEach((i, j)=>{
-    const additions = byIndex.get(i) || [];
-    const m = picks[j];
-    const node = {type:'media', refId:m.id, goal:null, title:radioTitle(m, true)};
-    additions.push(node);
-    byIndex.set(i, additions);
-    if(gold && pending.includes(i) && gold.nodeId===roadmapNodeId(items[i])) gold.nodeId = roadmapNodeId(node);
+  const previousGold = gold ? pending.findIndex(i=>roadmapNodeId(items[i])===gold.nodeId) : -1;
+  const byIndex = new Map();
+  const nodes = picks.map((m, i)=>{
+    const node = {type:'media', refId:m.id, goal:null, title:radioTitle(m, true), radioPlacement:1};
+    const index = anchors[i];
+    const group = byIndex.get(index) || [];
+    group.push(node);
+    byIndex.set(index, group);
+    return node;
   });
   const updated = [];
   for(let i = 0; i <= items.length; i++){
     updated.push(...(byIndex.get(i) || []));
-    if(i < items.length && !pending.includes(i)) updated.push(items[i]);
+    if(i < items.length && !pendingSet.has(i)) updated.push(items[i]);
   }
   items.splice(0, items.length, ...updated);
   if(saved){
     items.forEach((n,i)=>{ n.n = i+1; });
     if(gold && gold.nodeId){
-      const i = items.findIndex(n=>roadmapNodeId(n)===gold.nodeId);
+      let i = items.findIndex(n=>roadmapNodeId(n)===gold.nodeId);
+      if(i < 0 && previousGold >= 0 && nodes.length){
+        const replacement = nodes[Math.min(previousGold, nodes.length - 1)];
+        gold.nodeId = roadmapNodeId(replacement);
+        i = items.indexOf(replacement);
+      }
       if(i >= 0) gold.goldenIdx = i;
     }
   }

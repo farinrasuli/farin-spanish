@@ -3781,22 +3781,18 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
      crowded"): the Course Report look on the course page and the lesson page (.fs-scr), the IELTS skill tiles, numbered rows, the
      purple-soft goal box, the next-lesson strip and the selection rows (pattern 4, .fs-opt; also the onboarding goals). More room than
      the preview: sections 40px apart, short lines clamped. Light + dark. Byte-identical in the English and Spanish apps. */
-  .radio-links{display:flex;flex-wrap:wrap;gap:6px 20px;margin:8px 0 14px}
-  .radio-links a{min-height:40px;display:inline-flex;align-items:center;color:var(--fs-purple-ink);font-weight:800}
-  .radio-practice{background:var(--bg-elevated);border:1px solid var(--border);border-radius:24px;padding:clamp(14px,4vw,24px);margin:0 0 16px}
-  .radio-practice h2{font:600 23px/1.2 Fredoka,Nunito,sans-serif;margin:0 0 5px}
-  [dir="rtl"] .radio-practice h2{font-family:inherit}
-  .radio-practice p{margin:4px 0 8px}
-  .radio-practice ol{margin:0;padding-inline-start:23px}
-  .radio-practice ol li{border-bottom:1px solid var(--border)}
-  .radio-practice ol li:last-child{border:0}
-  .radio-practice summary{min-height:44px;padding-block:10px;cursor:pointer;color:var(--fs-purple-ink);font-weight:800}
-  .radio-practice ol summary{text-align:left}
-  .radio-practice li p{font-weight:800;background:var(--fs-purple-soft);color:var(--fs-purple-ink);border-radius:12px;padding:8px 10px;text-align:start}
-  .radio-word-list ul{list-style:none;padding:0;margin:0 0 6px}
-  .radio-word-list ul li{padding:5px 0}
-  .radio-word-list b{color:var(--fs-purple-ink);margin-inline-end:5px}
-  .radio-finish{width:100%}
+  .radio-tv-page{max-width:720px;margin-inline:auto}
+  .radio-tv{position:relative;padding:clamp(9px,2.7vw,16px);border:1px solid #d9ccfa;border-radius:clamp(18px,5vw,30px);background:linear-gradient(160deg,#f1eaff,#ddd0f8);box-shadow:0 5px 0 #c7b3ec,0 13px 22px -12px #7557b5;margin:0 0 20px}
+  .radio-tv-screen{position:relative;width:100%;box-sizing:border-box;aspect-ratio:16 / 9;min-height:200px;overflow:hidden;border:2px solid #a58bda;border-radius:clamp(12px,3vw,20px);background:#f5efff center/cover no-repeat}
+  .radio-tv-screen iframe{display:block;position:absolute;inset:0;width:100%;height:100%;border:0}
+  .radio-tv-trim{height:20px;display:flex;align-items:end;justify-content:center;gap:9px}
+  .radio-tv-trim span{width:35px;height:4px;border-radius:5px;background:#bca7e2}
+  .radio-tv-trim i{width:5px;height:5px;border-radius:50%;background:#a2601c}
+  .radio-tv-watch{width:100%;text-decoration:none}
+  .radio-tv-watch[hidden]{display:none}
+  .radio-tv-status{max-width:30rem;margin:12px auto 0;text-align:center;color:var(--ink-soft);font-size:14px;font-weight:700}
+  .radio-tv-status progress{display:block;width:100%;height:6px;accent-color:var(--fs-purple)}
+  .radio-tv-status p{margin:6px 0 0}
   :root{--fs-purple:#7C5CFC; --fs-purple-2:#5A3FD6; --fs-purple-ink:#5A3FD6; --fs-purple-soft:#EEE9FF; --fs-orange:#FFA53D; --fs-orange-ink:#A85A05; --fs-orange-soft:#FFF0DA; --fs-green:#85957A; --fs-cta-ink:#1A1410; --fs-sel:#FCFBFF;}
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--fs-purple-ink:#BDAEFF; --fs-purple-soft:color-mix(in srgb, #7C5CFC 26%, var(--bg-elevated)); --fs-orange-ink:#FFC27A; --fs-orange-soft:color-mix(in srgb, #FFA53D 20%, var(--bg-elevated)); --fs-sel:color-mix(in srgb, #7C5CFC 12%, var(--bg-elevated));} }
   :root[data-theme="dark"]{--fs-purple-ink:#BDAEFF; --fs-purple-soft:color-mix(in srgb, #7C5CFC 26%, var(--bg-elevated)); --fs-orange-ink:#FFC27A; --fs-orange-soft:color-mix(in srgb, #FFA53D 20%, var(--bg-elevated)); --fs-sel:color-mix(in srgb, #7C5CFC 12%, var(--bg-elevated));}
@@ -14504,30 +14500,191 @@ function radioTitle(m, showReplay){
   const title = L(m.title.en, m.title.tr, m.title.fa, m.title.es);
   if(!showReplay || !m.replay) return title;
   const revisit = m.replay === 1
-    ? L('Listen for words','Kelimeleri yakala','کلمه‌ها رو پیدا کن','Escucha las palabras')
-    : L('Say a line','Bir cümle söyle','یه جمله بگو','Di una frase');
+    ? L('Watch again','Tekrar izle','دوباره تماشا کن','Volver a ver')
+    : L('Another excerpt','Başka bir bölüm','یه بخش دیگه','Otro fragmento');
   return revisit + ' · ' + title;
 }
-function renderRadioPractice(m){
-  const prompt = m.replay === 1
-    ? L('Start at this moment. Can you catch a word from the list?', 'Bu bölümden başla. Listedeki kelimelerden birini duyabiliyor musun?', 'از این بخش شروع کن. یکی از کلمه‌های فهرست رو می‌شنوی؟', 'Empieza en este momento. ¿Oyes alguna palabra de la lista?')
-    : m.replay === 2
-      ? L('Listen to one line and pause. Say it back in your own voice.', 'Bir cümle dinle ve durdur. Cümleyi kendi sesinle tekrarla.', 'یه جمله گوش کن و مکث کن. بعد با صدای خودت تکرارش کن.', 'Escucha una frase y pausa el vídeo. Repítela con tu propia voz.')
-      : L('Listen, then say the missing word. Tap the line to check.', 'Dinle ve eksik kelimeyi söyle. Kontrol etmek için cümleye dokun.', 'گوش کن و کلمهٔ جاافتاده رو بگو. برای دیدن جواب روی جمله بزن.', 'Escucha y di la palabra que falta. Toca la frase para comprobarla.');
-  const links = '<div class="radio-links"><a href="https://www.youtube.com/watch?v=' + esc(m.videoId) + (m.startAt ? '&amp;t=' + m.startAt : '') + '" target="_blank" rel="noopener">' + L('Open on YouTube','YouTube’da aç','توی یوتیوب باز کن','Abrir en YouTube') + ' ↗</a>' +
-    '<a href="radio/' + esc(m.episode) + '.html" target="_blank" rel="noopener">' + L('Episode practice sheet','Bölümün alıştırma sayfası','برگهٔ تمرین قسمت','Ficha del episodio') + ' ↗</a></div>';
-  const wordList = m.vocab.map(v=>'<li><b dir="auto">' + esc(v.word) + '</b> <span dir="auto">' + esc(L(v.en, v.tr, v.fa, v.es)) + '</span></li>').join('');
-  const questions = m.vocab.map(v=>'<li><details><summary dir="ltr">' + esc(v.clue) + '</summary><p dir="auto">' + esc(v.answer) + '</p></details></li>').join('');
-  const done = isRoadmapNodeDone({type:'media', refId:m.id});
-  return links + '<section class="radio-practice" aria-labelledby="radio-practice-title"><h2 id="radio-practice-title">' + L('5 words in a minute','Bir dakikada 5 kelime','۵ کلمه در یک دقیقه','5 palabras en un minuto') + '</h2><p>' + prompt + '</p>' +
-    '<details class="radio-word-list"><summary>' + L('Word list','Kelime listesi','فهرست کلمه‌ها','Lista de palabras') + '</summary><ul>' + wordList + '</ul></details><ol>' + questions + '</ol></section>' +
-    '<button class="btn btn-primary radio-finish" data-action="radio-finish" data-id="' + esc(m.id) + '">' +
-    (done ? L('Back to roadmap','Yol haritasına dön','برگرد به نقشهٔ راه','Volver a mi ruta') : L('Finish practice','Alıştırmayı bitir','تمرین رو تموم کن','Terminar la práctica')) + '</button>';
+const RADIO_WATCH_SECONDS = 60;
+let radioWatchSession = null;
+let radioYouTubeApi = null;
+
+function radioWatchKey(m){ return stageKeyOf(state.profile) + ':' + m.id; }
+function radioSavedSeconds(m){
+  if(isRoadmapNodeDone({type:'media', refId:m.id})) return RADIO_WATCH_SECONDS;
+  const seconds = state.progress.radioWatchTime?.[radioWatchKey(m)];
+  return Number.isFinite(seconds) ? Math.max(0, Math.min(seconds, RADIO_WATCH_SECONDS - 1)) : 0;
 }
+function radioWatchLabel(done){
+  return done ? L('Roadmap activity complete','Yol haritası etkinliği tamamlandı','فعالیت نقشهٔ راه کامل شد','Actividad de la ruta completada')
+    : L('Watch for 1 minute here to complete the card.','Kartı tamamlamak için burada 1 dakika izle.','برای کامل کردن کارت، همین‌جا ۱ دقیقه تماشا کن.','Mira 1 minuto aquí para completar la tarjeta.');
+}
+function renderRadioTv(m){
+  const title = radioTitle(m, true);
+  const seconds = radioSavedSeconds(m);
+  const youtube = 'https://www.youtube.com/watch?v=' + m.videoId + (m.startAt ? '&t=' + m.startAt : '');
+  return `<div class="fade-in">
+    ${sectionHead(title, 'FEschool Radio · ' + m.levels.join('–'))}
+    <div class="screen radio-tv-page" style="padding-top:0;">
+      <div class="radio-tv">
+        <div class="radio-tv-screen" id="radio-tv-screen" style="background-image:url('https://i.ytimg.com/vi/${esc(m.videoId)}/hqdefault.jpg')"></div>
+        <div class="radio-tv-trim" aria-hidden="true"><span></span><i></i></div>
+      </div>
+      <a class="btn btn-primary radio-tv-watch" href="${esc(youtube)}" target="_blank" rel="noopener" data-action="radio-tv-watch" data-id="${esc(m.id)}">${L('Watch it','İzle','تماشا کن','Ver el vídeo')}</a>
+      <div class="radio-tv-status">
+        <progress id="radio-tv-progress" max="${RADIO_WATCH_SECONDS}" value="${seconds}" aria-label="${esc(L('Roadmap activity progress','Yol haritası etkinliğinin ilerleme durumu','پیشرفت فعالیت نقشهٔ راه','Progreso de la actividad'))}"></progress>
+        <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS)}</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+function loadRadioYouTube(){
+  if(window.YT && typeof window.YT.Player === 'function') return Promise.resolve(window.YT);
+  if(radioYouTubeApi) return radioYouTubeApi;
+  radioYouTubeApi = new Promise((resolve, reject)=>{
+    const script = document.createElement('script');
+    const previous = window.onYouTubeIframeAPIReady;
+    const ready = () => {
+      cleanup();
+      try{ if(typeof previous === 'function') previous(); }finally{ resolve(window.YT); }
+    };
+    const failed = () => {
+      cleanup();
+      script.remove();
+      reject(new Error('YouTube player API unavailable'));
+    };
+    const cleanup = () => {
+      clearTimeout(timeout);
+      if(window.onYouTubeIframeAPIReady === ready) window.onYouTubeIframeAPIReady = previous;
+    };
+    const timeout = setTimeout(failed, 20000);
+    window.onYouTubeIframeAPIReady = ready;
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.referrerPolicy = 'strict-origin-when-cross-origin';
+    script.onerror = failed;
+    document.head.appendChild(script);
+  }).catch(error=>{ radioYouTubeApi = null; throw error; });
+  return radioYouTubeApi;
+}
+
+function saveRadioWatch(run){
+  if(run.progress !== state.progress || run.seconds >= RADIO_WATCH_SECONDS) return;
+  const seconds = Math.floor(run.seconds);
+  if(seconds <= run.saved) return;
+  const times = state.progress.radioWatchTime || (state.progress.radioWatchTime = {});
+  times[run.key] = seconds;
+  run.saved = seconds;
+  save();
+}
+function stopRadioWatch(){
+  const run = radioWatchSession;
+  if(!run) return;
+  radioWatchSession = null;
+  clearInterval(run.timer);
+  clearTimeout(run.readyTimer);
+  saveRadioWatch(run);
+  try{ if(run.player) run.player.destroy(); }catch(e){}
+  run.frame.remove();
+  run.link.hidden = false;
+}
+function radioWatchUnavailable(run){
+  if(radioWatchSession !== run) return;
+  stopRadioWatch();
+  run.link.dataset.youtubeFallback = '1';
+  run.link.textContent = L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube');
+  run.status.textContent = L('The TV player is unavailable.','TV oynatıcısı şu anda kullanılamıyor.','پخش‌کنندهٔ تلویزیونی فعلاً در دسترس نیست.','El reproductor de TV no está disponible.');
+}
+function sampleRadioWatch(run){
+  if(radioWatchSession !== run || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
+  if(!run.frame.isConnected || run.progress !== state.progress || run.key !== radioWatchKey(run.media)){
+    stopRadioWatch();
+    return;
+  }
+  // Track only visible, advancing playback of the assigned upload. A large jump
+  // in the player position is a seek, and cannot substitute for elapsed watching.
+  let mediaTime, rate;
+  try{
+    if(document.hidden || run.player.getPlayerState() !== 1 ||
+      new URL(run.player.getVideoUrl()).searchParams.get('v') !== run.media.videoId){
+      run.sample = null;
+      return;
+    }
+    mediaTime = run.player.getCurrentTime();
+    rate = run.player.getPlaybackRate();
+  }catch(e){ run.sample = null; return; }
+  if(!Number.isFinite(mediaTime) || !Number.isFinite(rate) || rate <= 0){ run.sample = null; return; }
+  const now = performance.now(), previous = run.sample;
+  run.sample = {time:mediaTime, now};
+  if(!previous) return;
+  const elapsed = (now - previous.now) / 1000, advanced = mediaTime - previous.time;
+  if(elapsed <= 0 || elapsed > 2.5 || advanced <= 0 || advanced > elapsed * rate + 0.3) return;
+  run.seconds = Math.min(RADIO_WATCH_SECONDS, run.seconds + Math.min(advanced, elapsed));
+  run.bar.value = run.seconds;
+  if(run.seconds >= RADIO_WATCH_SECONDS){
+    clearInterval(run.timer);
+    if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[run.key];
+    markMediaWatched(run.media);
+    run.status.textContent = radioWatchLabel(true);
+  } else if(run.seconds >= run.saved + 10) saveRadioWatch(run);
+}
+function watchRadioInTv(link, event){
+  if(link.dataset.youtubeFallback || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const m = RADIO_LIBRARY.find(item=>item.id===link.dataset.id);
+  const screen = document.getElementById('radio-tv-screen');
+  if(!m || !screen) return;
+  event.preventDefault();
+  if(radioWatchSession) return;
+  const frame = document.createElement('iframe');
+  const url = new URL('https://www.youtube.com/embed/' + m.videoId);
+  url.search = new URLSearchParams({enablejsapi:'1', playsinline:'1', rel:'0'});
+  const rect = screen.getBoundingClientRect();
+  if(!document.hidden && rect.height > 0 && Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top) > rect.height / 2){
+    url.searchParams.set('autoplay','1');
+  }
+  if(/^https?:$/.test(location.protocol)) url.searchParams.set('origin', location.origin);
+  if(m.startAt) url.searchParams.set('start', String(m.startAt));
+  frame.title = radioTitle(m, false) + ' · YouTube';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  frame.allowFullscreen = true;
+  frame.src = url.href;
+  const seconds = radioSavedSeconds(m);
+  const run = {media:m, link, frame, seconds, saved:seconds, progress:state.progress, key:radioWatchKey(m),
+    bar:document.getElementById('radio-tv-progress'), status:document.getElementById('radio-tv-status')};
+  radioWatchSession = run;
+  screen.appendChild(frame);
+  link.hidden = true;
+  run.readyTimer = setTimeout(()=>radioWatchUnavailable(run), 25000);
+  loadRadioYouTube().then(YT=>{
+    if(radioWatchSession !== run) return;
+    run.player = new YT.Player(frame,{events:{
+      onReady(){
+        if(radioWatchSession !== run) return;
+        clearTimeout(run.readyTimer);
+        if(run.seconds < RADIO_WATCH_SECONDS) run.timer = setInterval(()=>sampleRadioWatch(run),1000);
+      },
+      onStateChange(){ run.sample = null; },
+      onPlaybackRateChange(){ run.sample = null; },
+      onError(){ radioWatchUnavailable(run); }
+    }});
+  }).catch(()=>radioWatchUnavailable(run));
+}
+document.addEventListener('visibilitychange', ()=>{
+  const run = radioWatchSession;
+  if(!run) return;
+  run.sample = null;
+  if(document.hidden){
+    try{ if(run.player?.getPlayerState() === 1) run.player.pauseVideo(); }catch(e){}
+    saveRadioWatch(run);
+  }
+});
+window.addEventListener('pagehide', stopRadioWatch);
 
 function renderMediaSession(id){
   const m = MEDIA_LIBRARY.find(x=>x.id===id);
   if(!m) return renderNotFound();
+  if(m.episode) return renderRadioTv(m);
   // Farin, 2026-10-17: a watch / listen card is the media and one "Enjoy" line - nothing else
   // (the Catch these sheet, discussion questions, New words and the Mark as watched button are
   // no longer rendered; their data stays in MEDIA_LIBRARY). Tapping play completes the node.
@@ -14551,11 +14708,11 @@ function renderMediaSession(id){
     ? L('Enjoy listening!','İyi dinlemeler!','از گوش دادن لذت ببر!','¡Disfruta escuchándolo!')
     : L('Enjoy watching!','İyi seyirler!','از تماشا لذت ببر!','¡Disfruta viéndolo!');
   return `<div class="fade-in">
-    ${sectionHead(title, m.episode ? 'FEschool Radio · ' + m.levels.join('–') : (m.goal && GOALS_META[m.goal] ? goalMetaLabel(m.goal)+' · ' : '')+(m.durationMin?m.durationMin+' '+L('min','dk','دقیقه','min'):''))}
+    ${sectionHead(title, (m.goal && GOALS_META[m.goal] ? goalMetaLabel(m.goal)+' · ' : '')+(m.durationMin?m.durationMin+' '+L('min','dk','دقیقه','min'):''))}
     <div class="screen" style="padding-top:0;">
       ${embed}
-      ${m.episode ? renderRadioPractice(m) : `${credit}
-      <div class="game-why media-enjoy" style="margin-top:16px; background:var(--cat-lis-soft); font-size:16px;">${farinImg('face-smile')}<div dir="auto">${enjoy}</div></div>`}
+      ${credit}
+      <div class="game-why media-enjoy" style="margin-top:16px; background:var(--cat-lis-soft); font-size:16px;">${farinImg('face-smile')}<div dir="auto">${enjoy}</div></div>
     </div>
   </div>`;
 }
@@ -14572,7 +14729,7 @@ function markMediaWatched(m){
   if(!mw.includes(m.id)){ mw.push(m.id); changed = true; }
   if(!rc[id]){
     rc[id] = true; changed = true;
-    const node = currentRoadmap().find(n=>roadmapNodeId(n)===id);
+    const node = !m.episode && currentRoadmap().find(n=>roadmapNodeId(n)===id);
     if(node){
       const fresh = awardSouvenirs({node});
       ui.mediaCeleb = {type:node.type, sv:fresh[0] || null};
@@ -14617,7 +14774,9 @@ function songSubLabel(s){ return L('Song','Şarkı','آهنگ','Canción') + ' �
 function songRoadmapNode(s){ return {type:'song', refId:s.id, goal:null, title:L('Song','Şarkı','آهنگ','Canción')+': '+s.title}; }
 // Farin 2026-10-22 ("the cards are all locked, I can't open, just give me the card open"): the song is an optional
 // bonus card. It is never the open step, never locked, and a page is complete without it.
-function rmRequired(n){ return n.type !== 'song'; }
+function isRadioNode(n){ return n.type==='media' && n.refId.startsWith('fe-radio-'); }
+// Radio records personal listening completion without making YouTube a gate for the rest of the roadmap.
+function rmRequired(n){ return n.type !== 'song' && !isRadioNode(n); }
 function songHeard(id){ const sh = state.progress && state.progress.songsHeard; return Array.isArray(sh) && sh.includes(id); }
 // Saved roadmaps (and goal-edit merges), Farin OngcvWIs 2026-10-22: every page gets its song once. Right after Writing
 // when nothing after Writing is done; otherwise right after the open step (the first unfinished node), or after the last
@@ -15063,8 +15222,8 @@ function updateRoadmapRadio(items, profile, saved){
   const retained = [], pending = [];
   items.forEach((n, i)=>{
     if(n.type!=='media') return;
-    const finished = done(n), currentRadio = saved && i===firstOpen && n.refId.startsWith('fe-radio-');
-    if(n.refId.startsWith('fe-radio-') && (finished || currentRadio)) retained.push(n);
+    const finished = done(n), currentRadio = saved && isRadioNode(n) && state.view==='media-session' && state.viewParams.id===n.refId;
+    if(isRadioNode(n) && (finished || currentRadio)) retained.push(n);
     if(!finished && !currentRadio) pending.push(i);
   });
   const picks = pickRoadmapRadio(profile, retained);
@@ -17579,9 +17738,10 @@ function ensureGolden(roadmap){
   if(!roadmap.length) return null;
   const pr = state.progress, key = roadmapLevelKey();
   const g = pr.roadmapGolden;
-  if(g && g.levelKey === key && roadmap.some(n=>roadmapNodeId(n) === g.nodeId)) return g;
+  if(g && g.levelKey === key && roadmap.some(n=>!isRadioNode(n) && roadmapNodeId(n) === g.nodeId)) return g;
   // Prefer a node that isn't done yet, so a save migrated mid-level still gets its rare find.
-  const all = roadmap.map((n,i)=>i);
+  const all = roadmap.map((n,i)=>i).filter(i=>!isRadioNode(roadmap[i]));
+  if(!all.length) return null;
   const open = all.filter(i=>!isRoadmapNodeDone(roadmap[i]));
   const pool = open.length ? open : all;
   const idx = pool[Math.floor(Math.random()*pool.length)];
@@ -17835,7 +17995,7 @@ function awardSouvenirs(ctx){
   const fresh = [];
   roadmap.forEach(node=>{
     const id = roadmapNodeId(node);
-    if(node.type === 'starter' || have.has(id) || !isRoadmapNodeDone(node)) return;   // no souvenirs for the Starter page
+    if(node.type === 'starter' || have.has(id) || isRadioNode(node) || !isRoadmapNodeDone(node)) return;   // no souvenirs for the Starter page
     const isCtx = id === ctxId;
     const c = souvenirContent(node, isCtx ? ctx : {});
     const sv = {nodeId:id, level:key, type:node.type, text:c.text, meaning:c.meaning, art:c.art, label:c.label,
@@ -18228,6 +18388,7 @@ function maybeCelebrate(){
 
 /* ============================= RENDER: SHELL ============================= */
 function render(){
+  stopRadioWatch();
   const root = document.getElementById('app');
   document.documentElement.dir = LANG==='fa' ? 'rtl' : 'ltr';
   document.documentElement.lang = LANG;   // DbRQXYiY: the page says which language its UI is in (browser translate is off: translate="no")
@@ -18249,7 +18410,8 @@ function render(){
   if(langSheet && langSheet.view !== state.view) langSheet = null;   // the header language sheet belongs to the screen it was opened on
   langSheetPaint();
   const noHomeButtonViews = bottomNavViews.concat(['diagnostic-intro','diagnostic-step','checkout-signup','onb-intro','welcome','roadmap-build','roadmap-report','msg-thread','msg-compose']);
-  if(!noHomeButtonViews.includes(state.view) && !(state.view === 'restore-code' && mbLinkPending())){
+  const radioTv = state.view==='media-session' && RADIO_LIBRARY.some(m=>m.id===state.viewParams.id);
+  if(!radioTv && !noHomeButtonViews.includes(state.view) && !(state.view === 'restore-code' && mbLinkPending())){
     root.insertAdjacentHTML('beforeend', `<div class="home-fab-wrap"><button class="home-fab" data-action="nav" data-view="dashboard" aria-label="${L('Home','Ana Sayfa','خانه', 'Inicio')}">${ICONS.home}</button></div>`);
   }
   if(state.view === 'story-detail'){
@@ -20572,6 +20734,10 @@ function renderRoadmapCard(p){
       action = 'start-game';
       dataAttrs = 'data-set-id="'+(item.setId||'')+'" data-kind="'+(item.gameKind||'')+'" data-ref-id="'+item.refId+'" data-goal="'+(item.goal||'')+'"';
       ariaLabel = L('Play','Oyna','بازی کن','Jugar');
+    } else if(isRadioNode(item)){
+      action = 'nav';
+      dataAttrs = 'data-view="media-session" data-id="'+esc(item.refId)+'"';
+      ariaLabel = L('Watch it','İzle','تماشا کن','Ver el vídeo');
     } else if(roadmapNodeAutoDone(item) !== true){
       action = 'toggle-roadmap-item';
       dataAttrs = 'data-id="'+roadmapNodeId(item)+'"';
@@ -36406,16 +36572,11 @@ const HANDLERS = {
     songUi.recenter = true; songUi.userScrollAt = 0; songPaint(true);
   },
   'song-retry'(el){ delete songData[el.dataset.id]; render(); },
-  'radio-finish'(el){
-    const m = RADIO_LIBRARY.find(x=>x.id===el.dataset.id);
-    if(!m) return;
-    markMediaWatched(m);
-    backToRoadmap();
-  },
+  'radio-tv-watch'(el, e){ watchRadioInTv(el, e); },
   'media-play'(el){
     const m = MEDIA_LIBRARY.find(x=>x.id===el.dataset.id);
-    if(!m) return;
-    if(!m.episode) markMediaWatched(m);
+    if(!m || m.episode) return;
+    markMediaWatched(m);
     const box = el.closest('.media-frame');
     if(box && m.videoId){
       box.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(m.videoId)}?autoplay=1&playsinline=1&rel=0${m.startAt ? "&amp;start=" + m.startAt : ""}" title="${esc(radioTitle(m, false))}" style="position:absolute; inset:0; width:100%; height:100%; border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
@@ -36441,6 +36602,7 @@ const HANDLERS = {
   },
   'toggle-roadmap-item'(el){
     const id = el.dataset.id;
+    if(id.startsWith('media:fe-radio-')) return;
     const rc = state.progress.roadmapChecked;
     rc[id] = !rc[id];
     // watched videos/podcasts are remembered past the stage reset of roadmapChecked,

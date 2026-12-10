@@ -3781,6 +3781,22 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
      crowded"): the Course Report look on the course page and the lesson page (.fs-scr), the IELTS skill tiles, numbered rows, the
      purple-soft goal box, the next-lesson strip and the selection rows (pattern 4, .fs-opt; also the onboarding goals). More room than
      the preview: sections 40px apart, short lines clamped. Light + dark. Byte-identical in the English and Spanish apps. */
+  .radio-links{display:flex;flex-wrap:wrap;gap:6px 20px;margin:8px 0 14px}
+  .radio-links a{min-height:40px;display:inline-flex;align-items:center;color:var(--fs-purple-ink);font-weight:800}
+  .radio-practice{background:var(--bg-elevated);border:1px solid var(--border);border-radius:24px;padding:clamp(14px,4vw,24px);margin:0 0 16px}
+  .radio-practice h2{font:600 23px/1.2 Fredoka,Nunito,sans-serif;margin:0 0 5px}
+  [dir="rtl"] .radio-practice h2{font-family:inherit}
+  .radio-practice p{margin:4px 0 8px}
+  .radio-practice ol{margin:0;padding-inline-start:23px}
+  .radio-practice ol li{border-bottom:1px solid var(--border)}
+  .radio-practice ol li:last-child{border:0}
+  .radio-practice summary{min-height:44px;padding-block:10px;cursor:pointer;color:var(--fs-purple-ink);font-weight:800}
+  .radio-practice ol summary{text-align:left}
+  .radio-practice li p{font-weight:800;background:var(--fs-purple-soft);color:var(--fs-purple-ink);border-radius:12px;padding:8px 10px;text-align:start}
+  .radio-word-list ul{list-style:none;padding:0;margin:0 0 6px}
+  .radio-word-list ul li{padding:5px 0}
+  .radio-word-list b{color:var(--fs-purple-ink);margin-inline-end:5px}
+  .radio-finish{width:100%}
   :root{--fs-purple:#7C5CFC; --fs-purple-2:#5A3FD6; --fs-purple-ink:#5A3FD6; --fs-purple-soft:#EEE9FF; --fs-orange:#FFA53D; --fs-orange-ink:#A85A05; --fs-orange-soft:#FFF0DA; --fs-green:#85957A; --fs-cta-ink:#1A1410; --fs-sel:#FCFBFF;}
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--fs-purple-ink:#BDAEFF; --fs-purple-soft:color-mix(in srgb, #7C5CFC 26%, var(--bg-elevated)); --fs-orange-ink:#FFC27A; --fs-orange-soft:color-mix(in srgb, #FFA53D 20%, var(--bg-elevated)); --fs-sel:color-mix(in srgb, #7C5CFC 12%, var(--bg-elevated));} }
   :root[data-theme="dark"]{--fs-purple-ink:#BDAEFF; --fs-purple-soft:color-mix(in srgb, #7C5CFC 26%, var(--bg-elevated)); --fs-orange-ink:#FFC27A; --fs-orange-soft:color-mix(in srgb, #FFA53D 20%, var(--bg-elevated)); --fs-sel:color-mix(in srgb, #7C5CFC 12%, var(--bg-elevated));}
@@ -13914,7 +13930,11 @@ function nodeTitle(it){
     else if(it.type==='story'){ const st = STORY_LIBRARY.find(x=>x.id===it.refId); if(st) tail = L(st.title.en, st.title.tr, st.title.fa, st.title.es); }
     else if(it.type==='dialogue'){ p = L('Dialogue','Diyalog','گفت‌وگو','Diálogo'); const dl = DIALOGUES.find(x=>x.id===it.refId); if(dl) tail = svText(dl.title); }
     else if(it.type==='song'){ const sg = songById(it.refId); if(sg) tail = sg.title; }
-    else if(it.type==='media'){ const m = MEDIA_LIBRARY.find(x=>x.id===it.refId); if(m) tail = L(m.title.en, m.title.tr, m.title.fa, m.title.es); }
+    else if(it.type==='media'){
+      const m = MEDIA_LIBRARY.find(x=>x.id===it.refId);
+      if(m?.episode) return radioTitle(m, true);
+      if(m) tail = radioTitle(m, false);
+    }
     else if(it.type==='writing' || it.type==='speaking'){ const dl = STUDIO_DIFFICULTY_LABEL[it.difficulty]; if(dl) tail = L(dl.en, dl.tr, dl.fa, dl.es); }
     else if(it.type==='box'){ tail = L('review','tekrar','مرور','repaso'); }
     else if(it.type==='review'){ tail = L('from your last page','önceki sayfandan','از صفحه‌ی قبلی‌ات','de tu página anterior'); }
@@ -14464,6 +14484,47 @@ function renderDialogue(id){
     </div>
   </div>`;
 }
+/* BEGIN FEschool Radio catalog */
+const FE_RADIO_EPISODES = [
+  {"slug":"biblioteca","videoId":"9Sn4pxDlrTA","minutes":9,"levels":["A2"],"topics":["technology"],"goals":["everyday","immigration"],"replay":[217,338],"title":["A Library Without Books?","Kitapsız Bir Kütüphane mi?","کتابخونهٔ بدون کتاب؟","¿Una biblioteca sin libros?"],"words":[["herramienta","tool","alet","ابزار","objeto que sirve para hacer un trabajo","Un martillo es una ___."],["prestar","lend","ödünç vermek","قرض دادن","dejar que alguien use algo tuyo por un tiempo","Puedo ___ mi paraguas a Ana si llueve."],["devolver","give something back","geri vermek","پس دادن","dar algo otra vez a quien te lo prestó","Tengo que ___ el taladro que me prestaste."],["reservar","book in advance","önceden ayırtmak","از قبل رزرو کردن","pedir algo por adelantado para una fecha","Voy a ___ la máquina hoy para usarla el viernes."],["disponible","available","müsait, mevcut","در دسترس","que se puede usar ahora","La máquina está ___: nadie la está usando."]]},
+  {"slug":"abejas","videoId":"wQmMso_g-8Y","minutes":10,"levels":["B1"],"topics":["nature","science"],"goals":["travel"],"replay":[109,430],"title":["Bees Dance to Give Directions","Arılar Dans Ederek Yol Tarifi Veriyor","زنبورها با رقص آدرس می‌دن","Las abejas dan direcciones bailando"],"words":[["colmena","hive","kovan","کندو","lugar donde vive una colonia de abejas","Las abejas vuelven a la ___."],["señal","signal","işaret","علامت","algo que comunica información","La luz roja es una ___ para parar."],["distancia","distance","mesafe","فاصله","espacio entre dos lugares","La ___ entre la colmena y las flores es de cien metros."],["orientarse","find your way","yönünü bulmak","مسیر رو پیدا کردن","saber dónde estás y hacia dónde ir","Un mapa ayuda a ___ en una ciudad nueva."],["precisión","accuracy","kesinlik","دقت","grado en que algo coincide con lo real","Una cifra exacta da más ___ que una aproximación."]]},
+];
+/* END FEschool Radio catalog */
+const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, 1, 2].map(pass => ({
+  id:'fe-radio-' + ep.slug + (pass ? '-replay-' + pass : ''),
+  episode:ep.slug, levels:ep.levels, topics:ep.topics, goals:ep.goals || [],
+  kind:'youtube', channel:'FEschool Radio', videoId:ep.videoId, durationMin:ep.minutes,
+  replay:pass, startAt:pass ? ep.replay[pass - 1] : 0,
+  title:{en:ep.title[0], tr:ep.title[1], fa:ep.title[2], es:ep.title[3]},
+  vocab:ep.words.map(([word, en, tr, fa, es, clue, answer])=>({word, en, tr, fa, es, clue, answer:answer || word}))
+})));
+MEDIA_LIBRARY.push(...RADIO_LIBRARY);
+
+function radioTitle(m, showReplay){
+  const title = L(m.title.en, m.title.tr, m.title.fa, m.title.es);
+  if(!showReplay || !m.replay) return title;
+  const revisit = m.replay === 1
+    ? L('Listen for words','Kelimeleri yakala','کلمه‌ها رو پیدا کن','Escucha las palabras')
+    : L('Say a line','Bir cümle söyle','یه جمله بگو','Di una frase');
+  return revisit + ' · ' + title;
+}
+function renderRadioPractice(m){
+  const prompt = m.replay === 1
+    ? L('Start at this moment. Can you catch a word from the list?', 'Bu bölümden başla. Listedeki kelimelerden birini duyabiliyor musun?', 'از این بخش شروع کن. یکی از کلمه‌های فهرست رو می‌شنوی؟', 'Empieza en este momento. ¿Oyes alguna palabra de la lista?')
+    : m.replay === 2
+      ? L('Listen to one line and pause. Say it back in your own voice.', 'Bir cümle dinle ve durdur. Cümleyi kendi sesinle tekrarla.', 'یه جمله گوش کن و مکث کن. بعد با صدای خودت تکرارش کن.', 'Escucha una frase y pausa el vídeo. Repítela con tu propia voz.')
+      : L('Listen, then say the missing word. Tap the line to check.', 'Dinle ve eksik kelimeyi söyle. Kontrol etmek için cümleye dokun.', 'گوش کن و کلمهٔ جاافتاده رو بگو. برای دیدن جواب روی جمله بزن.', 'Escucha y di la palabra que falta. Toca la frase para comprobarla.');
+  const links = '<div class="radio-links"><a href="https://www.youtube.com/watch?v=' + esc(m.videoId) + (m.startAt ? '&amp;t=' + m.startAt : '') + '" target="_blank" rel="noopener">' + L('Open on YouTube','YouTube’da aç','توی یوتیوب باز کن','Abrir en YouTube') + ' ↗</a>' +
+    '<a href="radio/' + esc(m.episode) + '.html" target="_blank" rel="noopener">' + L('Episode practice sheet','Bölümün alıştırma sayfası','برگهٔ تمرین قسمت','Ficha del episodio') + ' ↗</a></div>';
+  const wordList = m.vocab.map(v=>'<li><b dir="auto">' + esc(v.word) + '</b> <span dir="auto">' + esc(L(v.en, v.tr, v.fa, v.es)) + '</span></li>').join('');
+  const questions = m.vocab.map(v=>'<li><details><summary dir="ltr">' + esc(v.clue) + '</summary><p dir="auto">' + esc(v.answer) + '</p></details></li>').join('');
+  const done = isRoadmapNodeDone({type:'media', refId:m.id});
+  return links + '<section class="radio-practice" aria-labelledby="radio-practice-title"><h2 id="radio-practice-title">' + L('5 words in a minute','Bir dakikada 5 kelime','۵ کلمه در یک دقیقه','5 palabras en un minuto') + '</h2><p>' + prompt + '</p>' +
+    '<details class="radio-word-list"><summary>' + L('Word list','Kelime listesi','فهرست کلمه‌ها','Lista de palabras') + '</summary><ul>' + wordList + '</ul></details><ol>' + questions + '</ol></section>' +
+    '<button class="btn btn-primary radio-finish" data-action="radio-finish" data-id="' + esc(m.id) + '">' +
+    (done ? L('Back to roadmap','Yol haritasına dön','برگرد به نقشهٔ راه','Volver a mi ruta') : L('Finish practice','Alıştırmayı bitir','تمرین رو تموم کن','Terminar la práctica')) + '</button>';
+}
+
 function renderMediaSession(id){
   const m = MEDIA_LIBRARY.find(x=>x.id===id);
   if(!m) return renderNotFound();
@@ -14477,7 +14538,7 @@ function renderMediaSession(id){
   // poster first; the tap completes the node (markMediaWatched), then loads the player
   // with autoplay in the same box (HANDLERS['media-play']).
   const isPodcast = m.kind === 'podcast';
-  const title = L(m.title.en,m.title.tr,m.title.fa, m.title.es);
+  const title = radioTitle(m, true);
   const embed = m.videoId
     ? `<div class="media-frame" id="media-frame" style="position:relative; width:100%; padding-top:56.25%; border-radius:20px; overflow:hidden; background:#000;">
         <button type="button" class="media-poster" data-action="media-play" data-id="${esc(m.id)}" aria-label="${esc(L('Play','Oynat','پخش کن','Reproducir'))}: ${esc(title)}" style="position:absolute; inset:0; width:100%; height:100%; border:0; padding:0; margin:0; cursor:pointer; background:#000 url('https://i.ytimg.com/vi/${esc(m.videoId)}/hqdefault.jpg') center/cover no-repeat;">
@@ -14490,11 +14551,11 @@ function renderMediaSession(id){
     ? L('Enjoy listening!','İyi dinlemeler!','از گوش دادن لذت ببر!','¡Disfruta escuchándolo!')
     : L('Enjoy watching!','İyi seyirler!','از تماشا لذت ببر!','¡Disfruta viéndolo!');
   return `<div class="fade-in">
-    ${sectionHead(title, (m.goal && GOALS_META[m.goal] ? goalMetaLabel(m.goal)+' · ' : '')+(m.durationMin?m.durationMin+' '+L('min','dk','دقیقه','min'):''))}
+    ${sectionHead(title, m.episode ? 'FEschool Radio · ' + m.levels.join('–') : (m.goal && GOALS_META[m.goal] ? goalMetaLabel(m.goal)+' · ' : '')+(m.durationMin?m.durationMin+' '+L('min','dk','دقیقه','min'):''))}
     <div class="screen" style="padding-top:0;">
       ${embed}
-      ${credit}
-      <div class="game-why media-enjoy" style="margin-top:16px; background:var(--cat-lis-soft); font-size:16px;">${farinImg('face-smile')}<div dir="auto">${enjoy}</div></div>
+      ${m.episode ? renderRadioPractice(m) : `${credit}
+      <div class="game-why media-enjoy" style="margin-top:16px; background:var(--cat-lis-soft); font-size:16px;">${farinImg('face-smile')}<div dir="auto">${enjoy}</div></div>`}
     </div>
   </div>`;
 }
@@ -14967,64 +15028,84 @@ function mediaAnswerBodyHtml(m, i){
       <button class="btn btn-ghost" style="margin-top:6px;" data-action="media-answer-open" data-i="${i}">${L('Change my answer','Cevabımı değiştir','پاسخم را تغییر بده','Cambiar mi respuesta')}</button>`;
   return `<button class="btn btn-ghost" style="margin-top:6px;" data-action="media-answer-open" data-i="${i}">${L('Answer this one','Bunu cevapla','به این جواب بده','Responde a esta')}</button>`;
 }
-/* Roadmap "Watch or listen" node (2026-10-04, Trello 96gUMgAB; rule from
-   Claude/specs/media/README.md). One media node per stage, right after the story
-   node (stage midpoint if there is no story). Ranking inside the learner's level:
-   their goals (+100 for goal 1, -10 for each later goal), favourite topics (+20),
-   already watched (-1000). Stage 1 takes the top item; stage 2 takes the best item
-   other than stage 1's (a tie prefers the other kind: a podcast after a video and
-   the other way round), so the two stages never repeat. When the level has nothing,
-   it falls back one level down; otherwise there is no media node.
-   "Watched" = progress.mediaWatched (kept by toggle-roadmap-item; it survives the
-   roadmapChecked reset at a stage advance) plus any media node checked right now. */
 function mediaWatchedIds(){
   const pr = state.progress || {}, rc = pr.roadmapChecked || {};
   const s = new Set(Array.isArray(pr.mediaWatched) ? pr.mediaWatched : []);
   Object.keys(rc).forEach(k=>{ if(rc[k] && k.indexOf('media:') === 0) s.add(k.slice(6).split('#')[0]); });
   return s;
 }
-function pickRoadmapMedia(profile, stage){
-  if(!MEDIA_LIBRARY.length || !profile || !profile.level) return null;
-  const goals = profileGoalKeys(profile);
-  const topics = profile.topics || [];
+function pickRoadmapRadio(profile, completed){
+  const level = LEVELS.indexOf(profile.level);
+  const goals = profileGoalKeys(profile), topics = profile.topics || [];
   const watched = mediaWatchedIds();
-  const li = LEVELS.indexOf(profile.level);
-  const levels = [profile.level].concat(li > 0 ? [LEVELS[li-1]] : []);
-  const score = (m, useWatched) =>
-    (m.goal && goals.includes(m.goal) ? 100 - 10*goals.indexOf(m.goal) : 0)
-    + (m.topic && topics.includes(m.topic) ? 20 : 0)
-    - (useWatched && watched.has(m.id) ? 1000 : 0);
-  const pick = (exclude, useWatched, preferKind) => {
-    for(const lv of levels){
-      const pool = MEDIA_LIBRARY.filter(m=>m.level===lv && !exclude.includes(m.id));
-      if(!pool.length) continue;
-      const sc = pool.map(m=>score(m, useWatched));
-      const top = Math.max.apply(null, sc);
-      const ties = pool.filter((m,i)=>sc[i]===top);
-      return (preferKind && ties.find(m=>m.kind===preferKind)) || ties[0];
+  const fit = m => Math.min(...m.levels.map(lv=>{
+    const gap = LEVELS.indexOf(lv) - level;
+    return gap > 1 ? Infinity : Math.abs(gap) * 2 + (gap > 0 ? 1 : 0);
+  }));
+  const affinity = m => m.topics.filter(t=>topics.includes(t)).length * 3
+    + Math.max(0, ...m.goals.map(g=>goals.includes(g) ? goals.length - goals.indexOf(g) : 0));
+  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && Number.isFinite(fit(m)))
+    .sort((a,b)=>fit(a) - fit(b) || affinity(b) - affinity(a) || Number(watched.has(a.id)) - Number(watched.has(b.id)));
+  const doneIds = new Set(completed.map(n=>n.refId));
+  const heardHere = new Set(RADIO_LIBRARY.filter(m=>doneIds.has(m.id)).map(m=>m.episode));
+  const reviews = ranked.flatMap(m=>RADIO_LIBRARY.filter(r=>r.episode===m.episode && r.replay));
+  return ranked.filter(m=>!heardHere.has(m.episode)).concat(reviews)
+    .filter(m=>!doneIds.has(m.id)).slice(0, Math.max(0, 3 - completed.length));
+}
+
+// Reuse pending watch slots and space the remaining Radio cards in the work ahead.
+// Completed slots keep their IDs, including older watch cards with saved souvenirs.
+function updateRoadmapRadio(items, profile, saved){
+  if(!items.length || !RADIO_LIBRARY.length) return false;
+  const done = n => saved && isRoadmapNodeDone(n);
+  const firstOpen = items.findIndex(n=>rmRequired(n) && !done(n));
+  if(firstOpen < 0 || (saved && stageCheckRecord(stageKeyOf(profile)))) return false;
+  const completed = items.filter(n=>n.type==='media' && n.refId.startsWith('fe-radio-') && done(n));
+  const picks = pickRoadmapRadio(profile, completed);
+  if(!picks.length) return false;
+  const pending = [];
+  items.forEach((n, i)=>{ if(n.type==='media' && !done(n)) pending.push(i); });
+  if(pending.length===picks.length && pending.every((i, j)=>items[i].refId===picks[j].id)) return false;
+  const slots = pending.slice(0, picks.length);
+  const start = saved ? Math.max(firstOpen + 1, items.findLastIndex(done) + 1) : 1;
+  // Pick spaced positions independently of the course level and reuse the old watch
+  // position even when it is the open card. Near the end there may only be one gap.
+  while(slots.length < picks.length){
+    let at = start;
+    let best = -1;
+    for(let i = start; i <= items.length; i++){
+      const distance = Math.min(i - start + 1, items.length - i + 1, ...slots.map(s=>Math.abs(s - i)));
+      if(distance > best){ at = i; best = distance; }
     }
-    return null;
-  };
-  if(stage !== 2) return pick([], true, null);
-  // what stage 1 of this level offered (its watched mark ignored: by stage 2 it usually is)
-  const s1 = pick([], false, null);
-  return pick(s1 ? [s1.id] : [], true, s1 ? (s1.kind === 'podcast' ? 'youtube' : 'podcast') : null);
+    slots.push(Math.min(at, items.length));
+  }
+  slots.sort((a,b)=>a-b);
+  const byIndex = new Map();
+  const gold = saved && state.progress.roadmapGolden;
+  slots.forEach((i, j)=>{
+    const additions = byIndex.get(i) || [];
+    const m = picks[j];
+    const node = {type:'media', refId:m.id, goal:null, title:radioTitle(m, true)};
+    additions.push(node);
+    byIndex.set(i, additions);
+    if(gold && pending.includes(i) && gold.nodeId===roadmapNodeId(items[i])) gold.nodeId = roadmapNodeId(node);
+  });
+  const updated = [];
+  for(let i = 0; i <= items.length; i++){
+    updated.push(...(byIndex.get(i) || []));
+    if(i < items.length && !pending.includes(i)) updated.push(items[i]);
+  }
+  items.splice(0, items.length, ...updated);
+  if(saved){
+    items.forEach((n,i)=>{ n.n = i+1; });
+    if(gold && gold.nodeId){
+      const i = items.findIndex(n=>roadmapNodeId(n)===gold.nodeId);
+      if(i >= 0) gold.goldenIdx = i;
+    }
+  }
+  return true;
 }
-// The node's goal label is the item's goal only when it is one of the learner's
-// goals (a topic pick tagged with another goal would show a goal they never chose).
-function mediaRoadmapNode(profile, m, primaryGoal){
-  const goals = profileGoalKeys(profile);
-  return {type:'media', refId:m.id, goal:(m.goal && goals.includes(m.goal)) ? m.goal : (primaryGoal || goals[0] || null),
-    title:L('Watch or listen','İzle veya dinle','تماشا یا گوش‌کن','Mira o escucha')+': '+L(m.title.en, m.title.tr, m.title.fa, m.title.es)};
-}
-/* Saved roadmaps from before media nodes existed (and goal-edit merges): adds the
-   stage's media node right after the story node, but only where it can't disturb
-   anything. It is skipped when the roadmap already has a media node, when every
-   node is done (the learner is on "Go to the next level"), or when any node at or
-   after the insertion point is already done (the learner is past that point; the
-   next stage brings its own media node). Nothing is removed or re-keyed: node ids
-   are type:refId, so roadmapChecked, souvenirs and the golden node (matched by
-   nodeId; its goldenIdx is moved along) all stay attached to the same nodes. */
+
 // Grammar cards added to a stage after learners were already on it: a learner on that page whose stage check is not taken gets the
 // card once, at the end of the page (so before the check). Learners past the stage meet the form in later stories, dialogues and
 // writing models. One row per item: [stage, grammar id, level]. LXD level grammar
@@ -15066,21 +15147,8 @@ function ensureRoadmapLateGrammar(){
   return added;
 }
 function ensureRoadmapMedia(){
-  const rm = state.roadmap;
-  if(!rm || !rm.length || !state.profile || !state.profile.completedDiagnostic) return false;
-  if(rm.some(n=>n.type==='media')) return false;
-  if(rm.every(n=>isRoadmapNodeDone(n))) return false;
-  const pick = pickRoadmapMedia(state.profile, state.profile.levelStage===2 ? 2 : 1);
-  if(!pick) return false;
-  const si = rm.findIndex(n=>n.type==='story');
-  const sp = rm.findIndex(n=>n.type==='speaking');
-  const at = si >= 0 ? si+1 : (sp >= 0 ? sp+1 : Math.floor(rm.length/2));
-  if(rm.slice(at).some(n=>isRoadmapNodeDone(n))) return false;
-  rm.splice(at, 0, mediaRoadmapNode(state.profile, pick, si >= 0 ? rm[si].goal : null));
-  rm.forEach((n,i)=>{ n.n = i+1; });
-  const g = state.progress && state.progress.roadmapGolden;
-  if(g && g.nodeId){ const gi = rm.findIndex(n=>roadmapNodeId(n)===g.nodeId); if(gi > -1) g.goldenIdx = gi; }
-  return true;
+  return !!(state.roadmap?.length && state.profile?.completedDiagnostic &&
+    updateRoadmapRadio(state.roadmap, state.profile, true));
 }
 /* Teaching redesign phase 2, X4 stage themes (farin-lxd, Claude/specs/lxd-phase2-content/stage-themes.js).
    One theme per level-stage. A NEW roadmap takes the stage's five grammar items in its teaching order (the goal
@@ -15709,16 +15777,10 @@ function buildRoadmap(profile){
   const storyPick = plan ? stageStoryPick(plan, storyPoolAll, profile) : storyPoolAll.length
     ? (storySorted.find(s=>!(state.progress && state.progress.completedStories && state.progress.completedStories.includes(s.id))) || storySorted[0])
     : null;
-  // "Watch or listen" goes right after the story (see pickRoadmapMedia()).
-  const mediaPick = pickRoadmapMedia(profile, stage);
-  const pushMedia = () => {
-    if(mediaPick && !items.some(it=>it.type==='media')) items.push(mediaRoadmapNode(profile, mediaPick, primaryGoal));
-  };
   const pushStory = () => {
     if(!storyPick) return;
     items.push({type:'story', refId:storyPick.id, goal:primaryGoal,
       title:L('Story','Hikaye','داستان', 'Historia')+': '+L(storyPick.title.en, storyPick.title.tr, storyPick.title.fa, storyPick.title.es)});
-    pushMedia();
   };
   // Writing/speaking practice (Studio Lab self-practice rounds — distinct from the
   // live teacher 'session' type above). These aren't catalog content with a fixed
@@ -15932,14 +15994,6 @@ function buildRoadmap(profile){
   // the other "done" too. Tag repeats with an occurrence number (kept OFF refId,
   // which content lookups still need untouched) so roadmapNodeId() can tell them
   // apart while both still open the exact same underlying content.
-  // No story at this level: the media node sits at the stage midpoint, after the
-  // speaking practice (which lands mid-stage), away from both game slots.
-  if(mediaPick && !items.some(it=>it.type==='media')){
-    const sp = items.findIndex(it=>it.type==='speaking');
-    let mAt = sp >= 0 ? sp+1 : Math.floor(items.length/2);
-    if(items[mAt] && items[mAt].type === 'game' && items[mAt].pos === 1) mAt++;   // the position-1 game stays right after speaking
-    items.splice(mAt, 0, mediaRoadmapNode(profile, mediaPick, primaryGoal));
-  }
   /* LXD Review 5 READY-5 (Farin 24lgwXUw, 2026-10-28): the same content in the same format twice on one page goes; new content
      of the same type stays, and reviewing in a different way (box, games on taught sets, stage check, the driller warm-up)
      is untouched. A repeated vocab/slang set swaps to a set of the pool not yet on the page, else becomes a vocab game on
@@ -15979,6 +16033,7 @@ function buildRoadmap(profile){
       if(pl && pl.follow) sp.title = L('Speaking: follow-up','Konuşma: devam','صحبت: ادامه','Conversación: continuación') + ': ' + L(pl.tp.topic.en, pl.tp.topic.tr, pl.tp.topic.fa, pl.tp.topic.es);
     }
   }
+  updateRoadmapRadio(items, profile, false);
   roadmapAddBoxNodes(items, profile, 0);   // Vocab Box reviews (Farin 2026-10-18)
   // Mini Radio guard (spec v2 section 1): never next to another game card; swap with the next grammar or vocab node after it
   if(gamesV2On()){
@@ -17037,7 +17092,7 @@ function ensureRoadmap(){
     try{ state.roadmap = buildRoadmap(state.profile); }catch(e){}
   }
   if(starterOn()) return false;   // the Starter page gets no media / box / song / story / partner-game passes
-  // roadmaps saved before media nodes existed get theirs (see ensureRoadmapMedia)
+  // Refresh upcoming Radio recommendations on saved roadmaps.
   let mediaAdded = false;
   if(state.profile && state.profile.completedDiagnostic){ try{ mediaAdded = ensureRoadmapMedia(); }catch(e){} }
   if(state.profile && state.profile.completedDiagnostic){ try{ if(ensureRoadmapBox()) mediaAdded = true; }catch(e){} }
@@ -17090,7 +17145,7 @@ function mergeRoadmapForGoalChange(){
   let target;
   try{ target = buildRoadmap(state.profile); }catch(e){ return; }
   const keptIds = new Set(kept.map(roadmapNodeId));
-  // media: never appended at the end; ensureRoadmapMedia() puts it after the story
+  // Radio has its own spacing and keeps completed watch cards.
   const newNodes = target.filter(it=>!keptIds.has(roadmapNodeId(it)) && !(legacyGames && it.type==='game') && !(it.type==='game' && (it.fill || it.review)) && !story(it) && it.type!=='media' && it.type!=='box' && it.type!=='song' && !(it.type==='game' && it.gameKind==='radio' && !existing.some(n=>n.rot===4 || n.rot===5)));
   state.roadmap = kept.concat(newNodes).map((it,idx)=>Object.assign({}, it, {n:idx+1}));
   try{ ensureRoadmapMedia(); }catch(e){}
@@ -20450,9 +20505,6 @@ function renderRoadmapCard(p){
     // uses the real icon-controller.png (Farin's ask) but keeps the same
     // gold "review" color/border so it's still the most distinct node.
     game:{ic:ICONS.bolt, c:'review', label:L('GAME','OYUN','بازی', 'JUEGO')},
-    // Linked YouTube/podcast session type (Trello yEgfxsWL). Since 2026-10-04
-    // (96gUMgAB) buildRoadmap() adds one per stage, right after the story node,
-    // picked from MEDIA_LIBRARY by pickRoadmapMedia().
     // Song card (yCRJ6eDc): pink listening card with a CSS vinyl, credit on the face
     song:{ic:ICONS.play, c:'lis', label:L('Song','Şarkı','آهنگ','Canción')},
     media:{ic:ICONS.play, c:'story', label:L('Watch or listen','İzle veya dinle','تماشا یا گوش‌کن','Mira o escucha')},
@@ -20544,6 +20596,7 @@ function renderRoadmapCard(p){
     if(isReport) subtitleHtml = esc(rrPageName(displayLevel(p)) + ' · ' + L('Report','Karne','کارنامه','Informe'));
     else if(isSession) subtitleHtml = esc(L('Recommended — see prep, then message on WhatsApp',"Önerilir — önce hazırlığa bak, sonra WhatsApp'tan mesaj at",'پیشنهادی — اول آماده‌سازی را ببین، بعد در واتس‌اپ پیام بده','Recomendado — mira la preparación y luego escribe por WhatsApp'));
     else if(item.type === 'starter') subtitleHtml = esc(starterKindLabel(item));
+    else if(item.type==='media' && item.refId.startsWith('fe-radio-')) subtitleHtml = 'FEschool Radio';
     else if(item.goal && GOALS_META[item.goal]) subtitleHtml = esc(goalMetaLabel(item.goal)) + ' · ' + esc(m.label);
     else subtitleHtml = esc(item.type === 'song' && songById(item.refId) ? songSubLabel(songById(item.refId)) : m.label);
     const title = isReport ? reportTitle : nodeTitle(item);
@@ -36345,13 +36398,19 @@ const HANDLERS = {
     songUi.recenter = true; songUi.userScrollAt = 0; songPaint(true);
   },
   'song-retry'(el){ delete songData[el.dataset.id]; render(); },
+  'radio-finish'(el){
+    const m = RADIO_LIBRARY.find(x=>x.id===el.dataset.id);
+    if(!m) return;
+    markMediaWatched(m);
+    backToRoadmap();
+  },
   'media-play'(el){
     const m = MEDIA_LIBRARY.find(x=>x.id===el.dataset.id);
     if(!m) return;
-    markMediaWatched(m);
+    if(!m.episode) markMediaWatched(m);
     const box = el.closest('.media-frame');
     if(box && m.videoId){
-      box.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(m.videoId)}?autoplay=1&playsinline=1&rel=0" title="${esc(L(m.title.en,m.title.tr,m.title.fa, m.title.es))}" style="position:absolute; inset:0; width:100%; height:100%; border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+      box.innerHTML = `<iframe src="https://www.youtube.com/embed/${esc(m.videoId)}?autoplay=1&playsinline=1&rel=0${m.startAt ? "&amp;start=" + m.startAt : ""}" title="${esc(radioTitle(m, false))}" style="position:absolute; inset:0; width:100%; height:100%; border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
     }
   },
   // Locked roadmap step tapped (Farin 2026-10-18): one hint through the existing home bubble, 5 s,

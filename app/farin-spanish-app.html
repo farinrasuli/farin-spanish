@@ -14516,7 +14516,7 @@ function radioSavedSeconds(m){
 }
 function radioWatchLabel(done){
   return done ? L('Roadmap activity complete','Yol haritası etkinliği tamamlandı','فعالیت نقشهٔ راه کامل شد','Actividad de la ruta completada')
-    : L('Watch here for 3 minutes to complete the card. Time counts across visits.','Kartı tamamlamak için burada 3 dakika izle. İzleme süren kaydedilir.','برای کامل کردن کارت، همین‌جا ۳ دقیقه تماشا کن. زمان تماشات ذخیره می‌شه.','Mira 3 minutos aquí para completar la tarjeta. El tiempo se guarda entre visitas.');
+    : L('Watch here for 3 minutes or open the video on YouTube to complete the card.','Kartı tamamlamak için burada 3 dakika izle veya videoyu YouTube’da aç.','برای کامل کردن کارت، همین‌جا ۳ دقیقه تماشا کن یا ویدیو رو در یوتیوب باز کن.','Mira 3 minutos aquí o abre el vídeo en YouTube para completar la tarjeta.');
 }
 function renderRadioTv(m){
   const title = radioTitle(m, true);
@@ -14529,7 +14529,8 @@ function renderRadioTv(m){
         <div class="radio-tv-screen" id="radio-tv-screen" style="background-image:url('https://i.ytimg.com/vi/${esc(m.videoId)}/hqdefault.jpg')"></div>
         <div class="radio-tv-trim" aria-hidden="true"><span></span><i></i></div>
       </div>
-      <a class="btn btn-primary radio-tv-watch" href="${esc(youtube)}" target="_blank" rel="noopener" data-action="radio-tv-watch" data-id="${esc(m.id)}">${L('Watch it','İzle','تماشا کن','Ver el vídeo')}</a>
+      <button type="button" class="btn btn-primary radio-tv-watch" data-action="radio-tv-watch" data-id="${esc(m.id)}">${L('Watch here','Burada izle','همین‌جا تماشا کن','Ver aquí')}</button>
+      <a class="btn btn-ghost radio-tv-watch" style="margin-top:8px" href="${esc(youtube)}" target="_blank" rel="noopener" data-action="radio-tv-youtube" data-id="${esc(m.id)}">${L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube')}</a>
       <div class="radio-tv-status">
         <progress id="radio-tv-progress" max="${RADIO_WATCH_SECONDS}" value="${seconds}" aria-label="${esc(L('Roadmap activity progress','Yol haritası etkinliğinin ilerleme durumu','پیشرفت فعالیت نقشهٔ راه','Progreso de la actividad'))}"></progress>
         <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS)}</p>
@@ -14591,21 +14592,27 @@ function stopRadioWatch(){
 function radioWatchUnavailable(run){
   if(radioWatchSession !== run) return;
   stopRadioWatch();
-  run.link.dataset.youtubeFallback = '1';
-  run.link.textContent = L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube');
-  run.status.textContent = L('Playback here is unavailable. Watching on YouTube does not count toward this card.','Burada oynatma kullanılamıyor. YouTube’da izlemek bu karta sayılmaz.','پخش اینجا در دسترس نیست. تماشا در یوتیوب برای این کارت حساب نمی‌شه.','La reproducción aquí no está disponible. Ver el vídeo en YouTube no cuenta para esta tarjeta.');
-  const retry = document.createElement('button');
-  retry.type = 'button';
-  retry.className = 'btn btn-ghost';
-  retry.textContent = L('Retry here','Burada tekrar dene','دوباره اینجا امتحان کن','Reintentar aquí');
-  retry.addEventListener('click', event=>{
-    retry.remove();
-    delete run.link.dataset.youtubeFallback;
-    run.link.textContent = L('Watch it','İzle','تماشا کن','Ver el vídeo');
-    run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS);
-    watchRadioInTv(run.link, event);
-  });
-  run.link.after(retry);
+  run.link.textContent = L('Retry here','Burada tekrar dene','دوباره اینجا امتحان کن','Reintentar aquí');
+  run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true)
+    : L('Playback here is unavailable. Open the video on YouTube to complete this card.','Burada oynatma kullanılamıyor. Kartı tamamlamak için videoyu YouTube’da aç.','پخش اینجا در دسترس نیست. برای کامل کردن کارت، ویدیو رو در یوتیوب باز کن.','La reproducción aquí no está disponible. Abre el vídeo en YouTube para completar la tarjeta.');
+}
+function openRadioOnYouTube(link, event){
+  if(event.defaultPrevented) return;
+  const m = RADIO_LIBRARY.find(item=>item.id===link.dataset.id);
+  if(!m || !document.getElementById('radio-tv-screen')) return;
+  // A learner choosing YouTube completes the card, not a measured watch.
+  // Let the native link open directly, even when the embedded player failed.
+  const run = radioWatchSession;
+  if(run && run.progress === state.progress && run.key === radioWatchKey(m)){
+    run.seconds = RADIO_WATCH_SECONDS;
+    clearInterval(run.timer);
+  }
+  if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[radioWatchKey(m)];
+  markMediaWatched(m);
+  const bar = document.getElementById('radio-tv-progress');
+  const status = document.getElementById('radio-tv-status');
+  if(bar) bar.value = RADIO_WATCH_SECONDS;
+  if(status) status.textContent = radioWatchLabel(true);
 }
 function sampleRadioWatch(run){
   if(radioWatchSession !== run || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
@@ -14641,12 +14648,13 @@ function sampleRadioWatch(run){
   } else if(run.seconds >= run.saved + 10) saveRadioWatch(run);
 }
 function watchRadioInTv(link, event){
-  if(link.dataset.youtubeFallback || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const m = RADIO_LIBRARY.find(item=>item.id===link.dataset.id);
   const screen = document.getElementById('radio-tv-screen');
   if(!m || !screen) return;
   event.preventDefault();
   if(radioWatchSession) return;
+  const status = document.getElementById('radio-tv-status');
+  if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS);
   const frame = document.createElement('iframe');
   const url = new URL('https://www.youtube.com/embed/' + m.videoId);
   url.search = new URLSearchParams({enablejsapi:'1', playsinline:'1', rel:'0'});
@@ -36632,6 +36640,7 @@ const HANDLERS = {
   },
   'song-retry'(el){ delete songData[el.dataset.id]; render(); },
   'radio-tv-watch'(el, e){ watchRadioInTv(el, e); },
+  'radio-tv-youtube'(el, e){ openRadioOnYouTube(el, e); },
   'media-play'(el){
     const m = MEDIA_LIBRARY.find(x=>x.id===el.dataset.id);
     if(!m || m.episode) return;

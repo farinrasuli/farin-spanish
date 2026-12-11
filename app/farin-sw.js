@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v115';   // Radio YouTube completion fallback
+const CACHE = 'farin-spanish-v116';   // Keep Radio playback available during watch-timer connection failures
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files

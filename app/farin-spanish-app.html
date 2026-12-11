@@ -14589,12 +14589,21 @@ function stopRadioWatch(){
   run.frame.remove();
   run.link.hidden = false;
 }
-function radioWatchUnavailable(run){
+function radioWatchUnavailable(run, timerOnly){
   if(radioWatchSession !== run) return;
-  stopRadioWatch();
-  run.link.textContent = L('Retry here','Burada tekrar dene','دوباره اینجا امتحان کن','Reintentar aquí');
+  if(timerOnly && run.playerReady) return;
+  // A slow or blocked IFrame API is not proof the video failed. Leave the
+  // official player visible so its own Play button and errors stay usable.
+  run.playerIssue = timerOnly ? 'timer' : 'playback';
+  clearTimeout(run.readyTimer);
+  clearInterval(run.timer);
+  run.sample = null;
+  run.link.hidden = false;
+  run.link.textContent = L('Retry player','Oynatıcıyı yeniden dene','پخش‌کننده رو دوباره امتحان کن','Reintentar el reproductor');
   run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true)
-    : L('Playback here is unavailable. Open the video on YouTube to complete this card.','Burada oynatma kullanılamıyor. Kartı tamamlamak için videoyu YouTube’da aç.','پخش اینجا در دسترس نیست. برای کامل کردن کارت، ویدیو رو در یوتیوب باز کن.','La reproducción aquí no está disponible. Abre el vídeo en YouTube para completar la tarjeta.');
+    : timerOnly
+      ? L('Try Play on the video. If the timer stays still, open the video on YouTube to complete the card.','Videonun oynatma düğmesine bas. Sayaç ilerlemezse kartı tamamlamak için videoyu YouTube’da aç.','دکمهٔ پخش روی ویدیو رو بزن. اگه زمان جلو نرفت، برای کامل کردن کارت ویدیو رو در یوتیوب باز کن.','Pulsa reproducir en el vídeo. Si el contador no avanza, abre el vídeo en YouTube para completar la tarjeta.')
+      : L('The YouTube player reported an error. Retry here or open the video on YouTube.','YouTube oynatıcısı hata verdi. Burada yeniden dene veya videoyu YouTube’da aç.','پخش‌کنندهٔ یوتیوب خطا داد. دوباره همین‌جا امتحان کن یا ویدیو رو در یوتیوب باز کن.','El reproductor de YouTube dio un error. Reintenta aquí o abre el vídeo en YouTube.');
 }
 function openRadioOnYouTube(link, event){
   if(event.defaultPrevented) return;
@@ -14615,7 +14624,7 @@ function openRadioOnYouTube(link, event){
   if(status) status.textContent = radioWatchLabel(true);
 }
 function sampleRadioWatch(run){
-  if(radioWatchSession !== run || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
+  if(radioWatchSession !== run || run.playerIssue || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
   if(!run.frame.isConnected || run.progress !== state.progress || run.key !== radioWatchKey(run.media)){
     stopRadioWatch();
     return;
@@ -14652,7 +14661,11 @@ function watchRadioInTv(link, event){
   const screen = document.getElementById('radio-tv-screen');
   if(!m || !screen) return;
   event.preventDefault();
-  if(radioWatchSession) return;
+  if(radioWatchSession){
+    if(!radioWatchSession.playerIssue) return;
+    stopRadioWatch();
+  }
+  link.textContent = L('Watch here','Burada izle','همین‌جا تماشا کن','Ver aquí');
   const status = document.getElementById('radio-tv-status');
   if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS);
   const frame = document.createElement('iframe');
@@ -14677,18 +14690,23 @@ function watchRadioInTv(link, event){
   radioWatchSession = run;
   screen.appendChild(frame);
   link.hidden = true;
-  run.readyTimer = setTimeout(()=>radioWatchUnavailable(run), 25000);
+  run.readyTimer = setTimeout(()=>radioWatchUnavailable(run, true), 25000);
   loadRadioYouTube().then(YT=>{
     if(radioWatchSession !== run) return;
     run.player = new YT.Player(frame,{events:{
       onReady(){
-        if(radioWatchSession !== run) return;
+        if(radioWatchSession !== run || run.playerIssue === 'playback') return;
         clearTimeout(run.readyTimer);
+        if(run.playerReady) return;
+        run.playerReady = true;
+        run.playerIssue = null;
+        run.link.hidden = true;
+        run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS);
         if(run.seconds < RADIO_WATCH_SECONDS) run.timer = setInterval(()=>sampleRadioWatch(run),1000);
       },
       onStateChange(event){
         run.sample = null;
-        if(radioWatchSession !== run || event.data !== 0 || run.seconds >= RADIO_WATCH_SECONDS) return;
+        if(radioWatchSession !== run || run.playerIssue || event.data !== 0 || run.seconds >= RADIO_WATCH_SECONDS) return;
         // A replay can start near the end. YouTube's replay control or the
         // next visit starts at zero while keeping already earned watch time.
         saveRadioWatch(run);
@@ -14697,9 +14715,13 @@ function watchRadioInTv(link, event){
         run.status.textContent = L('Press play to finish your 3 minutes.','3 dakikayı tamamlamak için oynat.','برای کامل شدن ۳ دقیقه، دوباره پخش کن.','Pulsa reproducir para completar los 3 minutos.');
       },
       onPlaybackRateChange(){ run.sample = null; },
-      onError(){ radioWatchUnavailable(run); }
+      onAutoplayBlocked(){
+        if(radioWatchSession !== run || run.playerIssue || run.seconds >= RADIO_WATCH_SECONDS) return;
+        run.status.textContent = L('Tap Play on the video to begin.','Başlamak için videodaki oynatma düğmesine dokun.','برای شروع، دکمهٔ پخش روی ویدیو رو بزن.','Pulsa reproducir en el vídeo para empezar.');
+      },
+      onError(){ radioWatchUnavailable(run, false); }
     }});
-  }).catch(()=>radioWatchUnavailable(run));
+  }).catch(()=>radioWatchUnavailable(run, true));
 }
 document.addEventListener('visibilitychange', ()=>{
   const run = radioWatchSession;

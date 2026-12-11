@@ -23048,6 +23048,7 @@ function studioMicFail(vp, kind){
   if(kind !== 'quiet') vp.speakShadow = true;
 }
 function studioMicNoteText(kind, shadow){
+  if(kind === 'timeout') return L('The recorder didn’t respond in time. You can continue without it.','Kayıt zamanında yanıt vermedi. Mikrofon olmadan devam edebilirsin.','ضبط به‌موقع جواب نداد. می‌تونی بدون میکروفون ادامه بدی.','La grabadora no respondió a tiempo. Puedes seguir sin el micrófono.');
   if(kind === 'busy') return L('Writing down what you said…','Söylediğini yazıyorum…','دارم چیزی را که گفتی می‌نویسم…','Escribiendo lo que has dicho…');   // the cloud ear (2026-12-03)
   if(kind === 'blocked') return L('The microphone is blocked for this app. To use it, allow the microphone in your browser or phone settings. For now, say it out loud.','Bu uygulama için mikrofon engelli. Kullanmak için tarayıcının ya da telefonunun ayarlarından mikrofona izin ver. Şimdilik yüksek sesle söyle.','میکروفون برای این برنامه بسته است. برای استفاده، در تنظیمات مرورگر یا گوشی‌ات به میکروفون اجازه بده. فعلاً بلند بگو.','El micrófono está bloqueado para esta app. Para usarlo, permite el micrófono en los ajustes del navegador o del móvil. Por ahora, dilo en voz alta.');
   if(kind === 'nomic') return L('No microphone was found, so say it out loud.','Mikrofon bulunamadı, o yüzden yüksek sesle söyle.','میکروفونی پیدا نشد، پس بلند بگو.','No se ha encontrado ningún micrófono, así que dilo en voz alta.');
@@ -31533,11 +31534,22 @@ function cloudEarMark(){ try{ sessionStorage.setItem('farinEarCloud', '1'); }cat
 function cloudEar(o){
   if(!cloudEarCan()) return null;
   if(cloudEarLive) cloudEarLive.cancel();
-  let stream = null, rec = null, ac = null, raf = 0, tm = 0, fin = false, cancelled = false, voice = false, quiet = 0;
+  let stream = null, rec = null, ac = null, raf = 0, tm = 0, permissionTimer = 0, stopTimer = 0;
+  let activeRequest = null, fin = false, settled = false, reported = false, cancelled = false, voice = false, quiet = 0;
   const parts = [], types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
   const mime = types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }) || '';
-  const report = (text, why)=>{ if(cancelled) return; try{ o.done(text, why); }catch(e){} };
-  const release = ()=>{ clearTimeout(tm); cancelAnimationFrame(raf); if(stream) stream.getTracks().forEach(t=>t.stop()); try{ if(ac) ac.close(); }catch(e){} if(cloudEarLive === ctl) cloudEarLive = null; };
+  const stopTracks = s=>{ if(s) s.getTracks().forEach(t=>{ try{ t.stop(); }catch(e){} }); };
+  const report = (text, why)=>{
+    if(cancelled || reported) return;
+    reported = true;
+    if(cloudEarLive === ctl) cloudEarLive = null;
+    try{ o.done(text, why); }catch(e){}
+  };
+  const release = ()=>{
+    clearTimeout(tm); clearTimeout(permissionTimer); clearTimeout(stopTimer); cancelAnimationFrame(raf);
+    const s = stream; stream = null; stopTracks(s);
+    const audio = ac; ac = null; try{ if(audio) audio.close(); }catch(e){}
+  };
   const send = blob=>{
     if(cancelled) return;
     if(!blob || blob.size < 1500){ report('', 'empty'); return; }
@@ -31548,27 +31560,51 @@ function cloudEar(o){
       if(cancelled) return;
       if(k >= order.length){ report('', 'network'); return; }
       const road = order[k], ab = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(()=>{ if(ab) ab.abort(); }, 12000);
+      activeRequest = ab;
       fetch(CLOUD_EAR_URLS[road] + '?lang=' + (o.lang === 'es' ? 'es' : 'en'), {method:'POST', headers:{'Content-Type':blob.type || 'audio/webm'}, body:blob, signal:ab ? ab.signal : undefined})
         .then(r=>r.ok ? r.json() : Promise.reject(new Error('stt ' + r.status)))
-        .then(j=>{ clearTimeout(to); cloudEarRoad = road; const t = String((j && j.text) || '').replace(/\s+/g, ' ').trim(); report(t, t ? 'ok' : 'empty'); })
-        .catch(()=>{ clearTimeout(to); tryRoad(k + 1); });
+        .then(j=>{ clearTimeout(to); activeRequest = null; if(cancelled) return; cloudEarRoad = road; const t = String((j && j.text) || '').replace(/\s+/g, ' ').trim(); report(t, t ? 'ok' : 'empty'); })
+        .catch(()=>{ clearTimeout(to); activeRequest = null; tryRoad(k + 1); });
     };
     tryRoad(0);
   };
-  const finish = keep=>{
-    if(fin) return; fin = true;
-    if(!keep) cancelled = true;
-    const type = ((rec && rec.mimeType) || mime || 'audio/webm').split(';')[0];
-    if(rec && rec.state !== 'inactive'){ rec.onstop = ()=>{ release(); send(new Blob(parts, {type})); }; try{ rec.stop(); }catch(e){ release(); send(new Blob(parts, {type})); } }
-    else { release(); if(rec) send(new Blob(parts, {type})); }
+  // Cancellation must release capture even if the browser never emits "stop".
+  const settle = why=>{
+    if(settled) return; settled = true;
+    const recorder = rec;
+    if(recorder) recorder.onstop = recorder.ondataavailable = null;
+    release();
+    if(why === 'cancel') return;
+    if(why){ report('', why); return; }
+    const type = ((recorder && recorder.mimeType) || mime || 'audio/webm').split(';')[0];
+    send(new Blob(parts, {type}));
   };
-  const ctl = {stop:()=>finish(true), cancel:()=>{ cancelled = true; finish(false); }};
+  const finish = ()=>{
+    if(fin) return; fin = true;
+    clearTimeout(tm); clearTimeout(permissionTimer); cancelAnimationFrame(raf);
+    if(!rec){ settle('timeout'); return; }
+    if(rec.state === 'inactive'){ settle('timeout'); return; }
+    rec.onstop = ()=>settle('');
+    stopTimer = setTimeout(()=>settle('timeout'), 1500);
+    try{ rec.stop(); }catch(e){ settle('timeout'); }
+  };
+  const ctl = {stop:finish, cancel:()=>{
+    if(cancelled || reported) return;
+    cancelled = true; fin = true;
+    if(activeRequest) activeRequest.abort();
+    const recorder = rec;
+    settle('cancel');
+    if(recorder && recorder.state !== 'inactive') try{ recorder.stop(); }catch(e){}
+    if(cloudEarLive === ctl) cloudEarLive = null;
+  }};
   cloudEarLive = ctl;
+  permissionTimer = setTimeout(()=>{ if(!fin){ fin = true; settle('timeout'); } }, 15000);
   navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{
-    if(fin){ s.getTracks().forEach(t=>t.stop()); return; }
+    clearTimeout(permissionTimer);
+    if(fin){ stopTracks(s); return; }
     stream = s;
-    try{ rec = new MediaRecorder(s, mime ? {mimeType:mime} : undefined); }catch(err){ fin = true; release(); report('', 'start'); return; }
-    rec.ondataavailable = e=>{ if(e.data && e.data.size) parts.push(e.data); };
+    try{ rec = new MediaRecorder(s, mime ? {mimeType:mime} : undefined); }catch(err){ fin = true; settle('start'); return; }
+    rec.ondataavailable = e=>{ if(!settled && e.data && e.data.size) parts.push(e.data); };
     rec.start(250);
     if(o.onStart) try{ o.onStart(); }catch(e){}
     // the end of a sentence: a simple level meter, ~1.3 s of quiet after the voice started
@@ -31580,13 +31616,13 @@ function cloudEar(o){
         if(fin) return;
         an.getByteTimeDomainData(d); let sum = 0; for(let i = 0; i < d.length; i++){ const v = (d[i] - 128) / 128; sum += v * v; }
         const lvl = Math.sqrt(sum / d.length), now = Date.now();
-        if(lvl > 0.035){ voice = true; quiet = 0; } else if(voice){ if(!quiet) quiet = now; else if(now - quiet > (o.quietMs || 1300)){ finish(true); return; } }
+        if(lvl > 0.035){ voice = true; quiet = 0; } else if(voice){ if(!quiet) quiet = now; else if(now - quiet > (o.quietMs || 1300)){ finish(); return; } }
         raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
     }catch(e){}
-    tm = setTimeout(()=>finish(true), o.maxMs || 12000);
-  }).catch(err=>{ fin = true; release(); const n = err && err.name; report('', n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked' : (n === 'NotFoundError' || n === 'OverconstrainedError') ? 'nomic' : 'start'); });
+    tm = setTimeout(finish, o.maxMs || 12000);
+  }).catch(err=>{ if(fin) return; fin = true; const n = err && err.name; settle(n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked' : (n === 'NotFoundError' || n === 'OverconstrainedError') ? 'nomic' : 'start'); });
   return ctl;
 }
 window.farinCloudEar = (o)=>cloudEar(Object.assign({lang:TTS_LANG.slice(0, 2)}, o || {}));   // Open House's micListen (games/cozy-chores/engine.js)

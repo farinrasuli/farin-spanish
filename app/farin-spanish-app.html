@@ -14516,7 +14516,7 @@ function radioSavedSeconds(m){
 }
 function radioWatchLabel(done){
   return done ? L('Roadmap activity complete','Yol haritası etkinliği tamamlandı','فعالیت نقشهٔ راه کامل شد','Actividad de la ruta completada')
-    : L('Watch here for 3 minutes or open the video on YouTube to complete the card.','Kartı tamamlamak için burada 3 dakika izle veya videoyu YouTube’da aç.','برای کامل کردن کارت، همین‌جا ۳ دقیقه تماشا کن یا ویدیو رو در یوتیوب باز کن.','Mira 3 minutos aquí o abre el vídeo en YouTube para completar la tarjeta.');
+    : L('Ready to watch','İzlemeye hazır','آمادهٔ تماشا','Listo para ver');
 }
 function renderRadioTv(m){
   const title = radioTitle(m, true);
@@ -14532,7 +14532,7 @@ function renderRadioTv(m){
       <button type="button" class="btn btn-primary radio-tv-watch" data-action="radio-tv-watch" data-id="${esc(m.id)}">${L('Watch here','Burada izle','همین‌جا تماشا کن','Ver aquí')}</button>
       <a class="btn btn-ghost radio-tv-watch" style="margin-top:8px" href="${esc(youtube)}" target="_blank" rel="noopener" data-action="radio-tv-youtube" data-id="${esc(m.id)}">${L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube')}</a>
       <div class="radio-tv-status">
-        <progress id="radio-tv-progress" max="${RADIO_WATCH_SECONDS}" value="${seconds}" aria-label="${esc(L('Roadmap activity progress','Yol haritası etkinliğinin ilerleme durumu','پیشرفت فعالیت نقشهٔ راه','Progreso de la actividad'))}"></progress>
+
         <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS)}</p>
       </div>
     </div>
@@ -14602,7 +14602,7 @@ function radioWatchUnavailable(run, timerOnly){
   run.link.textContent = L('Retry player','Oynatıcıyı yeniden dene','پخش‌کننده رو دوباره امتحان کن','Reintentar el reproductor');
   run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true)
     : timerOnly
-      ? L('Try Play on the video. If the timer stays still, open the video on YouTube to complete the card.','Videonun oynatma düğmesine bas. Sayaç ilerlemezse kartı tamamlamak için videoyu YouTube’da aç.','دکمهٔ پخش روی ویدیو رو بزن. اگه زمان جلو نرفت، برای کامل کردن کارت ویدیو رو در یوتیوب باز کن.','Pulsa reproducir en el vídeo. Si el contador no avanza, abre el vídeo en YouTube para completar la tarjeta.')
+      ? L('Tap Play on the video, or watch on YouTube.','Videonun oynatma düğmesine dokun veya YouTube’da izle.','دکمهٔ پخش روی ویدیو رو بزن یا توی یوتیوب تماشا کن.','Pulsa reproducir en el vídeo o míralo en YouTube.')
       : L('The YouTube player reported an error. Retry here or open the video on YouTube.','YouTube oynatıcısı hata verdi. Burada yeniden dene veya videoyu YouTube’da aç.','پخش‌کنندهٔ یوتیوب خطا داد. دوباره همین‌جا امتحان کن یا ویدیو رو در یوتیوب باز کن.','El reproductor de YouTube dio un error. Reintenta aquí o abre el vídeo en YouTube.');
 }
 function openRadioOnYouTube(link, event){
@@ -14618,9 +14618,7 @@ function openRadioOnYouTube(link, event){
   }
   if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[radioWatchKey(m)];
   markMediaWatched(m);
-  const bar = document.getElementById('radio-tv-progress');
   const status = document.getElementById('radio-tv-status');
-  if(bar) bar.value = RADIO_WATCH_SECONDS;
   if(status) status.textContent = radioWatchLabel(true);
 }
 function sampleRadioWatch(run){
@@ -14648,7 +14646,6 @@ function sampleRadioWatch(run){
   const elapsed = (now - previous.now) / 1000, advanced = mediaTime - previous.time;
   if(elapsed <= 0 || elapsed > 2.5 || advanced <= 0 || advanced > elapsed * rate + 0.3) return;
   run.seconds = Math.min(RADIO_WATCH_SECONDS, run.seconds + Math.min(advanced, elapsed));
-  run.bar.value = run.seconds;
   if(run.seconds >= RADIO_WATCH_SECONDS){
     clearInterval(run.timer);
     if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[run.key];
@@ -14686,7 +14683,7 @@ function watchRadioInTv(link, event){
   frame.src = url.href;
   const seconds = radioSavedSeconds(m);
   const run = {media:m, link, frame, seconds, saved:seconds, progress:state.progress, key:radioWatchKey(m),
-    bar:document.getElementById('radio-tv-progress'), status:document.getElementById('radio-tv-status')};
+    status:document.getElementById('radio-tv-status')};
   radioWatchSession = run;
   screen.appendChild(frame);
   link.hidden = true;
@@ -14712,7 +14709,7 @@ function watchRadioInTv(link, event){
         saveRadioWatch(run);
         if(run.seconds > 0) run.player.seekTo(0, true);
         run.player.pauseVideo();
-        run.status.textContent = L('Press play to finish your 3 minutes.','3 dakikayı tamamlamak için oynat.','برای کامل شدن ۳ دقیقه، دوباره پخش کن.','Pulsa reproducir para completar los 3 minutos.');
+        run.status.textContent = L('Tap Play to watch again.','Tekrar izlemek için oynatma düğmesine dokun.','برای تماشای دوباره دکمهٔ پخش رو بزن.','Pulsa reproducir para volver a verlo.');
       },
       onPlaybackRateChange(){ run.sample = null; },
       onAutoplayBlocked(){

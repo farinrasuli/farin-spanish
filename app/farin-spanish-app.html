@@ -11543,6 +11543,11 @@ const SRC_KEY = 'feschool.src.v1';
 const SRC_REF_KEY = 'feschool.srcRef';
 const SRC_SINCE = Date.UTC(2026, 10, 30, 21, 0);   // 1 Dec 2026 00:00 Turkey time: sources are recorded from then
 const SRC_TWA = 'io.github.farinrasuli';           // the Android (Play) app: android-app://io.github.farinrasuli.twa
+const SRC_ENTRY = new Map([
+  ['google-organic', 'Google Search (organic)'], ['other-organic', 'Other organic search'],
+  ['paid', 'Paid campaign'], ['instagram', 'Instagram'], ['other-social', 'Other social'],
+  ['other-referral', 'Other referral or campaign']
+]);
 if(!ICONS.instagram) ICONS.instagram = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1.1" fill="currentColor" stroke="none"/></svg>';
 if(!ICONS.linkedin) ICONS.linkedin = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.6a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6zM3.1 9.7h3.8v10.9H3.1zM9.4 9.7H13v1.5h.05c.5-.95 1.75-1.95 3.6-1.95 3.85 0 4.55 2.5 4.55 5.8v5.55h-3.8v-4.9c0-1.15-.02-2.65-1.6-2.65-1.62 0-1.86 1.25-1.86 2.55v5H9.4z"/></svg>';
 if(!ICONS.store) ICONS.store = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.8v16.4L19.6 12z"/><path d="M5.5 3.8l9.3 9.4M5.5 20.2l9.3-9.4"/></svg>';
@@ -11557,6 +11562,7 @@ function srcNow(){
     const q = new URLSearchParams(location.search), utm = {}, keep = new URLSearchParams();
     ['source', 'medium', 'campaign', 'content', 'term'].forEach(k=>{ const v = q.get('utm_' + k); if(v) utm[k] = srcClip(v); });
     if(Object.keys(utm).length) o.utm = utm;
+    const entry = q.get('fe_entry'); if(utm.source && SRC_ENTRY.has(entry)) o.entry = entry;
     const ids = ['gclid', 'fbclid', 'igshid', 'ttclid'].filter(k=>q.get(k)); if(ids.length) o.ids = ids;
     q.forEach((v, k)=>{ if(/^utm_/.test(k) || k === 'lang' || k === 'course') keep.set(k, srcClip(v)); });
     const qs = keep.toString();
@@ -11587,7 +11593,7 @@ function srcChOf(s){
   if(!s || typeof s !== 'object') return {ch:'direct'};
   const pick = (list, v)=>{ const m = list.find(x=>x[0].test(v)); return m ? m[1] : ''; };
   const u = s.utm || {}, us = String(u.source || '').toLowerCase().trim();
-  if(us){ const ch = pick(SRC_UTM, us) || 'other'; return {ch, page:ch === 'website' ? srcClip(u.campaign || s.refPath || '') : '', place:ch === 'website' ? srcClip(u.content || '') : '', raw:us}; }
+  if(us){ const ch = pick(SRC_UTM, us) || 'other'; return {ch, page:ch === 'website' ? srcClip(u.campaign || s.refPath || '') : '', place:ch === 'website' ? srcClip(u.content || '') : '', raw:us, entry:SRC_ENTRY.has(s.entry) ? s.entry : ''}; }
   const r = String(s.ref || '').toLowerCase();
   if(r.indexOf('android-app://') === 0){ const pkg = r.slice(14).split('/')[0]; return {ch:pick(SRC_PKGS, pkg) || 'other', raw:pkg}; }
   if(r){
@@ -19128,10 +19134,10 @@ function renderPrivacyPolicy(){
             "İlk haftaların: 5 Aralık 2026'dan itibaren açılan hesaplarda, bir ders ya da kart bitirdiğin günler ve ilk 60 gününün hangilerinde uygulamayı açtığın (ikisi de katıldığın günden itibaren sayılır), ilkini ne zaman bitirdiğin ve uygulamayı ilk kez Instagram, Facebook ya da Telegram'ın içinde açıp açmadığın. Her hesapta, bildirim sorusuna verdiğin son cevap (izin verdin, engelledin, şimdi değil ya da bildirim gösteremeyen bir iPhone tarayıcısı). Yedeğinle birlikte saklanır; bunu yalnızca yeni öğrencilerin geri gelip gelmediğini görmek ve ilk günleri daha iyi yapmak için kullanırız.",
             "هفته‌های اولت: برای حساب‌هایی که از ۵ دسامبر ۲۰۲۶ ساخته می‌شوند، روزهایی که یک درس یا کارت را تمام کردی و اینکه در کدام روزهای ۶۰ روز اولت اپ را باز کردی (هر دو از روزی که عضو شدی شمرده می‌شوند)، اولینش را کِی تمام کردی، و اینکه بار اول اپ را داخل اینستاگرام، فیسبوک یا تلگرام باز کردی یا نه. برای همه‌ی حساب‌ها، آخرین جوابت به سؤال اعلان‌ها (اجازه دادی، اجازه ندادی، «الان نه» را زدی، یا مرورگر آیفونی بود که اعلان نشان نمی‌دهد). این‌ها همراه پشتیبان حسابت ذخیره می‌شوند و فقط برای این به کارشان می‌بریم که ببینیم زبان‌آموزهای تازه برمی‌گردند یا نه، تا روزهای اول را بهتر کنیم.",
             "Tus primeras semanas: en las cuentas creadas desde el 5 de diciembre de 2026, los días en que terminaste una lección o tarjeta y en qué días de tus primeros 60 abriste la app (ambos contados desde el día en que te uniste), cuándo terminaste la primera y si abriste la app por primera vez dentro de Instagram, Facebook o Telegram. En todas las cuentas, tu última respuesta a la pregunta de las notificaciones (permitir, bloquear, ahora no, o un navegador de iPhone que no puede mostrarlas). Se guarda con tu copia de seguridad y solo lo usamos para ver si los nuevos estudiantes vuelven, y así mejorar los primeros días."),
-          L("How you found FEschool: your answer to the optional “How did you find FEschool?” question, and where you first opened the app from (for example a link on our website, Instagram or Telegram, a Google search or the Android app), with that link's campaign tags. It is saved with your account when you sign up, and we use it only to see which ways bring people to FEschool.",
-            "FEschool'u nasıl bulduğun: isteğe bağlı «FEschool'u nasıl buldun?» sorusuna verdiğin cevap ve uygulamayı ilk nereden açtığın (örneğin web sitemizdeki, Instagram'daki ya da Telegram'daki bir bağlantı, bir Google araması veya Android uygulaması), o bağlantının kampanya etiketleriyle birlikte. Kayıt olduğunda hesabınla birlikte saklanır; bunu yalnızca insanların FEschool'a hangi yollardan geldiğini görmek için kullanırız.",
-            "اینکه FEschool را از کجا پیدا کردی: جوابت به سؤال اختیاری «FEschool رو از کجا پیدا کردی؟» و اینکه اپ را اولین بار از کجا باز کردی (مثلاً لینکی در سایت ما، اینستاگرام یا تلگرام، جست‌وجو در گوگل یا اپ اندروید)، همراه با برچسب‌های کمپین آن لینک. موقع ثبت‌نام همراه حسابت ذخیره می‌شود و فقط برای این از آن استفاده می‌کنیم که ببینیم آدم‌ها از چه راه‌هایی به FEschool می‌رسند.",
-            "Cómo encontraste FEschool: tu respuesta a la pregunta opcional «¿Cómo encontraste FEschool?» y desde dónde abriste la app por primera vez (por ejemplo, un enlace de nuestra web, de Instagram o de Telegram, una búsqueda en Google o la app de Android), con las etiquetas de campaña de ese enlace. Se guarda con tu cuenta cuando te registras, y solo lo usamos para ver por qué caminos llega la gente a FEschool.")
+          L("How you found FEschool: your answer to the optional “How did you find FEschool?” question, and where you first opened the app from (for example a link on our website, Instagram or Telegram, a Google search or the Android app), with that link's campaign tags. It is saved with your account when you sign up, and we use it only to see which ways bring people to FEschool. If you accept analytics on the website, your app account can also keep the general way you got to the website when you sign up in a browser.",
+            "FEschool'u nasıl bulduğun: isteğe bağlı «FEschool'u nasıl buldun?» sorusuna verdiğin cevap ve uygulamayı ilk nereden açtığın (örneğin web sitemizdeki, Instagram'daki ya da Telegram'daki bir bağlantı, bir Google araması veya Android uygulaması), o bağlantının kampanya etiketleriyle birlikte. Kayıt olduğunda hesabınla birlikte saklanır; bunu yalnızca insanların FEschool'a hangi yollardan geldiğini görmek için kullanırız. Sitede analitiğe izin verir ve tarayıcıdan kayıt olursan siteye hangi yoldan ulaştığın da genel bir kategori olarak hesabına kaydedilebilir.",
+            "اینکه FEschool را از کجا پیدا کردی: جوابت به سؤال اختیاری «FEschool رو از کجا پیدا کردی؟» و اینکه اپ را اولین بار از کجا باز کردی (مثلاً لینکی در سایت ما، اینستاگرام یا تلگرام، جست‌وجو در گوگل یا اپ اندروید)، همراه با برچسب‌های کمپین آن لینک. موقع ثبت‌نام همراه حسابت ذخیره می‌شود و فقط برای این از آن استفاده می‌کنیم که ببینیم آدم‌ها از چه راه‌هایی به FEschool می‌رسند. اگه توی سایت آمار رو قبول کنی و توی مرورگر ثبت‌نام کنی، ممکنه راه کلی‌ای که ازش به سایت رسیدی هم همراه حسابت ذخیره بشه.",
+            "Cómo encontraste FEschool: tu respuesta a la pregunta opcional «¿Cómo encontraste FEschool?» y desde dónde abriste la app por primera vez (por ejemplo, un enlace de nuestra web, de Instagram o de Telegram, una búsqueda en Google o la app de Android), con las etiquetas de campaña de ese enlace. Se guarda con tu cuenta cuando te registras, y solo lo usamos para ver por qué caminos llega la gente a FEschool. Si aceptas las estadísticas del sitio y te registras desde el navegador, tu cuenta también puede guardar la categoría general de cómo llegaste al sitio.")
         ])}
         ${P(L("All of this is saved on your device. Once you finish the first setup, a copy of your profile, progress and roadmap is also backed up to Google Firebase (Firestore) under a private recovery code. Your name and password (or your recovery code) bring the whole account back on another device, and you stay logged in there until you tap “Log out” in Settings. We use this to choose your lessons and practice, show your progress, streak and badges, and bring your account back.",
               "Bunların hepsi cihazında saklanır. İlk kurulumu tamamladığında profilin, ilerlemen ve yol haritan, özel bir kurtarma koduyla Google Firebase (Firestore) veritabanına da yedeklenir. Başka bir cihazda adın ve şifrenle (ya da kurtarma kodunla) hesabının tamamı geri gelir ve Ayarlar'dan «Çıkış yap» diyene kadar o cihazda giriş yapmış kalırsın. Bunları derslerini ve alıştırmalarını seçmek, ilerlemeni, serini ve rozetlerini göstermek ve hesabını geri getirmek için kullanırız.",
@@ -49296,7 +49302,7 @@ function adminSrcOf(p){
     .sort((a, b)=>(Number(a.profile.source.at) || 0) - (Number(b.profile.source.at) || 0));
   if(!recs.length) return (p._src = {st:p.joined && p.joined >= SRC_SINCE ? 'none' : 'before'});
   const s = recs[0].profile.source, d = srcDetect(s);
-  return (p._src = {st:'rec', s, ch:d.ch, page:d.page || '', place:d.place || '', via:d.via || '', raw:d.raw || '', said:s.said || ''});
+  return (p._src = {st:'rec', s, ch:d.ch, page:d.page || '', place:d.place || '', via:d.via || '', raw:d.raw || '', entry:d.entry || '', said:s.said || ''});
 }
 function adminSrcPlat(r){ return r ? (SRC_PLAT[r.plat] || 'Browser') + (r.os ? ' · ' + r.os : '') : '—'; }
 function adminSrcDetText(x){ return adminSrcLabel(x.ch) + (x.ch === 'website' && x.page ? ': ' + x.page : x.ch === 'other' && x.raw ? ': ' + x.raw : ''); }
@@ -49322,6 +49328,7 @@ function adminSrcProfileHtml(p){
   return sec(kv('They said', x.said ? (x.said === 'skip' ? faint('Skipped the question') : esc(adminSrcSaid(x.said))) : faint('Not asked'))
     + kv('Detected', `<span class="ap-tag src" style="--c:${adminSrcColor(x.ch)};"><i aria-hidden="true"></i><span>${esc(adminSrcLabel(x.ch))}</span></span>${x.via ? ' ' + faint('through the ' + (x.via === 'from-es' ? 'Spanish' : 'English') + ' app') : ''}`)
     + (x.ch === 'website' ? kv('Website page', esc(x.page || '—') + (x.place ? ' ' + faint('· ' + x.place) : '')) : '')
+    + (x.entry ? kv('Before the website', esc(SRC_ENTRY.get(x.entry))) : '')
     + kv('First opened', dt(o.firstAt || o.at) + ' ' + faint('· ' + adminSrcPlat(o)))
     + kv('Landing', o.land ? `<code dir="ltr">${esc(o.land)}</code>` : '—')
     + kv('Referrer', o.ref ? `<code dir="ltr">${esc(o.ref + (o.refPath && o.refPath !== '/' ? o.refPath : ''))}</code>` : faint('none (typed, a bookmark, the home screen or an app that hides it)'))
@@ -49399,6 +49406,15 @@ function adminSrcPage(all){
     sub:Object.keys(pages[k].at).sort((a, b)=>pages[k].at[b] - pages[k].at[a]).slice(0, 3).map(b=>b + ' ' + pages[k].at[b]).join(' · ')}));
   const webHtml = pageRows.length ? adminInsBars(pageRows, {total:web.length})
     : '<p class="ap-empty">No new learner has come from a website button yet. The site tags every app link with the page (utm_campaign) and the button (utm_content) from 1 Dec.</p>';
+  const entryCounts = new Map();
+  for (const p of news) {
+    const entry = adminSrcOf(p).entry;
+    if (entry) entryCounts.set(entry, (entryCounts.get(entry) || 0) + 1);
+  }
+  const entryTotal = [...entryCounts.values()].reduce((total, n)=>total + n, 0);
+  const entryRows = [...SRC_ENTRY].map(([key, label])=>({label, n:entryCounts.get(key) || 0}));
+  const entryHtml = entryTotal ? adminInsBars(entryRows, {total:entryTotal})
+    : '<p class="ap-empty">No completed signup has a recorded website entry channel yet.</p>';
   // 5. what they said vs what we detected
   const rec = news.filter(p=>adminSrcOf(p).st === 'rec');
   const mix = (list, key)=>{ const m = {}; list.forEach(p=>{ const k = key(p); m[k] = (m[k] || 0) + 1; }); return Object.keys(m).sort((a, b)=>m[b] - m[a]); };
@@ -49418,6 +49434,7 @@ function adminSrcPage(all){
     + card('Trend', 'Week by week', trend, 'New learners per channel in each week (Monday to Sunday) since 1 Dec. The darker the box, the more learners.')
     + card('After joining', 'What each channel brings', fun, 'Everyone here finished the onboarding questions (an account is only saved at Go!). Did a lesson = at least one activity done; Active 7 d = opened the app in the last 7 days; Asked for a course = waiting list or a course request in Messages; Plus / Guided = has or had a membership.')
     + card('Website', 'Pages that sent learners', webHtml, 'The page is the link’s utm_campaign, and the small line is the button (utm_content). Learners who came from the site without a tagged link show the page they came from, when the browser shared it.')
+    + card('Website entry', 'How website signups first arrived', entryHtml, 'Browser signups with a detected entry channel after visitors accepted website analytics. Older signups and Android APK downloads do not carry this signal.')
     + card('Self-reported', 'What they said vs what we detected', vs, '');
 }
 /* SIGN-UP-SOURCE-ADMIN-END */

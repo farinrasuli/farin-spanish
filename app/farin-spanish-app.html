@@ -5149,6 +5149,17 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
 .harbour-video img{width:100%;aspect-ratio:16/9;object-fit:cover;grid-column:1/-1}
 .harbour-video span{padding:18px;overflow-wrap:anywhere}
 .harbour-video + .harbour-video{margin-top:20px}
+.harbour-watch-level + .harbour-watch-level{margin-top:24px}
+.harbour-watch-level h3{margin:0 0 10px;color:var(--ink);font-size:16px;font-weight:750}
+.harbour-watch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.harbour-watch-grid .harbour-video{display:flex;flex-direction:column;align-items:stretch;min-width:0;margin:0}
+.harbour-watch-grid .harbour-thumb{position:relative;display:grid;place-items:center;aspect-ratio:16/9;padding:0;overflow:hidden;background:var(--fs-purple-soft)}
+.harbour-watch-grid .harbour-thumb img{width:100%;height:100%;object-fit:cover}
+.harbour-watch-grid .harbour-thumb svg{position:absolute;inset:auto 8px 8px auto;width:25px;height:25px;padding:4px;border-radius:50%;background:#fff;color:#50369c;box-sizing:border-box}
+.harbour-watch-grid .harbour-video-body{padding:10px 11px 12px}
+.harbour-watch-grid .harbour-video strong{margin-top:3px}
+.harbour-watch-grid .harbour-video:focus-visible{outline:2px solid #7356bd;outline-offset:2px}
+@media(min-width:720px){.harbour-watch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .harbour-for .fp-pair .fp-card{margin:18px 0;padding:19px 16px}
 .harbour-for .fp-pair .fp-inset{margin:18px 0}
 .harbour-video small,.harbour-offer small{font-weight:550;color:var(--ink-soft)}
@@ -20581,13 +20592,30 @@ function harbourTabs(){
 
 function harbourWatch(p){
   const recommended = pickRoadmapRadio(p, []).find(m=>!m.replay);
-  const videos = RADIO_LIBRARY.filter(m=>!m.replay && m !== recommended);
-  if(recommended) videos.unshift(recommended);
-  return videos.map((m,i)=>`<button class="harbour-video" data-action="nav" data-view="media-session" data-id="${esc(m.id)}">
-    ${i === 0 ? `<img alt="" referrerpolicy="no-referrer" src="https://i.ytimg.com/vi/${esc(m.videoId)}/hqdefault.jpg" onerror="this.hidden=true">` : ''}
-    <span><small>FEschool Radio · ${esc(m.levels.join('–'))} · YouTube</small>
-    <strong dir="auto">${esc(radioTitle(m,false))}</strong></span>${ICONS.play}
-  </button>`).join('');
+  const groups = new Map(), order = ['A1','A2','B1','B2','C1','C2'];
+  const rank = level => order.includes(level) ? order.indexOf(level) : order.length;
+  for(const m of RADIO_LIBRARY){
+    if(m.replay) continue;
+    const levels = [...m.levels].sort((a,b)=>rank(a)-rank(b));
+    const key = levels.join('–');
+    if(!groups.has(key)) groups.set(key,{levels,items:[]});
+    groups.get(key).items.push(m);
+  }
+  const byLevel = [...groups].sort(([,a],[,b])=>rank(a.levels[0])-rank(b.levels[0]) ||
+    rank(a.levels[a.levels.length-1])-rank(b.levels[b.levels.length-1]));
+  return byLevel.map(([label,group])=>{
+    const tiles = [...group.items].sort((a,b)=>Number(b===recommended)-Number(a===recommended));
+    return `<section class="harbour-watch-level">
+      <h3><bdi>${esc(label)}</bdi></h3>
+      <div class="harbour-watch-grid">${tiles.map(m=>`<button type="button" class="harbour-video" data-action="nav" data-view="media-session" data-id="${esc(m.id)}">
+        <span class="harbour-thumb" aria-hidden="true"><img alt="" width="320" height="180" loading="lazy" decoding="async" referrerpolicy="no-referrer"
+          src="art/radio-thumbs/${esc(m.videoId)}.jpg" data-fallback="https://i.ytimg.com/vi/${esc(m.videoId)}/mqdefault.jpg"
+          onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.hidden=true;}">${ICONS.play}</span>
+        <span class="harbour-video-body"><small>FEschool Radio · <bdi>${esc(label)}</bdi></small>
+        <strong dir="auto">${esc(radioTitle(m,false))}</strong></span>
+      </button>`).join('')}</div>
+    </section>`;
+  }).join('');
 }
 
 function harbourForYou(p){

@@ -5156,7 +5156,27 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
 .harbour-offer h3{font-size:18px;margin:8px 0}
 .harbour-upgrade{margin-inline:0}
 .harbour-profile-tools{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:16px 0;flex-wrap:wrap}
-.harbour-profile-tools .mb-top{margin:0;flex:1 1 260px}
+.harbour-profile-tools .mb-top{margin:6px 0;flex:1 1 100%}
+.pd .pd-tiles{margin-inline:6px}
+.pd .pd-tile{padding:12px 8px;gap:6px}
+.pd .pd-tile small{overflow-wrap:anywhere}
+@media(max-width:370px){.pd .pd-tile-ic{display:none}.pd .pd-tile{justify-content:center;text-align:center}}
+.pd .pd-hero h2{font-size:24px;font-weight:550}
+.pd .pf-head h1,.profile-goal-page h1{font:650 20px/1.45 Nunito,Vazirmatn,sans-serif;color:#38534f;letter-spacing:0}
+.profile-goal-page .goal-card{padding:15px 16px;border:1px solid var(--border);border-radius:18px;background:var(--bg-elevated);box-shadow:none}
+.profile-goal-page .goal-active{background:#f3f0ff;box-shadow:none;border-color:#c1b6ee}
+.profile-goal-page .goal-card .item-title{color:#38534f;font:650 15px/1.5 Nunito,Vazirmatn,sans-serif}
+.profile-goal-page .goal-card .badge-gold{color:#6550ac}
+.harbour-profile-tools .profile-goals{display:flex;align-items:center;gap:12px;min-height:46px;flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:16px;background:var(--bg-elevated);color:#435b55;font:650 15px/1.5 Nunito,Vazirmatn,sans-serif;cursor:pointer}
+.profile-goals.owned-courses{flex-basis:100%}
+.profile-goals svg:last-child{margin-inline-start:auto;width:16px}
+html[dir=rtl] .profile-goals svg:last-child{transform:scaleX(-1)}
+.harbour-home .harbour-filters{gap:8px;flex-wrap:wrap}
+.harbour-home .harbour-filters button{padding-inline:clamp(10px,4cqw,18px)}
+.harbour-home .pcard-list{gap:24px}
+.harbour-home .pcard-title{font-size:19px;line-height:1.35}
+.harbour-home .pcard-desc{font:500 14px/1.6 var(--home-text)}
+.harbour-home .pcard-eb{letter-spacing:.03em}
 .harbour-home .harbour-alert .mb-top{margin:10px auto}
 :dir(rtl) .harbour-full svg,:dir(rtl) .harbour-upgrade svg{transform:scaleX(-1)}
 .harbour-home .fp-pair h3{font-size:18px;margin-bottom:16px}
@@ -12555,7 +12575,7 @@ function go(view, params){
    Now the in-app Back with no in-app history goes straight to goBack(), and a cold start on a deeper screen adds one history entry,
    so the phone's Back lands in the app too. */
 function backTap(){ if(!navHistory.length){ goBack(); return; } try{ history.back(); }catch(e){ goBack(); } }
-function bootBackEntry(){ if(!navHistory.length && ['dashboard','goals-list','courses-home','student-club','messages','diagnostic-intro'].indexOf(state.view) === -1) pushHistoryEntry(); }
+function bootBackEntry(){ if(!navHistory.length && ['dashboard','courses-home','student-club','messages','diagnostic-intro'].indexOf(state.view) === -1) pushHistoryEntry(); }
 function goBack(){
   resetConfirmPending = false;
   stopAllSpeech();
@@ -18601,7 +18621,7 @@ function render(){
   // Roadmap 2.0 Phase 2 (IBz4oLGr): Studio and Stories are retired as standalone
   // bottom-nav tabs — their content now lives only as roadmap node types, opened
   // in context from the roadmap. Club (student-club) is explicitly untouched.
-  const bottomNavViews = ['dashboard','goals-list','courses-home','student-club','messages'];   // courses-home: the Courses tab (2026-11-26)
+  const bottomNavViews = ['dashboard','courses-home','student-club','messages'];
   const nav = bottomNavViews.includes(state.view) ? bottomNav() : '';
   root.insertAdjacentHTML('beforeend', nav);
   if(langSheet && langSheet.view !== state.view) langSheet = null;   // the header language sheet belongs to the screen it was opened on
@@ -18650,7 +18670,7 @@ function langToggle(){
 // 2026-11-26 (Farin): "put the profile section in the setting button that we already have and the setting can be open through the profile
 // itself": the settings button on Home opens Profile; Settings opens from Profile's head (and its button at the bottom).
 function topbar(showGear, showEnglishLink){
-  const home = state.view === 'dashboard' && !state.profile.roadmapSetupPending;
+  const home = (state.view === 'dashboard' && !state.profile.roadmapSetupPending) || state.view === 'courses-home';
   // 2026-10-27 (Farin): the switch to the other app now lives in the header language pill (langToggle -> language sheet),
   // together with the interface language; the second argument is no longer used.
   return `<div class="topbar">
@@ -18670,13 +18690,11 @@ function bottomNav(){
   // Revisit only if the whole set gets 3D assets.
   const items = [
     {v:'dashboard', ic:ICONS.home, label:L('Home','Ana Sayfa','خانه', 'Inicio')},
-    {v:'goals-list', ic:ICONS.compass, label:L('Goals','Hedefler','اهداف', 'Metas')},
-    {v:'courses-home', ic:ICONS.gradcap, label:CL('Courses','Kurslar','دوره‌ها','Cursos')},   // Farin 2026-11-26: "put special courses also on the bar in between" (the Premium courses list; its Home box is gone)
     {v:'student-club', ic:ICONS.users, label:L('Club','Kulüp','باشگاه', 'Club')},
     {v:'messages', ic:ICONS.chat, label:CL('Messages','Mesajlar','پیام‌ها','Mensajes')}   // Messages (2026-11-12)
   ];
   return `<nav class="bottomnav">${items.map(it=>`
-    <button class="nav-btn ${state.view===it.v?'active':''}" data-action="nav" data-view="${it.v}">
+    <button class="nav-btn ${(state.view==='courses-home'?'dashboard':state.view)===it.v?'active':''}" data-action="nav" data-view="${it.v}">
       ${it.img ? `<img src="${it.img}" alt="" style="width:24px; height:24px; object-fit:contain;">` : it.ic}<span>${it.label}</span>${it.v === 'messages' && msgUnreadCount() ? `<span class="nav-badge">${msgUnreadCount()}</span>` : ''}
     </button>`).join('')}</nav>`;
 }
@@ -19928,8 +19946,15 @@ function renderProfile(){
     ${profileHeadHtml()}
     <div class="screen" style="padding-top:0;">
       ${pdHeroHtml(p)}
-      <div class="harbour-profile-tools">${langToggle()}${mbTopHtml()}</div>
       ${pdTilesHtml(pr, states)}
+      <div class="harbour-profile-tools">
+        <button type="button" class="profile-goals" data-action="nav" data-view="goals-list">
+          ${ICONS.compass}<span>${CL('Goals','Hedefler','هدف‌ها','Metas')}</span>${ICONS.chev}
+        </button>
+        ${langToggle()}
+        ${!courseCardPlanPlus() && courseListOrder().some(c=>courseOwnUnlocked(c.id)) ? `<button class="profile-goals owned-courses" data-action="nav" data-view="courses-home">${ICONS.gradcap}<span>${CL('My courses','Kurslarım','دوره‌هام','Mis cursos')}</span>${ICONS.chev}</button>` : ''}
+        ${mbTopHtml()}
+      </div>
       ${pdWeekHtml(pr)}
       ${pdProgressHtml()}
       ${pdTownHtml(states)}
@@ -20526,10 +20551,15 @@ function harbourSeason(date){
 }
 
 function harbourPanel(){
+  if(state.view === 'courses-home') return courseCardPlanPlus() ? 'courses' : 'watch';
   return (state.viewParams || {}).harbour || 'map';
 }
 
 function harbourSwitch(panel){
+  if(state.view === 'courses-home'){
+    go('dashboard',{harbour:panel});
+    return;
+  }
   state.viewParams = {...state.viewParams, harbour:panel};
   render();
   window.scrollTo(0,0);
@@ -20539,7 +20569,7 @@ function harbourSwitch(panel){
 
 function harbourTabs(){
   const view = harbourPanel();
-  const personal = view === 'practice' || view === 'watch';
+  const personal = ['practice','watch','courses'].includes(view);
   const roadmap = CL('Roadmap','Yol haritası','نقشه‌ی راه','Hoja de ruta');
   const forYou = CL('For you','Sana özel','برای تو','Para ti');
   if(view === 'full') return `<button class="back harbour-return" data-action="harbour-map">${ICONS.back} ${roadmap}</button>`;
@@ -20563,6 +20593,7 @@ function harbourWatch(p){
 function harbourForYou(p){
   const paid = ['plus','guided'].includes(mbPlan());
   const practice = harbourPanel() === 'practice';
+  const courses = paid && harbourPanel() === 'courses';
   const heading = CL('For you','Sana özel','برای تو','Para ti');
   const practiceTab = CL('Practice','Alıştırma','تمرین','Práctica');
   const watchTab = CL('Watch','İzle','تماشا','Vídeos');
@@ -20577,8 +20608,10 @@ function harbourForYou(p){
     <div class="harbour-greeting"><div><h2 class="display">${heading}</h2><bdi>${esc(onbLearnName(ONB_APP.self))} · ${esc(p.level)}</bdi></div>
       <img src="art/fe/fe-p-idea-white.webp" alt=""></div>
     <div class="harbour-filters"><button data-action="harbour-practice" aria-pressed="${practice}">${practiceTab}</button>
-      <button data-action="harbour-watch" aria-pressed="${!practice}">${watchTab}</button></div>
-    ${!practice ? harbourWatch(p) : paid ? `<div class="harbour-paid">${personalPairHtml()}</div>` : offer}
+      <button data-action="harbour-watch" aria-pressed="${!practice && !courses}">${watchTab}</button>
+      ${paid ? `<button data-action="harbour-courses" aria-pressed="${courses}">${CL('Courses','Kurslar','دوره‌ها','Cursos')}</button>` : ''}
+    </div>
+    ${courses ? harbourCourses() : !practice ? harbourWatch(p) : paid ? `<div class="harbour-paid">${personalPairHtml()}</div>` : offer}
   </div>`;
 }
 
@@ -23320,18 +23353,16 @@ function tabLabel(tab){
 // rather than deleted, since removing them wasn't asked for.
 function renderGoalsList(){
   const p = state.profile;
-  return `<div class="fade-in">
-    ${topbar(false)}
-    ${sectionHeadNoBack(L('Goals','Hedefler','اهداف', 'Metas'), L('Pick up to 3 goals — all of them shape your Roadmap, lessons and practice.','En fazla 3 hedef seç — hepsi Yol Haritanı, derslerini ve alıştırmalarını şekillendirir.','حداکثر ۳ هدف انتخاب کن — همه آن‌ها نقشه‌ی راه، درس‌ها و تمرین‌هایت را شکل می‌دهند.', 'Elige hasta 3 metas — todas dan forma a tu hoja de ruta, tus lecciones y tu práctica.'))}
+  return `<div class="fade-in profile-goal-page">
+    ${sectionHead(CL('Goals','Hedefler','هدف‌ها','Metas'),CL('Choose up to three goals for your roadmap and practice.','Yol haritan ve alıştırmaların için en fazla üç hedef seç.','برای نقشه‌ی راه و تمرین‌هات تا سه تا هدف انتخاب کن.','Elige hasta tres metas para tu hoja de ruta y tus ejercicios.'))}
     <div class="screen" style="padding-top:0;">
       <div class="stack" style="gap:10px;">
         ${GOAL_ORDER.map(key=>{
           const g = GOALS_META[key];
           const active = p.goals.includes(key);
           const atCap = !active && p.goals.length>=3;
-          return `<button class="item-row goal-card ${active?'goal-active':''}" data-action="toggle-profile-goal" data-goal="${key}" ${atCap?'disabled':''} style="background:var(--cat-${g.cat}); ${atCap?'opacity:.4;':''}">
-            ${claySparkles()}
-            <span class="item-ic" style="background:rgba(255,255,255,.24); color:#fff;">${ICONS[g.icon]}</span>
+          return `<button class="item-row goal-card ${active?'goal-active':''}" data-action="toggle-profile-goal" data-goal="${key}" aria-pressed="${active}" ${atCap?'disabled':''} style="${atCap?'opacity:.6;':''}">
+            <span class="item-ic" style="background:var(--cat-${g.cat}); color:#fff;">${ICONS[g.icon]}</span>
             <div class="item-body">
               <div class="item-title">${esc(goalMetaLabel(key))}</div>
             </div>
@@ -37205,6 +37236,10 @@ function bindEvents(root){
 const HANDLERS = {
   'harbour-personal'(){ harbourSwitch(mbPlan()==='free' ? 'watch' : 'practice'); },
   'harbour-watch'(){ harbourSwitch('watch'); },
+  'harbour-courses'(){
+    if(!courseCardPlanPlus()) return harbourSwitch('watch');
+    if(state.view!=='courses-home') go('courses-home');
+  },
   'harbour-practice'(){ harbourSwitch('practice'); },
   'harbour-map'(){ harbourSwitch('map'); },
   'harbour-full'(){ harbourSwitch('full'); },
@@ -42083,13 +42118,21 @@ function courseCardHtml(c, i){
 }
 // Courses list order: open courses, then "Coming soon"; the data order inside each group. Hidden courses are not listed.
 function courseListOrder(){ const rank = c=>(c.status==='live' || c.status==='shell') ? 0 : 1; return COURSES.filter(c=>!c.hidden).map((c,i)=>({c, i})).sort((a,b)=>rank(a.c)-rank(b.c) || lifeFitRank(a.c)-lifeFitRank(b.c) || a.i-b.i).map(x=>x.c); }
+function harbourCourses(){
+  const paid = courseCardPlanPlus();
+  const items = courseListOrder().filter(c=>paid || courseOwnUnlocked(c.id));
+  const privateLessons = paid && typeof bbCardHtml === 'function' ? bbCardHtml() : '';
+  return `<div class="pcard-list">${items.map((c,i)=>courseCardHtml(c,i)).join('')}${privateLessons}</div>`;
+}
 function renderCoursesHome(){
-  return `<div class="fade-in">
-    ${topbar(false)}
-    ${sectionHeadNoBack(CL('Premium courses','Premium kurslar','دوره‌های ویژه','Cursos premium'), CL("Made to make you more professional out there. Spanish isn't a lesson anymore. It's a tool.",'Seni daha profesyonel yapmak için hazırlandı. İspanyolca artık bir ders değil, bir araç.','این دوره‌ها کمکت می‌کنند در کارت حرفه‌ای‌تر باشی. اسپانیایی دیگر یک درس نیست، یک ابزار است.','Hechos para que seas más profesional. El español ya no es una asignatura, es una herramienta.'))}
-    <div class="screen" style="padding-top:4px;">
-      <div class="pcard-list">${typeof bbCardHtml === 'function' ? bbCardHtml() : ''}${courseListOrder().map((c, i)=>courseCardHtml(c, i)).join('')}</div>
-    </div>
+  if(!courseCardPlanPlus() && courseListOrder().some(c=>courseOwnUnlocked(c.id))){
+    return `<div class="fade-in">${sectionHead(CL('My courses','Kurslarım','دوره‌هام','Mis cursos'),'')}
+      <div class="screen">${harbourCourses()}</div></div>`;
+  }
+  return `<div class="fade-in harbour-home">
+    ${topbar(true,true)}
+    ${harbourTabs()}
+    <div class="screen home-screen">${harbourForYou(state.profile)}</div>
   </div>`;
 }
 

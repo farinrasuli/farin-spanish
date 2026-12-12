@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v118';   // Website entry source in signup insights
+const CACHE = 'farin-spanish-v119';   // Seasonal harbour and For you
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -121,6 +121,12 @@ const PATH_RE = /\/path\/[^/?#]+\.webp$/;
    install so they show offline even before a screen first used them. One request per file, so a missing file
    never blocks the rest. The bigger menu icons stay cache-on-first-use (IMG_RE below). */
 const APP_ART_PRECACHE = [
+  'fonts/fredoka-latin.woff2',
+  'fonts/fredoka-latin-ext.woff2',
+  'fonts/nunito-base.woff2',
+  'fonts/nunito-ext.woff2',
+  'fonts/vazirmatn.woff2',
+  'art/fetown/hero-wide.webp',
   'art/fetown/hero-tall.webp',   // 2026-12-05: the onboarding intro's FEtown selfie
   // FE, the app's character (2026-11-19): the five goal outfits + the faces the bubbles, hints and results use most
   'art/fe/fe-l-laptop.webp', 'art/fe/fe-p-mug.webp', 'art/fe/fe-l-books.webp', 'art/fe/fe-t-binoculars.webp', 'art/fe/fe-p-walk.webp',
@@ -282,7 +288,7 @@ self.addEventListener('fetch', (e) => {
     if (MANIFEST_RE.test(url.pathname)) { e.respondWith(networkFirst(e.request)); return; }
     if (GAMES_RE.test(url.pathname)) { e.respondWith(staleWhileRevalidate(e)); return; }
     if (VENDOR_RE.test(url.pathname)) { e.respondWith(cacheFirst(e.request)); return; }
-    if (ART_RE.test(url.pathname) || PATH_RE.test(url.pathname) || IMG_RE.test(url.pathname)) e.respondWith(cacheFirst(e.request));
+    if (/\/fonts\/[^/]+\.woff2$/.test(url.pathname) || ART_RE.test(url.pathname) || PATH_RE.test(url.pathname) || IMG_RE.test(url.pathname)) e.respondWith(cacheFirst(e.request));
     return;
   }
   if (STATIC_HOSTS.includes(url.hostname) || url.href.startsWith(FIREBASE_SDK)) {

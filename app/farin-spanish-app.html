@@ -5227,6 +5227,9 @@ html[lang=fa] #app.learner-shell{--home-text:Vazirmatn,Nunito,sans-serif}
 .harbour-video small,.harbour-offer small{font-weight:550;color:var(--ink-soft)}
 .harbour-video strong{display:block;font-weight:650;font-size:15px;line-height:1.35;margin-top:4px}
 .harbour-offer h3{font-size:18px;margin:8px 0}
+.harbour-practice-benefits{margin:12px 0;padding-inline-start:20px;display:grid;gap:8px;color:var(--ink-soft);font-size:14px;line-height:1.55}
+.harbour-practice-benefits strong{color:var(--ink)}
+.harbour-offer .harbour-practice-included{display:block;margin-block-start:12px}
 .harbour-upgrade{margin-inline:0}
 .harbour-profile-tools{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:16px 0;flex-wrap:wrap}
 .harbour-profile-tools .mb-top{margin:6px 0;flex:1 1 100%}
@@ -20755,6 +20758,12 @@ function harbourWatch(p){
   }).join('');
 }
 
+function personalPracticeIntro(){
+  return CL('Get better at the words and grammar you find tricky, then use them in your own sentences.',
+    'Zorlandığın kelimeleri ve dilbilgisi konularını pekiştir, sonra kendi cümlelerinde kullan.',
+    'واژه‌ها و نکته‌های گرامری‌ای رو که برات سختن تمرین کن، بعد توی جمله‌های خودت ازشون استفاده کن.',
+    'Refuerza las palabras y la gramática que más te cuestan y úsalas en tus propias frases.');
+}
 function harbourForYou(p){
   const paid = ['plus','guided'].includes(mbPlan());
   const practice = harbourPanel() === 'practice';
@@ -20763,12 +20772,21 @@ function harbourForYou(p){
   const practiceTab = CL('Practice','Alıştırma','تمرین','Práctica');
   const watchTab = CL('Watch','İzle','تماشا','Vídeos');
   const planLink = mbBazaar() ? '' : `<button class="harbour-upgrade" data-action="mb-open">${CL('See plans','Paketleri gör','پلن‌ها رو ببین','Ver planes')} ${ICONS.chev}</button>`;
-  const offer = `<div class="harbour-offer"><small>Plus · Guided</small>
+  const offer = `<div class="harbour-offer">
     <h3 class="display">${CL('Personal practice','Kişisel alıştırmalar','تمرین شخصی تو','Práctica personalizada')}</h3>
-    <p>${CL('Practise a tricky point from your recent answers, then use it in a situation that fits your goal.',
-      'Son cevaplarında zorlandığın bir konuyu çalış, sonra hedefine uygun bir durumda kullan.',
-      'روی نکته‌ای که توی جواب‌های اخیرت برات سخت بوده تمرین کن، بعد توی یه موقعیت مرتبط با هدفت ازش استفاده کن.',
-      'Repasa una dificultad de tus últimas respuestas y aplica lo aprendido en una situación relacionada con tu objetivo.')}</p>${planLink}</div>`;
+    <p>${personalPracticeIntro()}</p>
+    <ul class="harbour-practice-benefits">
+      <li><strong>${CL('Practise it.','Alıştır.','تمرینش کن.','Practícalo.')}</strong> ${CL('Pick a word or grammar point from your recent work, or start with a topic at your level. Try a short exercise and check your answer.',
+        'Son çalışmalarından bir kelime ya da dilbilgisi konusu seç veya seviyene uygun bir konuyla başla. Kısa bir alıştırma yap ve cevabını kontrol et.',
+        'یه واژه یا نکته‌ی گرامری از تمرین‌های اخیرت انتخاب کن یا از یه موضوع مناسب سطحت شروع کن. یه تمرین کوتاه انجام بده و جوابت رو بررسی کن.',
+        'Elige una palabra o un punto de gramática de tus ejercicios recientes, o empieza con un tema de tu nivel. Haz un ejercicio corto y comprueba tu respuesta.')}</li>
+      <li><strong>${CL('Use it.','Kullan.','به کارش ببر.','Úsalo.')}</strong> ${CL('Write something that fits your goal, like a quick update at work, a message about your trip, or an example for an exam answer.',
+        'Hedefine uygun kısa bir metin yaz: işle ilgili kısa bir durum güncellemesi, seyahatinden bir mesaj veya sınav cevabına bir örnek.',
+        'یه متن کوتاه متناسب با هدفت بنویس؛ مثلاً همکارت رو در جریان یه کار بذار، از سفرت پیام بده یا برای جواب یه سؤال امتحانی مثال بنویس.',
+        'Escribe algo acorde con tu objetivo, como una actualización en el trabajo, un mensaje sobre tu viaje o un ejemplo para una respuesta de examen.')}</li>
+    </ul>
+    <small class="harbour-practice-included">${CL('Included with Plus and Guided.','Plus ve Guided üyeliklerine dahil.','در Plus و Guided در دسترسه.','Incluido con Plus y Guided.')}</small>
+    ${planLink}</div>`;
   return `<div class="harbour-for">
     <div class="harbour-greeting"><div><h2 class="display">${heading}</h2><bdi>${esc(onbLearnName(ONB_APP.self))} · ${esc(p.level)}</bdi></div>
       <img src="art/fe/fe-p-idea-white.webp" alt=""></div>
@@ -20866,6 +20884,7 @@ function personalPairHtml(){
       .fp-pair [hidden]{display:none}
     </style>
     <h3 class="display">${CL('Personal practice','Sana özel alıştırmalar','تمرین شخصی تو','Práctica personalizada')}</h3>
+    <p class="harbour-practice-intro">${personalPracticeIntro()}</p>
     <div class="fp-body"></div>
   </section>`;
 }
@@ -20992,8 +21011,8 @@ function personalPairBind(root){
   function menu(focus){
     show(`<p>${pair.reason || CL('Your choice','Senin seçimin','انتخاب خودت','Tu elección')} · ${bdi(pair.title)}</p>
       <div>
-      <button class="fp-card" data-fp="start"><span class="fp-number">${completed?'✓':'1'}</span><span>${CL('Practise the pattern','Kalıbı çalış','الگو رو تمرین کن','Practica el patrón')}<small>${bdi(pair.example)}</small></span></button>
-      <button class="fp-card" data-fp="write"><span class="fp-number">2</span><span>${use}<small>${task}</small></span></button>
+      <button class="fp-card" data-fp="start"><span class="fp-number">${completed?'✓':'1'}</span><span>${CL('Practise it','Alıştır','تمرینش کن','Practícalo')}<small>${bdi(pair.example)}</small></span></button>
+      <button class="fp-card" data-fp="write"><span class="fp-number">2</span><span>${CL('Use it','Kullan','به کارش ببر','Úsalo')}<small>${task}</small></span></button>
       </div>
       <button class="fp-link" data-fp="change">${CL('Change focus','Konuyu değiştir','موضوع رو عوض کن','Cambiar de tema')}</button>`,focus);
   }

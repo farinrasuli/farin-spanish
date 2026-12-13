@@ -20757,9 +20757,8 @@ function harbourSeason(date){
 }
 
 function harbourPanel(){
-  if(state.view === 'courses-home') return courseCardPlanPlus() ? 'courses' : 'watch';
-  const panel = (state.viewParams || {}).harbour || 'map';
-  return panel === 'courses' && !courseCardPlanPlus() ? 'watch' : panel;
+  if(state.view === 'courses-home') return 'courses';
+  return (state.viewParams || {}).harbour || 'map';
 }
 
 function harbourSwitch(panel){
@@ -20823,7 +20822,7 @@ function personalPracticeIntro(){
 function harbourForYou(p){
   const paid = ['plus','guided'].includes(mbPlan());
   const practice = harbourPanel() === 'practice';
-  const courses = paid && harbourPanel() === 'courses';
+  const courses = harbourPanel() === 'courses';
   const heading = CL('For you','Sana özel','برای تو','Para ti');
   const practiceTab = CL('Practice','Alıştırma','تمرین','Práctica');
   const watchTab = CL('Watch','İzle','تماشا','Vídeos');
@@ -20848,9 +20847,8 @@ function harbourForYou(p){
       <img src="art/fe/fe-p-idea-white.webp" alt=""></div>
     <div class="harbour-filters"><button data-action="harbour-practice" aria-pressed="${practice}">${practiceTab}</button>
       <button data-action="harbour-watch" aria-pressed="${!practice && !courses}">${watchTab}</button>
-      ${paid ? `<button data-action="harbour-courses" aria-pressed="${courses}">${CL('Premium courses','Premium kurslar','دوره‌های ویژه','Cursos premium')}</button>` : ''}
+      <button data-action="harbour-courses" aria-pressed="${courses}">${CL('Premium courses','Premium kurslar','دوره‌های ویژه','Cursos premium')}</button>
     </div>
-    ${!paid && !practice && harbourOwnedCourses().length ? `<button class="harbour-full" data-action="nav" data-view="courses-home">${CL('Your unlocked courses','Açtığın kurslar','دوره‌هایی که باز کردی','Tus cursos desbloqueados')} ${ICONS.chev}</button>` : ''}
     ${courses ? harbourCourses() : !practice ? harbourWatch(p) : paid ? `<div class="harbour-paid">${personalPairHtml()}</div>` : offer}
   </div>`;
 }
@@ -37477,7 +37475,6 @@ const HANDLERS = {
   'harbour-personal'(){ harbourSwitch(mbPlan()==='free' ? 'watch' : 'practice'); },
   'harbour-watch'(){ harbourSwitch('watch'); },
   'harbour-courses'(){
-    if(!courseCardPlanPlus()) return harbourSwitch('watch');
     if(state.view!=='courses-home') go('courses-home');
   },
   'harbour-practice'(){ harbourSwitch('practice'); },
@@ -42338,8 +42335,8 @@ function courseCardHtml(c, i){
     c.weeks ? `<span>${ICONS.clock} ${c.weeks} ${CL('weeks','hafta','هفته','semanas')}</span>` : ''].join('');
   const free = (c.freeUnits || []).filter(uid=>courseFindUnit(c.id, uid)), one = free.length ? courseUnitNo(c.id, free[0]) : '';
   const access = !open ? `<span class="pcard-acc soon">${CL('Coming soon','Yakında','به‌زودی','Próximamente')}</span>`
-    : acc ? `<span class="pcard-acc open">${ICONS.check}<span>${courseCardPlanPlus() ? CL('Open with your Plus','Plus üyeliğinle açık','با اشتراک Plus تو باز است','Abierto con tu Plus') : CL('Full course open','Tam kurs açık','دوره‌ی کامل باز است','Curso completo abierto')}</span></span>`
-    : `<span class="pcard-acc">${COURSE_LOCK_SVG}<span>${one ? CL('Lesson '+one+' free · full course with Plus', 'Ders '+one+' ücretsiz · tam kurs Plus ile', 'درس '+one+' رایگان · دوره‌ی کامل با Plus', 'Lección '+one+' gratis · curso completo con Plus') : CL('Full course with Plus','Tam kurs Plus ile','دوره‌ی کامل با Plus','Curso completo con Plus')}</span></span>`;
+    : acc ? `<span class="pcard-acc open">${ICONS.check}<span>${courseCardPlanPlus() ? CL('Open with your membership','Üyeliğinle açık','با عضویتت باز است','Disponible con tu membresía') : CL('Full course open','Tam kurs açık','دوره‌ی کامل باز است','Curso completo abierto')}</span></span>`
+    : `<span class="pcard-acc">${COURSE_LOCK_SVG}<span>${one ? CL('Lesson '+one+' free · full course with Plus or Guided', 'Ders '+one+' ücretsiz · tam kurs Plus veya Guided ile', 'درس '+one+' رایگان · دوره‌ی کامل با Plus یا Guided', 'Lección '+one+' gratis · curso completo con Plus o Guided') : CL('Full course with Plus or Guided','Tam kurs Plus veya Guided ile','دوره‌ی کامل با Plus یا Guided','Curso completo con Plus o Guided')}</span></span>`;
   const img = k.img ? `<img src="courses/covers/${k.img}.webp" alt="" width="800" height="400" decoding="async"${i > 1 ? ' loading="lazy"' : ''}>` : '';
   return `<div class="pcard${open ? '' : ' soon'}${acc ? ' is-open' : ''}" role="button" tabindex="0" data-action="course-open" data-view="${open?'course-detail':'course-gate'}" data-cid="${c.id}" style="--c:var(--cat-${c.cat || 'diag'});">
     <div class="pcard-img">${img}
@@ -42358,19 +42355,12 @@ function courseCardHtml(c, i){
 }
 // Courses list order: open courses, then "Coming soon"; the data order inside each group. Hidden courses are not listed.
 function courseListOrder(){ const rank = c=>(c.status==='live' || c.status==='shell') ? 0 : 1; return COURSES.filter(c=>!c.hidden).map((c,i)=>({c, i})).sort((a,b)=>rank(a.c)-rank(b.c) || lifeFitRank(a.c)-lifeFitRank(b.c) || a.i-b.i).map(x=>x.c); }
-function harbourOwnedCourses(){ return courseListOrder().filter(c=>courseOwnUnlocked(c.id)); }
 function harbourCourseCards(items){ return items.map((c,i)=>courseCardHtml(c,i)).join(''); }
 function harbourCourses(){
-  if(!courseCardPlanPlus()) return '';
-  const privateLessons = typeof bbCardHtml === 'function' ? bbCardHtml() : '';
+  const privateLessons = courseCardPlanPlus() && typeof bbCardHtml === 'function' ? bbCardHtml() : '';
   return `<div class="pcard-list">${harbourCourseCards(courseListOrder())}${privateLessons}</div>`;
 }
 function renderCoursesHome(){
-  const owned = courseCardPlanPlus() ? [] : harbourOwnedCourses();
-  if(owned.length){
-    return `<div class="fade-in">${sectionHead(CL('Your unlocked courses','Açtığın kurslar','دوره‌هایی که باز کردی','Tus cursos desbloqueados'),'')}
-      <div class="screen"><div class="pcard-list">${harbourCourseCards(owned)}</div></div></div>`;
-  }
   return `<div class="fade-in harbour-home">
     ${topbar(true,true)}
     ${harbourTabs()}

@@ -5011,6 +5011,14 @@ html[lang=fa] :is(.club-home,.club-page,.spk-scr){--club-text:Vazirmatn,Nunito,s
   .mb-lc-free .mb-cbox{margin-top:16px;}
   .mb-sample{margin-top:14px; text-align:start;}
   .mb-sample .mb-btn{width:100%; box-sizing:border-box;}
+  .mb-sample-compare{margin-block-start:5px}
+  .mb-sample-compare summary{padding:10px 0;min-height:44px;box-sizing:border-box;cursor:pointer;color:var(--fs-purple-ink);font-weight:750}
+  .mb-sample-compare :is(summary,button):focus-visible{outline:2px solid var(--fs-purple-ink);outline-offset:3px}
+  .mb-sample-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mb-sample-options section{padding:12px;background:var(--bg-elevated);border:1px solid var(--border-soft);border-radius:14px}
+  .mb-sample-options h3{margin:0 0 5px;color:var(--ink);font-size:14px;line-height:1.45}
+  .mb-sample-options p,.mb-sample .mb-sample-terms{margin:4px 0 9px;color:var(--ink-soft);font-size:13px;font-weight:550;line-height:1.55}
+  @media(max-width:420px){.mb-sample-options{grid-template-columns:1fr}}
   .mb-rvlock .mb-tag{margin-inline-end:2px;}
   /* MB-CSS-END */
   /* BB-CSS-BEGIN */
@@ -54173,15 +54181,43 @@ function mbSampleLabel(c, uid, started, fallback){
   return started ? CL('Continue free lesson','Ücretsiz derse devam et','ادامه‌ی درس رایگان','Continuar la lección gratis')
     : CL('Start free lesson','Ücretsiz derse başla','شروع درس رایگان','Empezar la lección gratis');
 }
+function mbSampleCompareHtml(c, uid, next){
+  // The Rounds and classic lesson finishers save different completion markers.
+  const done = courseRoundsOn(c.id, uid)
+    ? !!courseProg(c.id).done[uid + ':r3']
+    : courseUnitFinished(c.id, uid);
+  if(!done) return '';
+  const clubs = mbClubsOn();
+  return `<details class="mb-sample-compare">
+    <summary>${CL('Compare Plus and Guided','Plus ve Guided’ı karşılaştır','مقایسه‌ی Plus و Guided','Comparar Plus y Guided')}</summary>
+    <div class="mb-sample-options">
+      <section>
+        <h3 dir="auto">${CL('Plus · Learn at your own pace','Plus · Kendi hızında öğren','Plus · با سرعت خودت یاد بگیر','Plus · Aprende a tu ritmo')}</h3>
+        <p dir="auto">${CL('Unlock all premium courses, see your full progress reports and earn a FEschool certificate as you finish each level.','Tüm premium kurslara eriş, ayrıntılı ilerleme raporlarını gör ve bitirdiğin her seviye için FEschool sertifikanı al.','به همه‌ی دوره‌های ویژه دسترسی داری، گزارش کامل پیشرفتت رو می‌بینی و با تموم کردن هر سطح، گواهی FEschool می‌گیری.','Accede a todos los cursos premium, consulta tus informes completos de progreso y consigue un certificado de FEschool al terminar cada nivel.')}
+        ${clubs ? CL('Includes one Thursday speaking club seat per membership month.','Üyeliğinin her ayında perşembe konuşma kulübünde bir yer dahil.','در هر ماه عضویت، یک جا در باشگاه مکالمه‌ی پنجشنبه هم داری.','Incluye una plaza en el club de conversación de los jueves por mes de membresía.') : ''}</p>
+      </section>
+      <section>
+        <h3 dir="auto">${CL('Guided · Learn with a tutor','Guided · Bir eğitmenle öğren','Guided · با کمک معلم یاد بگیر','Guided · Aprende con un tutor')}</h3>
+        <p dir="auto">${CL('Everything in Plus, plus two private coaching sessions per membership month, personalized homework with feedback, and direct contact with a tutor.','Plus’taki her şeye ek olarak, üyeliğinin her ayında iki bire bir koçluk seansı, sana özel ödevler ve geri bildirim, bir eğitmenle doğrudan iletişim.','همه‌ی امکانات Plus، به‌اضافه‌ی دو جلسه‌ی کوچینگ خصوصی در هر ماه عضویت، تکلیف مخصوص خودت با بازخورد، و ارتباط مستقیم با معلم.','Incluye todo lo de Plus, más dos sesiones individuales de coaching por mes de membresía, tareas personalizadas con corrección y contacto directo con un tutor.')}
+        ${clubs ? CL('Thursday speaking club seats are included.','Perşembe konuşma kulübü yerleri dahil.','جاهای باشگاه مکالمه‌ی پنجشنبه هم شامل پکیج می‌شن.','Las plazas de los clubes de conversación de los jueves están incluidas.') : ''}</p>
+      </section>
+    </div>
+    ${clubs ? `<p class="mb-sample-terms" dir="auto">${CL('Seats depend on availability and are confirmed by Farin. Extra seats on Plus cost the regular club price.','Yerler kontenjana bağlıdır, Farin onaylar. Plus’ta ek yerler normal kulüp ücretine tabidir.','جاها به ظرفیت گروه بستگی دارن و فرین تأییدشون می‌کنه. در Plus، برای جاهای اضافه هزینه‌ی معمول باشگاه رو می‌پردازی.','Las plazas dependen de la disponibilidad y Farin las confirma. Con Plus, las plazas adicionales tienen el precio habitual del club.')}</p>` : ''}
+    <button class="btn btn-ghost mb-btn" data-action="mb-buy" data-plan="guided" data-from="${esc(c.id)}" data-uid="${esc(next)}">${CL('Choose Guided','Guided’ı seç','انتخاب Guided','Elegir Guided')} →</button>
+  </details>`;
+}
+
 function mbSampleEndHtml(c, uid){
   if(!c || mbPlan() !== 'free' || mbBazaar() || courseUnlocked(c.id) || coursePreviewOn() || !(c.freeUnits || []).includes(uid)) return '';
   const next = courseUnitAfter(c.id, uid);
   if(!next || courseUnitAccess(c, next)) return '';   // more of the free part to come
+  const comparison = mbSampleCompareHtml(c, uid, next);
   return `<div class="course-unlock mb-cbox mb-sample">
     <div class="mb-cbox-top">${mbTagHtml('plus')}<b>${CL('You finished your free lesson','Ücretsiz dersini bitirdin','درس رایگانت را تمام کردی','Terminaste tu lección gratis')}</b></div>
     <p dir="auto">${esc(CL('Plus opens the rest of this course.','Plus bu kursun devamını açar.','Plus بقیه‌ی این دوره را باز می‌کند.','Plus abre el resto de este curso.'))}</p>
-    <p dir="auto">${esc(mbPitch())}</p>
+    ${comparison ? '' : `<p dir="auto">${esc(mbPitch())}</p>`}
     <button class="cu-btn cu-orange mb-btn" data-action="mb-buy" data-plan="plus" data-from="${esc(c.id)}" data-uid="${esc(next)}">${CL('Continue with Plus','Plus ile devam et','ادامه با Plus','Continuar con Plus')} →</button>
+    ${comparison}
   </div>`;
 }
 

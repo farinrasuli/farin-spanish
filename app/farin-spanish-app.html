@@ -5149,10 +5149,8 @@ html[lang=fa] #app.learner-shell{--home-text:Vazirmatn,Nunito,sans-serif}
 .harbour-home .caption{color:var(--ink-soft);font-size:13px;font-weight:550;line-height:1.45;margin:0;white-space:normal}
 .harbour-home .map-title{align-items:center;margin-bottom:20px}
 .harbour-home .map-title h2,.harbour-for h2{font-size:clamp(18px,5.1cqw,20px);line-height:1.35;margin:2px 0 0;text-wrap:balance}
-.harbour-home .map-progress{display:grid;gap:5px;margin-block-start:10px}
-.harbour-home .map-progress .count-label{text-align:end;font-size:12.5px;font-weight:500}
-.harbour-home .map-progress .progress-track{background:#e8e1ee}
-.harbour-home .map-progress .progress-fill{background:#7555ad}
+.harbour-home .map-progress{margin-block-start:12px}
+.harbour-home .map-progress .pd-stage{display:block;color:var(--ink)}
 .harbour-home .next-action h3{margin:1px 0 0;line-height:1.27;color:#324e49;font-size:clamp(18px,5cqw,20px);font-weight:700;overflow-wrap:anywhere;text-wrap:pretty}
 .harbour-home .next-action{margin-top:28px}
 .harbour-home .primary{
@@ -5261,7 +5259,6 @@ html[dir=rtl] .profile-goals svg:last-child{transform:scaleX(-1)}
 html[lang=fa] .harbour-active{--home-text:Vazirmatn,Nunito,sans-serif;--home-title:Vazirmatn,Fredoka,Nunito,sans-serif;line-height:1.75;letter-spacing:0}
 html[lang=fa] .harbour-home :is(.display,.primary){font-weight:500;line-height:1.5}
 html[lang=fa] .harbour-home .next-action h3{text-align:right;font-family:var(--home-text);font-weight:550}
-html[lang=fa] .harbour-home .map-progress .count-label{font-size:13px;font-weight:425}
 html[lang=fa] .harbour-home :is(.caption,.harbour-video small,.fp-pair small){font-weight:425;line-height:1.7;font-size:13.5px}
 html[lang=fa] .harbour-home :is(.fp-pair p,.harbour-tabs button,.harbour-filters button,.harbour-full,.harbour-upgrade){font-size:14px;line-height:1.75;font-weight:450}
 html[lang=fa] .harbour-home .map-stop b{font-weight:500;font-size:12.5px;line-height:1.5}
@@ -20783,7 +20780,7 @@ function harbourForYou(p){
   </div>`;
 }
 
-function harbourRoad(p, roadmap, currentIndex, doneCount, meta){
+function harbourRoad(p, roadmap, currentIndex, meta){
   const season = harbourSeason(new Date());
   const here = CL('You’re here','Buradasın','اینجایی','Estás aquí');
   const item = roadmap[currentIndex];
@@ -20791,8 +20788,8 @@ function harbourRoad(p, roadmap, currentIndex, doneCount, meta){
   const stage = rrPageName(displayLevel(p));
   const subtitle = [goal ? goalMetaLabel(goal) : '',stage].filter(Boolean).join(' · ');
   const theme = roadmapThemeLabel(p) || CL('Your roadmap','Yol haritan','نقشه‌ی راهت','Tu hoja de ruta');
-  const count = spkNum(doneCount);
-  const completed = CL(count + (doneCount===1?' step complete':' steps complete'),count+' adım tamamlandı',count+' مرحله تموم شده',count+(doneCount===1?' paso completado':' pasos completados'));
+  const progress = pdPageProgress();
+  const progressLabel = CL('Roadmap progress','Yol haritası ilerlemesi','پیشرفت نقشه‌ی راه','Progreso de la ruta');
   const gated = spkGated(currentIndex);
   const upcoming = [];
   for(let i=currentIndex+(gated?0:1); i<roadmap.length && upcoming.length<2; i++){
@@ -20819,10 +20816,8 @@ function harbourRoad(p, roadmap, currentIndex, doneCount, meta){
       <button class="map-stop current" data-action="harbour-current"><b>${here}</b></button>${stops}
     </div>
     <div class="map-progress">
-      <p class="caption count-label">${esc(completed)}</p>
-      <div class="progress-track" role="progressbar" aria-label="${esc(CL('Roadmap progress','Yol haritası ilerlemesi','پیشرفت نقشه‌ی راه','Progreso de la ruta'))}" aria-valuemin="0" aria-valuemax="${roadmap.length}" aria-valuenow="${doneCount}">
-        <div class="progress-fill" style="width:${100 * doneCount / roadmap.length}%"></div>
-      </div>
+      <b class="pd-stage">${pdStageHtml(progress.lv)}</b>
+      <div class="pd-bar" role="progressbar" aria-label="${esc(progressLabel + ': ' + pdStageName(progress.lv))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.pct}"><i style="width:${progress.pct}%;" aria-hidden="true"></i></div>
     </div>
     <div class="harbour-stop-info" role="status" hidden></div>
     <section class="next-action">
@@ -21900,7 +21895,7 @@ function renderRoadmapCard(p){
   const currentIndex = firstOpen >= 0 ? firstOpen : (allDone && !reportDone ? reportIdx : -1);
   if(state.view === 'dashboard' && harbourPanel() !== 'full' && firstOpen >= 0){
     prepareSpeakingGate(roadmap.length, firstOpen);
-    return harbourRoad(p, roadmap, firstOpen, doneCount, TYPE_META);
+    return harbourRoad(p, roadmap, firstOpen, TYPE_META);
   }
   const cardArt = roadmapCardArt(roadmap);
   // Lock rule (Farin 2026-10-18): a step is locked when it is not done AND it comes after the current one.

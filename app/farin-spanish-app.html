@@ -14961,6 +14961,16 @@ function stopRadioWatch(){
   run.frame.remove();
   run.link.hidden = false;
 }
+function radioWatchRoutePriority(retry, preferYouTube){
+  const direct = document.querySelector('.radio-tv-page [data-action="radio-tv-youtube"]');
+  if(!retry || !direct) return;
+  retry.classList.toggle('btn-primary', !preferYouTube);
+  retry.classList.toggle('btn-ghost', preferYouTube);
+  direct.classList.toggle('btn-primary', preferYouTube);
+  direct.classList.toggle('btn-ghost', !preferYouTube);
+  if(preferYouTube){ retry.before(direct); direct.style.marginTop = '0'; retry.style.marginTop = '8px'; }
+  else { retry.after(direct); retry.style.marginTop = '0'; direct.style.marginTop = '8px'; }
+}
 function radioWatchUnavailable(run, timerOnly){
   if(radioWatchSession !== run) return;
   if(timerOnly && run.playerReady) return;
@@ -14971,11 +14981,12 @@ function radioWatchUnavailable(run, timerOnly){
   clearInterval(run.timer);
   run.sample = null;
   run.link.hidden = false;
+  if(!timerOnly) radioWatchRoutePriority(run.link, true);
   run.link.textContent = L('Retry player','Oynatıcıyı yeniden dene','پخش‌کننده رو دوباره امتحان کن','Reintentar el reproductor');
   run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true)
     : timerOnly
       ? L('Tap Play on the video, or watch on YouTube.','Videonun oynatma düğmesine dokun veya YouTube’da izle.','دکمهٔ پخش روی ویدیو رو بزن یا توی یوتیوب تماشا کن.','Pulsa reproducir en el vídeo o míralo en YouTube.')
-      : L('The YouTube player reported an error. Retry here or open the video on YouTube.','YouTube oynatıcısı hata verdi. Burada yeniden dene veya videoyu YouTube’da aç.','پخش‌کنندهٔ یوتیوب خطا داد. دوباره همین‌جا امتحان کن یا ویدیو رو در یوتیوب باز کن.','El reproductor de YouTube dio un error. Reintenta aquí o abre el vídeo en YouTube.');
+      : L('YouTube couldn’t play the video here. Try opening it on YouTube. Any sign-in prompt inside the player is from YouTube.','YouTube videoyu burada oynatamadı. Videoyu YouTube’da açmayı dene. Oynatıcı oturum açmanı isterse bu istek YouTube’dan gelir.','ویدیو اینجا پخش نشد. می‌تونی همون ویدیو رو توی یوتیوب باز کنی. درخواست ورود داخل پخش‌کننده از طرف یوتیوبه.','YouTube no pudo reproducir el vídeo aquí. Prueba a abrirlo en YouTube. Si el reproductor te pide iniciar sesión, es YouTube quien lo pide.');
 }
 function openRadioOnYouTube(link, event){
   if(event.defaultPrevented) return;
@@ -15034,6 +15045,7 @@ function watchRadioInTv(link, event){
     if(!radioWatchSession.playerIssue) return;
     stopRadioWatch();
   }
+  radioWatchRoutePriority(link, false);
   link.textContent = L('Watch here','Burada izle','همین‌جا تماشا کن','Ver aquí');
   const status = document.getElementById('radio-tv-status');
   if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS);

@@ -20807,7 +20807,8 @@ function harbourWatch(p){
   const byLevel = [...groups].sort(([,a],[,b])=>rank(a.levels[0])-rank(b.levels[0]) ||
     rank(a.levels[a.levels.length-1])-rank(b.levels[b.levels.length-1]));
   return byLevel.map(([label,group])=>{
-    const tiles = [...group.items].sort((a,b)=>Number(b===recommended)-Number(a===recommended));
+    const tiles = [...group.items].reverse().sort((a,b)=>Number(b===recommended)-Number(a===recommended)).slice(0,4);
+    const more = group.items.length > 4 ? `<p><a class="harbour-watch-more" href="https://www.youtube.com/@feschoolradio" target="_blank" rel="noopener noreferrer">${esc(CL('More on YouTube','YouTube’da daha fazlası','ویدیوهای بیشتر در یوتیوب','Más en YouTube'))}</a></p>` : '';
     return `<section class="harbour-watch-level">
       <h3><bdi>${esc(label)}</bdi></h3>
       <div class="harbour-watch-grid">${tiles.map(m=>`<button type="button" class="harbour-video" data-action="nav" data-view="media-session" data-id="${esc(m.id)}">
@@ -20816,7 +20817,7 @@ function harbourWatch(p){
           onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.hidden=true;}">${ICONS.play}</span>
         <span class="harbour-video-body"><small>FEschool Radio · <bdi>${esc(label)}</bdi></small>
         <strong dir="auto">${esc(radioTitle(m,false))}</strong></span>
-      </button>`).join('')}</div>
+      </button>`).join('')}</div>${more}
     </section>`;
   }).join('');
 }

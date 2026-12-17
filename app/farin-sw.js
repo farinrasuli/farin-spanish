@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v133';   // Faster Admin users and members
+const CACHE = 'farin-spanish-v134';   // Admin quota and targeted reads
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files

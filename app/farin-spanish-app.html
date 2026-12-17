@@ -5483,6 +5483,8 @@ html[lang=fa] .msg-harbour :is(.msg-h,.msg-new-btn){font-weight:550;line-height:
 <script src="vendor/firebase-10.7.1/firebase-auth-compat.js"></script>
 <script>
 // Keep the last working Firebase route for this page. The two proxy addresses share the existing host allowlist.
+// A confirmed Firestore quota response applies to this database on all three routes.
+var feAdminQuota = false;
 function feRoadDown(resp){
   return resp.status === 429 || resp.status >= 500 ||
     (resp.status >= 400 && !/json/i.test(resp.headers.get('content-type') || ''));
@@ -5516,6 +5518,12 @@ function feRoadDown(resp){
         if(!feRoadDown(resp)){ remember(road); return resp; }
         if(next >= order.length) return resp;
         if(!repeatable || (signal && signal.aborted)){ remember(order[next]); return resp; }
+        if(fs && location.hash === '#admin' && resp.status === 429){
+          return resp.clone().json().catch(function(){ return null; }).then(function(result){
+            if(result && result.error && result.error.status === 'RESOURCE_EXHAUSTED') return resp;
+            return tryRoad(next).catch(function(){ return resp; });
+          });
+        }
         return tryRoad(next).catch(function(){ return resp; });
       }, function(err){
         if(next >= order.length) throw err;
@@ -5614,7 +5622,9 @@ function feRoadDown(resp){
   var KEEPALIVE_MAX = 60000;
   function bodyBytes(t){ try{ return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(t).length : t.length * 3; }catch(e){ return Infinity; } }
   function req(method, url, headers, body, keep){
-    var ctl = (method === 'GET' && typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var adminRead = location.hash === '#admin' && (method === 'GET' || /:runQuery$/.test(url));
+    if(adminRead && feAdminQuota) return Promise.reject(new Error('Firestore read quota reached. Use Check again to reconnect.'));
+    var ctl = ((method === 'GET' || adminRead) && typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer = ctl ? setTimeout(function(){ ctl.abort(); }, READ_TIMEOUT_MS) : null;
     var init = {method: method, headers: headers, body: body !== undefined ? JSON.stringify(body) : undefined};
     if(keep && init.body && bodyBytes(init.body) < KEEPALIVE_MAX) init.keepalive = true;
@@ -5627,8 +5637,13 @@ function feRoadDown(resp){
           try{ json = text ? JSON.parse(text) : null; }catch(e){}
           if(!resp.ok){
             if(resp.status === 404) return {__notFound: true};
+            if(adminRead && resp.status === 429 && json && json.error && json.error.status === 'RESOURCE_EXHAUSTED'){
+              feAdminQuota = true;
+              window.dispatchEvent(new Event('fe-admin-quota'));
+            }
             throw toError(json, 'HTTP ' + resp.status);
           }
+          if(adminRead && !json) throw new Error('Incomplete database response. Please retry.');
           return json;
         });
       });
@@ -5695,19 +5710,27 @@ function feRoadDown(resp){
     return next;
   };
   CollRef.prototype.limit = function(n){ var next = cloneColl(this); next._limit = n; return next; };
+  CollRef.prototype.beforeId = function(id){ var next = cloneColl(this); next._beforeId = id; return next; };
   CollRef.prototype.get = function(fields){
     var self = this;
-    if(self._where || self._limit){
+    if(self._where || self._limit || self._beforeId){
       var q = {from: [{collectionId: self.collPath}]};
       if(self._where) q.where = self._where.length === 1 ? self._where[0] : {compositeFilter: {op: 'AND', filters: self._where}};
       if(self._orderBy){ var ob = self._orderBy.split(' '); q.orderBy = [{field: {fieldPath: ob[0]}, direction: ob[1] === 'desc' ? 'DESCENDING' : 'ASCENDING'}]; }
       if(self._limit) q.limit = self._limit;
+      if(self._beforeId){
+        q.orderBy = [{field:{fieldPath:'__name__'},direction:'ASCENDING'}];
+        q.endAt = {before:true, values:[{referenceValue:BASE.slice(BASE.indexOf('projects/')) + '/' + self.collPath + '/' + self._beforeId}]};
+      }
+      if(Array.isArray(fields)) q.select = {fields:fields.map(function(fieldPath){ return {fieldPath:fieldPath}; })};
       return authHeaders().then(function(h){
         h = Object.assign({'Content-Type': 'application/json'}, h);
         return req('POST', BASE + ':runQuery', h, {structuredQuery: q});
       }).then(function(json){
+        if(location.hash === '#admin' && !Array.isArray(json)) throw new Error('Incomplete query response. Please retry.');
         var docs = [];
         (Array.isArray(json) ? json : []).forEach(function(r){
+          if(r && r.error) throw toError(r);
           if(!r || !r.document) return;
           var d = r.document;
           docs.push({id: d.name.split('/').pop(), exists: true, createTime: d.createTime || '', updateTime: d.updateTime || '', data: function(){ return decodeFields(d.fields || {}); }});
@@ -49000,19 +49023,34 @@ function adminChatRender(){
   window.scrollTo(0, y);
   if(focusId){ const el = document.getElementById(focusId); if(el){ el.focus(); if(pos !== null && typeof el.setSelectionRange === 'function'){ try{ el.setSelectionRange(pos, pos); }catch(e){} } } }
 }
+let adminChatSince = 0;
 function adminChatsLoad(silent){
   if(adminChatsLoading || typeof firebase === 'undefined') return;
   adminChatsLoading = true;
   if(!silent){ adminChatsError = ''; renderAdminPage(); }
-  firebase.firestore().collection('progress').where('kind', '==', 'chat').get().then(snap=>{
-    const list = snap.docs.map(d=>Object.assign({id:d.id}, d.data())).filter(d=>d.id.indexOf(MSG_PREFIX) === 0);
+  // Only learner replies can add unread work. Keep a small overlap for in-flight messages.
+  // Explicit reload and opening Inbox still reconcile edits, deletions and other devices.
+  const db = firebase.firestore().collection('progress'), started = Date.now(), version = adminDirectoryVersion;
+  const delta = silent && adminChatSince && adminChats;
+  const query = delta ? db.where('lAt','>=',adminChatSince - 60000) : db.where('kind','==','chat');
+  query.get().then(snap=>{
+    if(version !== adminDirectoryVersion) return;
+    const incoming = snap.docs.filter(d=>d.id.startsWith(MSG_PREFIX)).map(d=>Object.assign({id:d.id}, d.data())).filter(d=>d.kind === 'chat');
+    adminChatSince = started;
+    if(delta && !incoming.length){ adminChatsLoading = false; return; }
+    const byId = new Map((delta ? adminChats : []).map(d=>[d.id,d]));
+    incoming.forEach(d=>byId.set(d.id,d));
+    const list = Array.from(byId.values());
     const sig = JSON.stringify(list.map(d=>[d.id, d.lAt, d.fAt, d.status, d.aSeen, (d.gone || []).length]).sort());
     const changed = sig !== adminChatsSig;
     adminChatsSig = sig; adminChats = list; adminChatsLoading = false; adminChatsError = '';
     if(!silent || changed) adminChatRender();
     if(!adminChatCleaned){ adminChatCleaned = true; adminChatsCleanup(); }
     if(!adminChatPoll) adminChatPoll = setInterval(()=>{
-      try{ if(!document.hidden && firebase.auth().currentUser && !adminChatBusy) adminChatsLoad(true); }catch(e){}
+      try{
+        const delay = adminTab === 'inbox' ? 30000 : 180000;
+        if(!feAdminQuota && !document.hidden && firebase.auth().currentUser && !adminChatBusy && Date.now() - adminChatSince >= delay) adminChatsLoad(true);
+      }catch(e){}
     }, 30000);
   }).catch(err=>{ adminChatsLoading = false; if(!silent){ adminChatsError = err.message || String(err); renderAdminPage(); } });
 }
@@ -50988,15 +51026,61 @@ const ADMIN_SECTIONS = [
 ];
 function adminSection(key){ return ADMIN_SECTIONS.find(s=>s.key === key) || null; }
 // Everything loads once after sign-in, so Home can count every section at the same time.
+let adminQuotaTimer = null, adminCheckingQuota = false;
+function adminQuotaNotice(){
+  if(!feAdminQuota && !adminCheckingQuota) return '';
+  return '<div class="ap-card" role="status"><b>Firestore read limit reached</b>' +
+    '<p>New data is unavailable. Any lists you can see are from the last successful load. The daily limit usually resets around midnight Pacific time.</p>' +
+    '<button class="ap-chip" data-admin-action="quota-retry"' + (adminCheckingQuota ? ' disabled>Checking…' : '>Check again') + '</button></div>';
+}
+function adminQuotaWait(){
+  if(adminQuotaTimer || !adminLoadedFor) return;
+  adminQuotaTimer = setTimeout(()=>{
+    adminQuotaTimer = null;
+    if(!feAdminQuota || !adminLoadedFor) return;
+    if(document.hidden || !['home','members','users','payments'].includes(adminTab)) adminQuotaWait();
+    else adminQuotaRetry();
+  }, 15 * 60000);
+}
+window.addEventListener('fe-admin-quota', ()=>{
+  if(!adminLoadedFor || adminQuotaTimer) return;
+  adminQuotaWait();
+  setTimeout(()=>{ if(feAdminQuota && adminLoadedFor) renderAdminPage(); }, 0);
+});
+function adminQuotaRetry(){
+  if(adminCheckingQuota || !adminLoadedFor) return;
+  clearTimeout(adminQuotaTimer); adminQuotaTimer = null;
+  adminCheckingQuota = true;
+  feAdminQuota = false;
+  renderAdminPage();
+  const version = adminDirectoryVersion;
+  firebase.firestore().collection('progress').doc(ADMIN_SEEN_DOC).get().then(()=>{
+    if(version !== adminDirectoryVersion) return;
+    adminCheckingQuota = false;
+    adminLoadedFor = '';
+    adminLoadAll();
+  }).catch(()=>{
+    if(version !== adminDirectoryVersion) return;
+    adminCheckingQuota = false; feAdminQuota = true;
+    adminQuotaWait(); renderAdminPage();
+  });
+}
 function adminLoadAll(){
   try{ adminNtStatsSoon(); }catch(e){}
   const u = firebase.auth().currentUser, uid = (u && (u.uid || u.email)) || 'admin';
   if(adminLoadedFor === uid) return;
   adminLoadedFor = uid;
-  adminSeenLoad(); adminMbLoad(); loadAdminUsers(); adminSpkLoad(); loadAdminContacts(); adminContactsOtherLoad(); adminWaitlistLoad(); adminChatsLoad(); adminReviewsLoad(); adminAccessLoad(); loadAdminStudents();
+  // One required read first. If the quota is exhausted, do not launch every collection query.
+  const version = adminDirectoryVersion;
+  adminSeenLoad().then(()=>{
+    if(feAdminQuota || version !== adminDirectoryVersion) return;
+    adminMbLoad(); loadAdminUsers(); adminSpkLoad(); loadAdminContacts(); adminContactsOtherLoad(); adminWaitlistLoad(); adminChatsLoad(); adminReviewsLoad(); adminAccessLoad(); loadAdminStudents();
+  });
 }
 function adminSeenLoad(){
-  firebase.firestore().collection('progress').doc(ADMIN_SEEN_DOC).get().then(doc=>{
+  const version = adminDirectoryVersion;
+  return firebase.firestore().collection('progress').doc(ADMIN_SEEN_DOC).get().then(doc=>{
+    if(version !== adminDirectoryVersion) return;
     const d = (doc.exists && doc.data()) || {};
     adminSeen = Object.assign({}, d.seen || {});
     adminContacted = Array.isArray(d.contacted) ? d.contacted.slice() : [];
@@ -51008,7 +51092,7 @@ function adminSeenLoad(){
     // 2026-12-03: a failed read keeps adminSeen null and tries again. It used to set adminSeen = {}, and the next save (opening any
     // section with waiting items) then wrote empty seen / contacted / invited over the stored ones (the REST merge replaces each top-level field).
     renderAdminPage();
-    setTimeout(()=>{ if(adminSeen === null && adminLoadedFor) adminSeenLoad(); }, 15000);
+    if(!feAdminQuota) setTimeout(()=>{ if(version === adminDirectoryVersion && !feAdminQuota && adminSeen === null && adminLoadedFor) adminSeenLoad(); }, 15000);
   });
 }
 function adminSeenAt(k){ return adminSeen && adminSeen[k] ? Number(adminSeen[k]) : Date.now() - 7*DAY_MS; }
@@ -51139,7 +51223,7 @@ function adminGo(key, filter){
   if(key === 'insights' && filter === 'groups') return adminGo('classes');   // Group classes left Insights for their own section (2026-11-16)
   if(!adminSection(key)){ adminTab = 'home'; renderAdminPage(); window.scrollTo(0, 0); return; }
   adminTab = key;
-  if(key === 'inbox'){ adminChatOpen = null; adminChatConfirm = false; if(filter) adminChatFilter = filter; if(adminChats === null) adminChatsLoad(); }
+  if(key === 'inbox'){ adminChatOpen = null; adminChatConfirm = false; if(filter) adminChatFilter = filter; if(adminChats === null || Date.now() - adminChatSince > 30000) adminChatsLoad(); }
   if(key === 'users'){ adminUserOpen = null; adminUsersPage = 0; if(filter) adminUsersFilter = filter; adminMarkSeen('users'); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
   if(key === 'waitlist'){ if(filter) adminWaitlistFilter = filter; if(adminWaitlist === null && !adminWaitlistLoading) adminWaitlistLoad(); }
   if(key === 'reviews'){ if(filter){ adminReviewFilter = filter; adminReviewOpen = null; } if(adminReviews === null && !adminReviewsLoading) adminReviewsLoad(); }
@@ -51294,7 +51378,8 @@ function renderAdminPage(){
     if(s) adminMarkSectionSeen(s.key, all);   // an open section's number clears (2026-12-01)
     const todo = adminTodoUnseen(all);
     if(!s) adminTab = 'home';
-    const main = s ? renderAdminSectionPage(s, todo) : renderAdminHome(todo);
+    const blocked = (feAdminQuota || adminCheckingQuota) && !adminPeople && !adminMbMembers && !adminChats;
+    const main = adminQuotaNotice() + (blocked ? '' : (s ? renderAdminSectionPage(s, todo) : renderAdminHome(todo)));
     html = `<div class="ap">${renderAdminNav(todo)}<main class="ap-main">${main}</main></div>`;
   }
   const search = document.activeElement;
@@ -52102,6 +52187,7 @@ function bindAdminActions(root){
     el.onclick = function(){
       const action = el.dataset.adminAction;
       // Admin v2 (2026-11-13): Home, section pages, a learner's profile. Every older 'tab-…' action opens its section page.
+      if(action === 'quota-retry'){ adminQuotaRetry(); return; }
       if(action === 'ap-home'){ adminTab = 'home'; renderAdminPage(); window.scrollTo(0, 0); return; }
       if(action.indexOf('nt-') === 0){ adminNotifyAction(action, el); return; }
       if(action.indexOf('mb-') === 0){ adminMbAction(action, el); return; }   // admin › Payments + Members (membership)
@@ -52710,6 +52796,8 @@ const DAY_MS = 86400000;
 let adminDirectoryVersion = 0;
 function adminDirectoryReset(){
   adminDirectoryVersion++;
+  clearInterval(adminChatPoll); adminChatPoll = null; adminChatSince = 0; adminChatsLoading = false;
+  clearTimeout(adminQuotaTimer); adminQuotaTimer = null; feAdminQuota = false; adminCheckingQuota = false;
   adminUsersLoading = false; adminPeople = adminMbIndexFor = null; adminMbByHash.clear(); adminLoginsByCode = {};
   adminUsersQuery = ''; adminUsersPage = adminMembersPage = 0;
   adminMbPending = null; adminMbMembers = adminMbPays = null;
@@ -52724,7 +52812,15 @@ function loadAdminUsers(){
   const db = firebase.firestore().collection('progress');
   // Shared collection also stores receipts, chats and submissions. Keep older untyped accounts.
   const fields = ['profile','progress','roadmap','savedAt','app','kind','loginFor','revoked','loginName','pass'];
-  return Promise.all([db.get(fields), db.doc(ADMIN_HIDDEN_DOC).get()]).then(([snap, hiddenDoc])=>{
+  // Recovery codes in both apps use only digits and uppercase letters. Other record IDs
+  // use lowercase prefixes. Fetch login records separately without scanning chat or media history.
+  const directory = Promise.all([db.beforeId('a').get(fields), db.where('kind','==','login').get(fields)])
+    .then(([accounts, logins])=>({docs:accounts.docs.concat(logins.docs.filter(d=>d.id.startsWith(LOGIN_DOC_PREFIX)))}))
+    .catch(err=>{
+      if(err.code === 'INVALID_ARGUMENT' || err.code === 'FAILED_PRECONDITION') return db.get(fields);
+      throw err;
+    });
+  return Promise.all([directory, db.doc(ADMIN_HIDDEN_DOC).get()]).then(([snap, hiddenDoc])=>{
     if(version !== adminDirectoryVersion) return;
     adminUsersHidden = (hiddenDoc.exists && (hiddenDoc.data() || {}).hidden) || [];
     const docs = snap.docs.map(d=>Object.assign({id:d.id}, d.data()));

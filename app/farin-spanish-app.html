@@ -5518,7 +5518,7 @@ function feRoadDown(resp){
         if(!feRoadDown(resp)){ remember(road); return resp; }
         if(next >= order.length) return resp;
         if(!repeatable || (signal && signal.aborted)){ remember(order[next]); return resp; }
-        if(fs && location.hash === '#admin' && resp.status === 429){
+        if(fs && resp.status === 429){
           return resp.clone().json().catch(function(){ return null; }).then(function(result){
             if(result && result.error && result.error.status === 'RESOURCE_EXHAUSTED') return resp;
             return tryRoad(next).catch(function(){ return resp; });
@@ -5636,14 +5636,14 @@ function feRoadDown(resp){
           var json = null;
           try{ json = text ? JSON.parse(text) : null; }catch(e){}
           if(!resp.ok){
-            if(resp.status === 404) return {__notFound: true};
+            if(resp.status === 404 && method !== 'PATCH') return {__notFound: true};
             if(adminRead && resp.status === 429 && json && json.error && json.error.status === 'RESOURCE_EXHAUSTED'){
               feAdminQuota = true;
               window.dispatchEvent(new Event('fe-admin-quota'));
             }
             throw toError(json, 'HTTP ' + resp.status);
           }
-          if(adminRead && !json) throw new Error('Incomplete database response. Please retry.');
+          if((adminRead || method === 'GET') && !json) throw new Error('Incomplete database response. Please retry.');
           return json;
         });
       });
@@ -5667,11 +5667,16 @@ function feRoadDown(resp){
     var self = this;
     var merge = opts && opts.merge;
     var qs = merge ? Object.keys(data || {}).map(function(k){ return 'updateMask.fieldPaths=' + encodeURIComponent(k); }).join('&') : '';
+    if(opts && opts.createOnly) qs += (qs ? '&' : '') + 'currentDocument.exists=false';
+    if(opts && opts.matchTime) qs += (qs ? '&' : '') + 'currentDocument.updateTime=' + encodeURIComponent(opts.matchTime);
     var url = self.url + (qs ? '?' + qs : '');
     return authHeaders().then(function(h){
       h = Object.assign({'Content-Type': 'application/json'}, h);
       return req('PATCH', url, h, {fields: encodeFields(data)}, !!(opts && opts.keepalive));
-    }).then(function(json){ return {updateTime: (json && json.updateTime) || ''}; });   // the server time of the write (membership offer clock, 2026-11-25)
+    }).then(function(json){
+      if(opts && opts.requireAck && !(json && json.updateTime)) throw new Error('Backup not confirmed');
+      return {updateTime: (json && json.updateTime) || ''};
+    });   // the server time of the write (membership offer clock, 2026-11-25)
   };
   DocRef.prototype.update = function(data){
     return this.set(data, {merge: true});
@@ -12250,41 +12255,163 @@ function generateRecoveryCode(){
   for(let i=0;i<10;i++) s += chars[Math.floor(Math.random()*chars.length)];
   return s.slice(0,5) + '-' + s.slice(5);
 }
-let cloudSyncTimer = null;
-function syncToCloud(){
-  if(cloudSyncTimer) clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = setTimeout(()=>cloudBackup(false), 1500);
-}
-// The backup itself: syncToCloud's timer, or at once when the page goes hidden with one still waiting (cloudBackupOnHide).
-async function cloudBackup(hiding){
-  cloudSyncTimer = null;
+// The regular local save holds the work. Keep only synchronization metadata beside it.
+// No passwords, progress payloads or duplicate copies of lessons in the retry queue.
+const backupKey = STORAGE_KEY + '.sync.v1';
+let cloudSyncTimer = null, backupActive = null, backupGeneration = 0;
+let backupState = readBackupState();
+function readBackupState(){
   try{
-    const code = state.profile.recoveryCode;
-    if(!code || typeof firebase === 'undefined') return;
-    // Never back up a half-finished "Redo my diagnostic" (roadmap cleared,
-    // completedDiagnostic false): it used to overwrite the cloud copy, so
-    // the next login came back with no roadmap.
-    if(!state.profile.completedDiagnostic) return;
+    const meta = JSON.parse(localStorage.getItem(backupKey));
+    if(meta && meta.code && meta.code === state.profile.recoveryCode) return meta;
+  }catch(e){}
+  return {};
+}
+function rememberBackup(){
+  try{
+    if(backupState.code) localStorage.setItem(backupKey, JSON.stringify(backupState));
+    else localStorage.removeItem(backupKey);
+  }catch(e){}
+  const box = document.getElementById('backup-status');
+  if(box) box.innerHTML = backupStatus();
+}
+function startBackupAccount(code, updateTime, create){
+  clearTimeout(cloudSyncTimer); cloudSyncTimer = null;
+  backupState = code ? {code, version:updateTime || '', create:!!create} : {};
+  backupGeneration++;
+  rememberBackup();
+}
+function backupStatus(){
+  const m = backupState;
+  if(!m.code || m.code !== state.profile.recoveryCode || (m.pending && !m.failed)) return '';
+  const text = m.conflict
+    ? CL('The cloud copy changed. Your work is still on this device. Check both copies before switching devices.', 'Buluttaki kayıt değişti. Çalışman hâlâ bu cihazda. Cihaz değiştirmeden önce iki kaydı da kontrol et.', 'نسخهٔ ابری تغییر کرده. پیشرفتت هنوز روی این دستگاهه. قبل از عوض کردن دستگاه، هر دو نسخه رو بررسی کن.', 'La copia en la nube cambió. Tu progreso sigue en este dispositivo. Revisa ambas copias antes de cambiar de dispositivo.')
+    : m.pending
+    ? CL('Saved on this device. Cloud backup will retry automatically. Keep your app data until it finishes.', 'Bu cihaza kaydedildi. Bulut yedeklemesi otomatik olarak yeniden denenecek. Bitene kadar uygulama verilerini silme.', 'روی این دستگاه ذخیره شد. پشتیبان‌گیری دوباره خودکار انجام می‌شه. تا تموم نشده داده‌های اپ رو پاک نکن.', 'Guardado en este dispositivo. La copia en la nube se reintentará automáticamente. Conserva los datos de la app hasta que termine.')
+    : m.ok ? CL('Last cloud backup','Son bulut yedeği','آخرین پشتیبان‌گیری ابری','Última copia en la nube') + ' · ' + new Date(m.ok).toLocaleString() : '';
+  if(!text) return '';
+  const button = m.conflict ? CL('Compare copies','Kayıtları karşılaştır','مقایسهٔ نسخه‌ها','Comparar copias') : CL('Retry now','Şimdi yeniden dene','دوباره تلاش کن','Reintentar');
+  return '<div class="card-flat" style="margin:12px 0;font-size:14px;line-height:1.5">' + esc(text) +
+    (m.pending ? '<div style="margin-top:8px"><button class="btn btn-sm btn-ghost" data-action="backup-retry">' + button + '</button></div>' : '') + '</div>';
+}
+function scheduleBackup(ms){
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(()=>cloudBackup(false), ms);
+}
+function syncToCloud(){
+  if(location.hash === '#admin') return;
+  const p = state.profile;
+  if((backupState.code || null) !== (p.recoveryCode || null)) startBackupAccount(p.recoveryCode);
+  if(!p.recoveryCode || !p.completedDiagnostic) return;
+  backupGeneration++;
+  if(!backupState.pending){
+    backupState.pending = Date.now();
+    rememberBackup();
+  }
+  if(!backupState.conflict) scheduleBackup(Math.max(1500, (backupState.next || 0) - Date.now()));
+}
+function backupPause(m, conflict){
+  if(m !== backupState) return;
+  m.failed = true;
+  m.conflict = conflict;
+  m.tries = (m.tries || 0) + 1;
+  const delay = Math.min(900000, 15000 * 2 ** Math.min(6, m.tries - 1));
+  m.next = Date.now() + delay;
+  rememberBackup();
+  if(!conflict) scheduleBackup(delay);
+}
+async function sendBackup(m, hiding){
+  const current = ()=>m === backupState && m.code === state.profile.recoveryCode && state.profile.completedDiagnostic;
+  if(!current()) return false;
+  try{
     const progress = state.progress;
     if(await stkRefreshDay()){
-      if(state.progress !== progress || state.profile.recoveryCode !== code) return;
-      try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+      if(!current() || progress !== state.progress) return false;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
-    if(state.progress !== progress || state.profile.recoveryCode !== code || !state.profile.completedDiagnostic) return;
-    const ref = firebase.firestore().collection('progress').doc(code), data = {
-      app: 'es', profile: state.profile, progress: state.progress, roadmap: state.roadmap || null, savedAt: Date.now()
-    };
-    // keepalive asked for when hiding (the REST client uses it only under ~60 KB); a browser that refuses it gets a normal fetch at once
-    ref.set(data, hiding ? {keepalive: true} : undefined).catch(()=>hiding ? ref.set(data) : null).catch(()=>{});
-  }catch(e){}
+    if(!current() || progress !== state.progress) return false;
+    const ref = firebase.firestore().collection('progress').doc(m.code);
+    // Legacy saves have no revision. Only a failed or interrupted write needs a comparison read.
+    if(m.failed && !m.version && !m.create){
+      const doc = await ref.get();
+      if(!current() || progress !== state.progress) return false;
+      if(doc.exists){
+        const server = doc.data() || {};
+        if(!doc.updateTime || !server.profile || (server.app || 'en') !== LOGIN_APP ||
+            (server.profile.recoveryCode && server.profile.recoveryCode !== m.code) ||
+            !Number(server.savedAt) || Number(server.savedAt) > m.pending && Number(server.savedAt) !== m.sent){
+          backupPause(m, true); return false;
+        }
+        m.version = doc.updateTime;
+      }else m.create = true;
+    }
+    const generation = backupGeneration;
+    const body = {profile:state.profile, progress:state.progress, roadmap:state.roadmap || null, savedAt:Date.now()};
+    if(LOGIN_APP !== 'en') body.app = LOGIN_APP;
+    m.sent = body.savedAt;
+    rememberBackup();
+    const opts = {keepalive:!!hiding, createOnly:m.create, matchTime:m.version, requireAck:true};
+    const result = await ref.set(body, opts);
+    if(!current()) return false;
+    m.version = result.updateTime; m.create = false; m.ok = Date.now();
+    m.failed = false; m.conflict = false; m.next = 0; m.tries = 0;
+    if(generation === backupGeneration) m.pending = 0;
+    else scheduleBackup(1500);
+    rememberBackup();
+    return true;
+  }catch(err){
+    if(current()) backupPause(m, ['FAILED_PRECONDITION','ALREADY_EXISTS','ABORTED','NOT_FOUND'].includes(err.code));
+    return false;
+  }
 }
-/* P7 (2026-12-05): a backup waiting in syncToCloud's 1.5 s timer was lost when the learner left right after a card (a phone freezes or
-   closes a hidden page before the timer fires), so the cloud missed what they had just done. When the page goes hidden, a waiting backup
-   is sent at once with a normal fetch, and keepalive (the request outlives a closing page) only when its body is under about 60 KB, the
-   browser's keepalive limit being 64 KB (the REST client checks: DocRef.set(data, {keepalive})). Nothing waiting = nothing sent, so going
-   away never writes a stale device's account over a newer cloud copy. The pagehide handler that stops the mic is separate and unchanged.
-   When the page is shown again (a tab left open since yesterday), today's day number goes into the first-weeks record (p7Open). */
-function cloudBackupOnHide(){ if(cloudSyncTimer){ clearTimeout(cloudSyncTimer); cloudBackup(true); } }
+async function cloudBackup(hiding){
+  clearTimeout(cloudSyncTimer); cloudSyncTimer = null;
+  const m = backupState;
+  if(!m.pending || m.conflict || !m.code || location.hash === '#admin') return false;
+  if(backupActive){
+    await backupActive;
+    if(m !== backupState || !m.pending) return !m.pending;
+    if(m.failed || m.conflict || backupActive) return false;
+  }
+  backupActive = sendBackup(m, hiding);
+  try{ return await backupActive; }finally{ backupActive = null; }
+}
+function resumeBackup(){
+  if(location.hash !== '#admin' && !document.hidden && backupState.pending && !backupState.conflict && !backupActive){
+    scheduleBackup(800);
+  }
+}
+if(backupState.pending && location.hash !== '#admin'){
+  backupState.failed = true;
+  resumeBackup();
+}
+window.addEventListener('online', resumeBackup);
+document.addEventListener('visibilitychange', resumeBackup);
+async function reviewBackup(){
+  const m = backupState;
+  if(!m.conflict){ resumeBackup(); return; }
+  try{
+    const doc = await firebase.firestore().collection('progress').doc(m.code).get();
+    if(m !== backupState) return;
+    const remote = doc.exists && doc.data();
+    if(!remote || !remote.profile || !doc.updateTime || (remote.app || 'en') !== LOGIN_APP ||
+       (remote.profile.recoveryCode && remote.profile.recoveryCode !== m.code)) throw new Error();
+    // A lost response can leave the preceding write committed. No second copy is needed.
+    const same = Number(remote.savedAt) === m.sent;
+    const details = CL('This device','Bu cihaz','این دستگاه','Este dispositivo') + ': ' + (Number(state.progress.xp)||0) + ' XP\n' +
+      CL('Cloud','Bulut','فضای ابری','Nube') + ': ' + (Number((remote.progress||{}).xp)||0) + ' XP · ' + new Date(doc.updateTime).toLocaleString();
+    if(!same && !confirm(details + '\n\n' + CL('Replace the cloud copy with this device’s progress? This cannot be undone. Cancel keeps both copies.', 'Buluttaki kaydı bu cihazdaki ilerlemenle değiştirmek istiyor musun? Bu işlem geri alınamaz. İptal edersen iki kayıt da korunur.', 'می‌خوای پیشرفت این دستگاه جای نسخهٔ ابری رو بگیره؟ این کار برگشت‌پذیر نیست. اگه لغو کنی، هر دو نسخه می‌مونن.', '¿Reemplazar la copia en la nube con el progreso de este dispositivo? No se puede deshacer. Si cancelas, conservarás ambas copias.'))) return;
+    m.version = doc.updateTime; m.create = false; m.conflict = false; m.next = 0; rememberBackup();
+    resumeBackup();
+  }catch(e){ alert(backupUnavailable()); }
+}
+function backupUnavailable(){
+  return CL('The server is temporarily unavailable. Try again later. Keep your app data on this device.', 'Sunucuya şu anda ulaşılamıyor. Daha sonra tekrar dene. Bu cihazdaki uygulama verilerini silme.', 'فعلاً به سرور دسترسی نداری. بعداً دوباره امتحان کن. داده‌های اپ رو از این دستگاه پاک نکن.', 'El servidor no está disponible en este momento. Inténtalo más tarde. Conserva los datos de la app en este dispositivo.');
+}
+
+function cloudBackupOnHide(){
+  if(cloudSyncTimer && (!backupState.next || Date.now() >= backupState.next)) cloudBackup(true);
+}
 document.addEventListener('visibilitychange', ()=>{
   if(location.hash === '#admin') return;
   if(document.visibilityState === 'hidden'){ cloudBackupOnHide(); return; }
@@ -12700,12 +12827,21 @@ function claimLogin(name, password, code){
   if(typeof firebase === 'undefined') return Promise.reject(new Error('offline'));
   return loginDocId(name, password).then(id=>{
     const ref = firebase.firestore().collection('progress').doc(id);
-    return ref.get().then(doc=>{
+    // If reads are exhausted, a new login can still be claimed atomically when writes work.
+    return ref.get().catch(err=>{
+      if(err.code === 'RESOURCE_EXHAUSTED') return {exists:false};
+      throw err;
+    }).then(doc=>{
       const d = doc.exists ? (doc.data() || {}) : {};
       if(d.loginFor && d.loginFor !== code && !d.revoked) return {status:'taken'};
       // Since 2026-11-15 the login doc keeps the password too, so the admin can show it (Farin: "their password that they chose").
       // A get needs this doc's id, which is made from this very name + password; only the admin's LIST of progress sees every login.
-      return ref.set({kind:'login', app:LOGIN_APP, loginFor:code, revoked:false, savedAt:Date.now(), loginName:String(name || '').trim(), pass:String(password)}).then(()=>({status:'ok', id}));
+      return ref.set({kind:'login', app:LOGIN_APP, loginFor:code, revoked:false, savedAt:Date.now(), loginName:String(name || '').trim(), pass:String(password)},
+        {createOnly:!doc.exists, matchTime:doc.updateTime, requireAck:true})
+        .then(()=>({status:'ok', id})).catch(err=>{
+          if(err.code === 'ALREADY_EXISTS' || err.code === 'FAILED_PRECONDITION') return {status:'taken'};
+          throw err;
+        });
     });
   });
 }
@@ -12724,6 +12860,7 @@ function restoreFromCode(code){
     // an English-app code must not be restored into the Spanish app.
     if(data.app !== LOGIN_APP) return false;
     const learnedToday = stkSnapshot();
+    startBackupAccount(data.profile.recoveryCode || code, doc.updateTime);
     state.profile = Object.assign({}, freshState().profile, data.profile);
     state.progress = Object.assign({}, freshState().progress, data.progress);
     state.roadmap = data.roadmap || null;
@@ -12751,16 +12888,10 @@ function clearRecoveryCookie(){
 }
 // Backs the account up right now (no debounce). Rejects if it can't be saved.
 async function syncNow(){
-  if(cloudSyncTimer){ clearTimeout(cloudSyncTimer); cloudSyncTimer = null; }
-  const code = state.profile.recoveryCode;
-  if(!code || !state.profile.completedDiagnostic) return Promise.resolve();
-  if(typeof firebase === 'undefined') return Promise.reject(new Error('offline'));
-  const progress = state.progress;
-  await stkRefreshDay();
-  if(state.progress !== progress || state.profile.recoveryCode !== code || !state.profile.completedDiagnostic) return;
-  const body = {profile: state.profile, progress: state.progress, roadmap: state.roadmap || null, savedAt: Date.now()};
-  if(LOGIN_APP !== 'en') body.app = LOGIN_APP;
-  return firebase.firestore().collection('progress').doc(code).set(body);
+  if(!state.profile.recoveryCode || !state.profile.completedDiagnostic) return;
+  syncToCloud();
+  const m = backupState;
+  if(!await cloudBackup(false) || m !== backupState || m.pending) throw new Error('Backup pending');
 }
 // A cloud copy written in the middle of "Redo my diagnostic" (before the fix
 // in syncToCloud) says completedDiagnostic:false and has no roadmap. A login
@@ -12771,6 +12902,7 @@ function repairRestoredProfile(){
   if(p && !p.completedDiagnostic && p.name && p.level) p.completedDiagnostic = true;
 }
 function pwErrorText(kind){
+  if(kind === 'unavailable') return backupUnavailable();
   if(kind==='short') return L('Your password needs at least 6 characters.', 'Şifren en az 6 karakter olmalı.', 'رمزت باید حداقل ۶ کاراکتر باشد.', 'Tu contraseña necesita al menos 6 caracteres.');
   if(kind==='mismatch') return L("The two passwords don't match.", 'İki şifre birbirini tutmuyor.', 'دو رمز با هم یکی نیستند.', 'Las dos contraseñas no coinciden.');
   if(kind==='taken') return L('Someone already uses this name with this password. Please choose a different password.', 'Bu ad ve şifreyi zaten başka biri kullanıyor. Lütfen farklı bir şifre seç.', 'کس دیگری همین اسم و رمز را دارد. لطفاً رمز دیگری انتخاب کن.', 'Alguien ya usa este nombre con esta contraseña. Elige otra contraseña, por favor.');
@@ -19076,6 +19208,7 @@ function renderRestoreByCode(vp, modeSwitch){
     ${sectionHead(L('Restore your progress','İlerlemeni geri yükle','بازگرداندن پیشرفتت','Recupera tu progreso'), L('Enter the recovery code you saved earlier.','Daha önce kaydettiğin kurtarma kodunu gir.','کد بازیابی که قبلاً ذخیره کرده بودی را وارد کن.','Escribe el código de recuperación que guardaste.'), 'diagnostic-intro')}
     <div class="screen" style="padding-top:0;">
       ${modeSwitch}
+      ${vp.unavailable ? `<p class="unlock-error">${backupUnavailable()}</p>` : ''}
       <input id="restore-code-input" type="text" autocapitalize="characters" placeholder="XXXXX-XXXXX" style="width:100%; box-sizing:border-box; padding:14px 16px; border-radius:14px; border:1.5px solid var(--border); font-size:16px; text-align:center; letter-spacing:.05em; background:var(--bg-elevated); color:var(--ink);" value="${esc(vp.code||'')}">
       ${vp.error ? `<p style="color:var(--error); font-size:13px; margin-top:8px; text-align:center;">${L("We couldn't find that code. Double-check it and try again.",'Bu kodu bulamadık. Kontrol edip tekrar dene.','این کد را پیدا نکردیم. دوباره بررسی کن و امتحان کن.','No encontramos ese código. Revísalo e inténtalo de nuevo.')}</p>` : ''}
       <button class="btn btn-primary" style="margin-top:14px;" data-action="restore-submit">${L('Restore','Geri yükle','بازگردانی','Recuperar')}</button>
@@ -20197,6 +20330,7 @@ function renderProfile(){
     ${profileHeadHtml()}
     <div class="screen" style="padding-top:0;">
       ${pdHeroHtml(p)}
+      <div id="backup-status" role="status">${backupStatus()}</div>
       ${pdTilesHtml(pr, states)}
       <div class="harbour-profile-tools">
         <button type="button" class="profile-goals" data-action="nav" data-view="goals-list">
@@ -37518,6 +37652,7 @@ function bindEvents(root){
 }
 
 const HANDLERS = {
+  'backup-retry'(){ reviewBackup(); },
   'harbour-personal'(){ harbourSwitch(mbPlan()==='free' ? 'watch' : 'practice'); },
   'harbour-watch'(){ harbourSwitch('watch'); },
   'harbour-courses'(){
@@ -37633,7 +37768,9 @@ const HANDLERS = {
     const code = (input && input.value || '').trim().toUpperCase();
     const fail = ()=>{ state.viewParams = {mode:'code', code, error:true}; render(); };
     if(!code || typeof firebase === 'undefined'){ fail(); return; }
-    restoreFromCode(code).then(ok=>{ if(!ok) fail(); }).catch(fail);
+    restoreFromCode(code).then(ok=>{ if(!ok) fail(); }).catch(()=>{
+      state.viewParams = {mode:'code', code, unavailable:true}; render();
+    });
   },
   'restore-mode'(el){ state.viewParams = {mode: el.dataset.mode}; render(); },
   'toggle-pw-visibility'(el){
@@ -37667,7 +37804,7 @@ const HANDLERS = {
         farinPwBusy = false;
         if(!ok){ state.viewParams = {mode:'password', name, pwError:'wrong'}; render(); }
       })
-      .catch(()=>{ farinPwBusy = false; state.viewParams = {mode:'password', name, pwError:'network'}; render(); });
+      .catch(err=>{ farinPwBusy = false; state.viewParams = {mode:'password', name, pwError:err.code === 'RESOURCE_EXHAUSTED' ? 'unavailable' : 'network'}; render(); });
   },
   'settings-save-password'(){
     if(farinPwBusy) return;
@@ -37871,9 +38008,10 @@ const HANDLERS = {
         render();
         return;
       }
+      if(!prev.recoveryCode) startBackupAccount(recoveryCode, '', true);
       finish(res);
-    }).catch(()=>{   // name + number + password are all required: no account until the password is saved (Farin 2026-11-16)
-      farinPwBusy = false; state.viewParams = {pwError:'network', name}; render();
+    }).catch(err=>{   // name + number + password are all required: no account until the password is saved (Farin 2026-11-16)
+      farinPwBusy = false; state.viewParams = {pwError:err.code === 'RESOURCE_EXHAUSTED' ? 'unavailable' : 'network', name}; render();
     });
   },
   'welcome-continue'(){
@@ -51027,6 +51165,46 @@ const ADMIN_SECTIONS = [
 function adminSection(key){ return ADMIN_SECTIONS.find(s=>s.key === key) || null; }
 // Everything loads once after sign-in, so Home can count every section at the same time.
 let adminQuotaTimer = null, adminCheckingQuota = false;
+// A short-lived, read-only directory for this signed-in browser tab. Never store full documents,
+// account keys, credentials, contact information, payment details or private lessons here.
+const adminPreviewKey = STORAGE_KEY + '.directory.v1';
+let adminPreviewKind = 'members', adminPreviewPage = 0;
+function adminForgetPreview(){
+  try{ sessionStorage.removeItem(adminPreviewKey); }catch(e){}
+  adminPreviewPage = 0;
+}
+function adminSavePreview(){
+  if(!adminLoadedFor || !adminPeople || !adminMbMembers || feAdminQuota || adminUsersError || adminMembersError) return;
+  try{
+    const users = [], members = [];
+    const label = v=>String(v || '').trim().split(/\s+/)[0].slice(0,35) || '—';
+    adminPeople.forEach(p=>{
+      if(!p.hidden) users.push([label(p.profile.name),p.app==='es'?'Spanish':'English',String(p.profile.level||'').slice(0,5)]);
+    });
+    adminMbMembers.forEach(m=>{
+      const p = adminMbPerson(m.acct);
+      if((p && p.hidden) || !(Number(m.end) > Date.now())) return;
+      members.push([label(m.name || (p && p.profile.name)),m.plan==='guided'?'Guided':'Plus',new Date(Number(m.end)).toLocaleDateString()]);
+    });
+    sessionStorage.setItem(adminPreviewKey, JSON.stringify({owner:adminLoadedFor,at:Date.now(),users,members}));
+  }catch(e){}
+}
+function adminPreviewHtml(){
+  if(!adminLoadedFor || (!feAdminQuota && !adminUsersError && !adminMembersError)) return '';
+  try{
+    const saved = JSON.parse(sessionStorage.getItem(adminPreviewKey));
+    if(!saved) return '';
+    if(saved.owner !== adminLoadedFor || Date.now()-saved.at > 86400000){ adminForgetPreview(); return ''; }
+    const list = saved[adminPreviewKind], page = adminDirectoryPage(list,adminPreviewPage,'preview-page');
+    const tab = (key,name)=>'<button class="ap-chip'+(adminPreviewKind===key?' on':'')+'" data-admin-action="preview-kind" data-kind="'+key+'">'+name+' · '+saved[key].length+'</button>';
+    return '<div class="ap-card" style="margin-top:14px"><b>Read-only list · '+esc(new Date(saved.at).toLocaleString())+'</b>' +
+      '<p>First names only. Membership status is from the time shown. This copy expires after 24 hours or when you sign out or close this tab.</p>' +
+      '<div class="ap-chips">'+tab('members','Active members')+tab('users','Users')+'</div>'+page.nav+
+      page.rows.map(row=>'<p style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between"><bdi>'+esc(row[0])+'</bdi><span>'+esc(row[1])+' · '+esc(row[2])+'</span></p>').join('')+
+      '<button class="ap-link" data-admin-action="preview-clear">Clear this tab’s copy</button></div>';
+  }catch(e){ return ''; }
+}
+
 function adminQuotaNotice(){
   if(!feAdminQuota && !adminCheckingQuota) return '';
   return '<div class="ap-card" role="status"><b>Firestore read limit reached</b>' +
@@ -51379,7 +51557,8 @@ function renderAdminPage(){
     const todo = adminTodoUnseen(all);
     if(!s) adminTab = 'home';
     const blocked = (feAdminQuota || adminCheckingQuota) && !adminPeople && !adminMbMembers && !adminChats;
-    const main = adminQuotaNotice() + (blocked ? '' : (s ? renderAdminSectionPage(s, todo) : renderAdminHome(todo)));
+    const preview = !adminPeople && !adminMbMembers && ['home','members','users'].includes(adminTab) ? adminPreviewHtml() : '';
+    const main = adminQuotaNotice() + preview + (blocked ? '' : (s ? renderAdminSectionPage(s, todo) : renderAdminHome(todo)));
     html = `<div class="ap">${renderAdminNav(todo)}<main class="ap-main">${main}</main></div>`;
   }
   const search = document.activeElement;
@@ -52187,6 +52366,9 @@ function bindAdminActions(root){
     el.onclick = function(){
       const action = el.dataset.adminAction;
       // Admin v2 (2026-11-13): Home, section pages, a learner's profile. Every older 'tab-…' action opens its section page.
+      if(action === 'preview-kind'){ adminPreviewKind = el.dataset.kind; adminPreviewPage = 0; renderAdminPage(); return; }
+      if(action === 'preview-page'){ adminPreviewPage = Number(el.dataset.page); renderAdminPage(); return; }
+      if(action === 'preview-clear'){ adminForgetPreview(); renderAdminPage(); return; }
       if(action === 'quota-retry'){ adminQuotaRetry(); return; }
       if(action === 'ap-home'){ adminTab = 'home'; renderAdminPage(); window.scrollTo(0, 0); return; }
       if(action.indexOf('nt-') === 0){ adminNotifyAction(action, el); return; }
@@ -52795,7 +52977,7 @@ function adminSha256(text){
 const DAY_MS = 86400000;
 let adminDirectoryVersion = 0;
 function adminDirectoryReset(){
-  adminDirectoryVersion++;
+  adminDirectoryVersion++; adminForgetPreview();
   clearInterval(adminChatPoll); adminChatPoll = null; adminChatSince = 0; adminChatsLoading = false;
   clearTimeout(adminQuotaTimer); adminQuotaTimer = null; feAdminQuota = false; adminCheckingQuota = false;
   adminUsersLoading = false; adminPeople = adminMbIndexFor = null; adminMbByHash.clear(); adminLoginsByCode = {};
@@ -52840,7 +53022,7 @@ function loadAdminUsers(){
       if(version !== adminDirectoryVersion) return;
       adminLoginsByCode = logins;
       adminUsers = users;
-      adminPeople = adminBuildPeople(users);
+      adminPeople = adminBuildPeople(users); adminSavePreview();
       adminClassesMaybeSync();   // Insights: new learners who fit make or join a group class
       adminUsersLoading = false;
       renderAdminPage();
@@ -52981,7 +53163,7 @@ function adminToggleUserHidden(key){
   firebase.firestore().collection('progress').doc(ADMIN_HIDDEN_DOC).set({kind:'admin', hidden:next, savedAt:Date.now()}).then(()=>{
     adminUsersHidden = next;
     accounts.forEach(u=>{ u.hidden = hide; });
-    adminPeople = adminBuildPeople(adminUsers);
+    adminPeople = adminBuildPeople(adminUsers); adminSavePreview();
     adminUserOpen = null;
     renderAdminPage();
   }).catch(err=>{ alert("Couldn't save: " + (err.message || err)); });
@@ -54546,7 +54728,7 @@ function adminMbLoad(force){
   const members = db.where('kind', '==', 'membership').get().then(snap=>{
     if(adminMbPending !== pending) return;
     adminMbMembers = snap.docs.filter(d=>d.id.indexOf(MB_DOC_PREFIX) === 0).map(d=>Object.assign({id:d.id}, d.data()));
-    adminMembersError = '';
+    adminMembersError = ''; adminSavePreview();
   }).catch(err=>{ if(adminMbPending === pending) adminMembersError = err.message || String(err); })
     .then(()=>{ if(adminMbPending === pending && adminTab !== 'payments') renderAdminPage(); });
   const payments = db.where('kind', '==', 'payment').get().then(snap=>{
@@ -55079,7 +55261,7 @@ if(location.hash === '#admin'){
   firebase.auth().onAuthStateChanged(function(user){
     adminAuthResolved = true;
     if(user) adminLoadAll();   // contacts, users, waiting list, inbox chats, reviews, course access, 1-to-1 students, admin-seen
-    else renderAdminPage();
+    else { adminForgetPreview(); renderAdminPage(); }
   });
   setTimeout(()=>{ if(!adminAuthResolved) renderAdminPage(); }, 4000);
   setTimeout(courseLazyWarm, 3000);   // HR lessons for the admin's views (they left the page 2026-11-14)
@@ -55117,6 +55299,7 @@ if(location.hash === '#admin'){
       const data = doc.data();
       if(data.app !== 'es'){ giveUp(); return; }
       settled = true;
+      startBackupAccount(data.profile.recoveryCode || fallbackRecoveryCode, doc.updateTime);
       state.profile = Object.assign({}, freshState().profile, data.profile);
       state.progress = Object.assign({}, freshState().progress, data.progress);
       state.roadmap = data.roadmap || null;

@@ -5695,7 +5695,7 @@ function feRoadDown(resp){
     return next;
   };
   CollRef.prototype.limit = function(n){ var next = cloneColl(this); next._limit = n; return next; };
-  CollRef.prototype.get = function(){
+  CollRef.prototype.get = function(fields){
     var self = this;
     if(self._where || self._limit){
       var q = {from: [{collectionId: self.collPath}]};
@@ -5716,6 +5716,8 @@ function feRoadDown(resp){
       });
     }
     var params = ['pageSize=1000'];
+    // Project only the requested fields on every page of a collection list.
+    if(Array.isArray(fields)) fields.forEach(function(f){ params.push('mask.fieldPaths=' + encodeURIComponent(f)); });
     if(self._orderBy) params.push('orderBy=' + encodeURIComponent(self._orderBy));
     var url = BASE + '/' + self.collPath + '?' + params.join('&');
     var docs = [];
@@ -50991,7 +50993,7 @@ function adminLoadAll(){
   const u = firebase.auth().currentUser, uid = (u && (u.uid || u.email)) || 'admin';
   if(adminLoadedFor === uid) return;
   adminLoadedFor = uid;
-  adminSeenLoad(); adminSpkLoad(); loadAdminContacts(); adminContactsOtherLoad(); loadAdminUsers(); adminWaitlistLoad(); adminChatsLoad(); adminReviewsLoad(); adminAccessLoad(); loadAdminStudents(); adminMbLoad();
+  adminSeenLoad(); adminMbLoad(); loadAdminUsers(); adminSpkLoad(); loadAdminContacts(); adminContactsOtherLoad(); adminWaitlistLoad(); adminChatsLoad(); adminReviewsLoad(); adminAccessLoad(); loadAdminStudents();
 }
 function adminSeenLoad(){
   firebase.firestore().collection('progress').doc(ADMIN_SEEN_DOC).get().then(doc=>{
@@ -51138,7 +51140,7 @@ function adminGo(key, filter){
   if(!adminSection(key)){ adminTab = 'home'; renderAdminPage(); window.scrollTo(0, 0); return; }
   adminTab = key;
   if(key === 'inbox'){ adminChatOpen = null; adminChatConfirm = false; if(filter) adminChatFilter = filter; if(adminChats === null) adminChatsLoad(); }
-  if(key === 'users'){ adminUserOpen = null; if(filter) adminUsersFilter = filter; adminMarkSeen('users'); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
+  if(key === 'users'){ adminUserOpen = null; adminUsersPage = 0; if(filter) adminUsersFilter = filter; adminMarkSeen('users'); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
   if(key === 'waitlist'){ if(filter) adminWaitlistFilter = filter; if(adminWaitlist === null && !adminWaitlistLoading) adminWaitlistLoad(); }
   if(key === 'reviews'){ if(filter){ adminReviewFilter = filter; adminReviewOpen = null; } if(adminReviews === null && !adminReviewsLoading) adminReviewsLoad(); }
   if(key === 'insights'){ adminInsCell = null; adminInsList = null; adminInsView = filter || null; adminClassesMaybeSync(); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
@@ -51148,7 +51150,7 @@ function adminGo(key, filter){
   if(key === 'speaking'){ adminSpkDel = null; adminSpkError = ''; adminSpkLoad(true); if(adminChats === null) adminChatsLoad(); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
   if(key === 'students'){ if(adminStudents === null && !adminStudentsLoading) loadAdminStudents(); }
   if(key === 'payments'){ if(filter) adminMbFilter = filter; adminMbAsk = null; adminMbNote = ''; if(adminMbPays === null) adminMbLoad(); }   // membership (2026-11-25)
-  if(key === 'members'){ if(filter) adminMbMemFilter = filter; adminMbNote = ''; if(adminMbMembers === null) adminMbLoad(); }
+  if(key === 'members'){ adminMembersPage = 0; if(filter) adminMbMemFilter = filter; adminMbNote = ''; if(adminMbMembers === null) adminMbLoad(); }
   if(key === 'contacts') adminMarkSeen('contacts');
   renderAdminPage();
   window.scrollTo(0, 0);
@@ -51295,8 +51297,14 @@ function renderAdminPage(){
     const main = s ? renderAdminSectionPage(s, todo) : renderAdminHome(todo);
     html = `<div class="ap">${renderAdminNav(todo)}<main class="ap-main">${main}</main></div>`;
   }
+  const search = document.activeElement;
+  const caret = search && search.id === 'admin-users-search' ? [search.selectionStart, search.selectionEnd] : null;
   root.innerHTML = html;
   bindAdminActions(root);
+  if(caret){
+    const input = root.querySelector('#admin-users-search');
+    if(input){ input.focus({preventScroll:true}); input.setSelectionRange(...caret); }
+  }
 }
 function renderAdminContactsTab(){
   if(adminLoading && !adminContacts) return `<p class="ap-empty">Loading…</p>`;
@@ -52064,7 +52072,26 @@ function renderAdminStudentsTab(){
     <div class="ap-list">${rows}</div>
   </div>`;
 }
+function adminRoadLabel(rs){ return rs && rs.total ? ' · roadmap ' + rs.done + '/' + rs.total : ''; }
+// Paint usable cards first. Stop work when the query, page or signed-in session changes.
+function adminFillRoadmaps(root){
+  const slots = root.querySelectorAll('[data-admin-road]');
+  let index = 0;
+  function fill(){
+    const start = performance.now();
+    while(index < slots.length){
+      const slot = slots[index++];
+      if(!slot.isConnected) return;
+      const person = adminPersonByKey(slot.dataset.adminRoad);
+      if(person) slot.textContent = adminRoadLabel(person.roadmapStats);
+      if(performance.now() - start >= 6) break;
+    }
+    if(index < slots.length) requestAnimationFrame(fill);
+  }
+  if(slots.length) requestAnimationFrame(fill);
+}
 function bindAdminActions(root){
+  adminFillRoadmaps(root);
   const chatFile = root.querySelector('#adm-chat-file'); if(chatFile) chatFile.onchange = adminChatFileChosen;   // Messages: Farin's photo
   const chatText = root.querySelector('#adm-chat-text'); if(chatText) chatText.oninput = ()=>{ adminChatNote = chatText.value; };
   adminNotifyBind(root);   // admin › Notifications inputs
@@ -52116,7 +52143,7 @@ function bindAdminActions(root){
         });
       } else if(action === 'signout'){
         firebase.auth().signOut().then(()=>{
-          adminContacts = null; adminStudents = null; adminTab = 'home'; adminLoadedFor = ''; adminSeen = null; adminSeenPrev = {}; adminSeenKeys = {}; adminSeenN = {}; adminContacted = []; adminUsersFilter = 'all'; adminChats = null; adminChatOpen = null; adminChatsSig = ''; adminChatCleaned = false; adminEditingStudent = null; adminUsers = null; adminUserOpen = null; adminUsersShowHidden = false; adminAccessList = null; adminAccessLast = null; adminReviews = null; adminReviewOpen = null; adminReviewNote = ''; adminWaitlist = null; adminWaitlistError = ''; adminWaitlistFilter = 'all';
+          adminContacts = null; adminStudents = null; adminTab = 'home'; adminLoadedFor = ''; adminDirectoryReset(); adminSeen = null; adminSeenPrev = {}; adminSeenKeys = {}; adminSeenN = {}; adminContacted = []; adminUsersFilter = 'all'; adminChats = null; adminChatOpen = null; adminChatsSig = ''; adminChatCleaned = false; adminEditingStudent = null; adminUsers = null; adminUserOpen = null; adminUsersShowHidden = false; adminAccessList = null; adminAccessLast = null; adminReviews = null; adminReviewOpen = null; adminReviewNote = ''; adminWaitlist = null; adminWaitlistError = ''; adminWaitlistFilter = 'all';
           renderAdminPage();
         });
       } else if(action === 'tab-users'){
@@ -52125,12 +52152,17 @@ function bindAdminActions(root){
         if(adminUsers === null) loadAdminUsers();
       } else if(action === 'reload-users'){
         loadAdminUsers();
+      } else if(action === 'users-page'){
+        adminUsersPage = Number(el.dataset.page);
+        refreshAdminUsersList();
+        document.getElementById('admin-users-list').scrollIntoView({block:'start'});
       } else if(action === 'users-filter'){
+        adminUsersPage = 0;
         adminUsersFilter = el.dataset.filter;
         adminUserOpen = null;
         renderAdminPage();
       } else if(action === 'users-sort'){
-        adminUsersSort = el.dataset.sort;
+        adminUsersPage = 0; adminUsersSort = el.dataset.sort;
         renderAdminPage();
       } else if(action === 'user-ins'){
         // the Insights box on a Users card opens / closes in place (only the list re-renders: search focus and scroll stay)
@@ -52146,7 +52178,7 @@ function bindAdminActions(root){
         renderAdminPage();
         window.scrollTo(0, 0);
       } else if(action === 'users-show-hidden'){
-        adminUsersShowHidden = !adminUsersShowHidden;
+        adminUsersPage = 0; adminUsersShowHidden = !adminUsersShowHidden;
         adminUserOpen = null;
         renderAdminPage();
       } else if(action === 'toggle-hide-user'){
@@ -52495,9 +52527,9 @@ function bindAdminActions(root){
     };
   });
   const usersSearch = root.querySelector('#admin-users-search');
-  if(usersSearch) usersSearch.oninput = function(){ adminUsersQuery = usersSearch.value; adminUserOpen = null; refreshAdminUsersList(); };
+  if(usersSearch) usersSearch.oninput = function(){ adminUsersPage = 0; adminUsersQuery = usersSearch.value; adminUserOpen = null; refreshAdminUsersList(); };
   const usersSort = root.querySelector('#admin-users-sort');
-  if(usersSort) usersSort.onchange = function(){ adminUsersSort = usersSort.value; refreshAdminUsersList(); };
+  if(usersSort) usersSort.onchange = function(){ adminUsersPage = 0; adminUsersSort = usersSort.value; refreshAdminUsersList(); };
   const adminPw = root.querySelector('#admin-password');   // Enter signs in
   if(adminPw) adminPw.onkeydown = function(e){ if(e.key === 'Enter'){ const b = root.querySelector('[data-admin-action="signin"]'); if(b) b.click(); } };
 }
@@ -52641,7 +52673,7 @@ function adminUserFactsHtml(p){
     </div>`;
 }
 function adminUserInsHtml(p){
-  const open = !!adminUserIns[p.key], pf = p.profile, t = p.totals, act = p.activity, rs = p.roadmapStats;
+  const open = !!adminUserIns[p.key], pf = p.profile, t = p.totals, act = p.activity, rs = open && p.roadmapStats;
   const goals = (pf.goals && pf.goals.length ? pf.goals : (pf.motivationTag ? [pf.motivationTag] : []));
   const visit = act.last || p.lastSeen, lp = adminPersonLastPlayed(p);
   const dayMs = lp.day ? new Date(lp.day + 'T12:00:00').getTime() || 0 : 0;
@@ -52675,15 +52707,28 @@ function adminSha256(text){
     .then(b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join(''));
 }
 const DAY_MS = 86400000;
+let adminDirectoryVersion = 0;
+function adminDirectoryReset(){
+  adminDirectoryVersion++;
+  adminUsersLoading = false; adminPeople = adminMbIndexFor = null; adminMbByHash.clear(); adminLoginsByCode = {};
+  adminUsersQuery = ''; adminUsersPage = adminMembersPage = 0;
+  adminMbPending = null; adminMbMembers = adminMbPays = null;
+  adminMbErr = adminMembersError = adminPaymentsError = '';
+}
 function loadAdminUsers(){
+  if(adminUsersLoading) return;
+  const version = adminDirectoryVersion;
   adminUsersLoading = true;
   adminUsersError = '';
   renderAdminPage();
   const db = firebase.firestore().collection('progress');
-  Promise.all([db.get(), db.doc(ADMIN_HIDDEN_DOC).get()]).then(([snap, hiddenDoc])=>{
+  // Shared collection also stores receipts, chats and submissions. Keep older untyped accounts.
+  const fields = ['profile','progress','roadmap','savedAt','app','kind','loginFor','revoked','loginName','pass'];
+  return Promise.all([db.get(fields), db.doc(ADMIN_HIDDEN_DOC).get()]).then(([snap, hiddenDoc])=>{
+    if(version !== adminDirectoryVersion) return;
     adminUsersHidden = (hiddenDoc.exists && (hiddenDoc.data() || {}).hidden) || [];
     const docs = snap.docs.map(d=>Object.assign({id:d.id}, d.data()));
-    adminLoginsByCode = adminLoginsIndex(docs);   // the name + password logins: the Users card shows each learner's password
+    const logins = adminLoginsIndex(docs);   // the name + password logins: the Users card shows each learner's password
     const users = docs
       .filter(u=>u.id.indexOf(LOGIN_DOC_PREFIX) !== 0 && u.id.indexOf(REVIEW_DOC_PREFIX) !== 0 && u.kind !== 'login' && u.kind !== 'waitlist' && u.profile)
       .map(u=>{
@@ -52692,11 +52737,12 @@ function loadAdminUsers(){
         const a = u.profile.activity || {};
         u.lastSeen = Math.max(Number(u.savedAt)||0, Number(a.last)||0);
         u.joined = Number(u.profile.joinedAt) || 0;
-        u.roadmapStats = adminUserRoadmapStats(u);
         u.hasLogin = !!(u.profile.loginName || u.profile.loginId);
         return u;
       });
     return Promise.all(users.map(u=>adminSha256(u.id).then(h=>{ u.hash = h; u.hidden = adminUsersHidden.indexOf(h) !== -1; }))).then(()=>{
+      if(version !== adminDirectoryVersion) return;
+      adminLoginsByCode = logins;
       adminUsers = users;
       adminPeople = adminBuildPeople(users);
       adminClassesMaybeSync();   // Insights: new learners who fit make or join a group class
@@ -52704,6 +52750,7 @@ function loadAdminUsers(){
       renderAdminPage();
     });
   }).catch(err=>{
+    if(version !== adminDirectoryVersion) return;
     adminUsersError = err.message || String(err);
     adminUsersLoading = false;
     renderAdminPage();
@@ -52802,7 +52849,11 @@ function adminMergePerson(key, accounts){
   const contact = accounts.find(adminAccountWantsContact) || null;
   return {
     key, id: main.id, app: main.app, main, accounts, totals, activity, contact,
-    profile: main.profile, progress: main.progress, roadmapStats: main.roadmapStats, savedAt: main.savedAt,
+    profile: main.profile, progress: main.progress, get roadmapStats(){
+      // Compute once per visible learner (or on export), never for every account at sign-in.
+      if(main.roadmapStats === undefined) main.roadmapStats = adminUserRoadmapStats(main);
+      return main.roadmapStats;
+    }, savedAt: main.savedAt,
     lastSeen: accounts.reduce((m,u)=>Math.max(m, u.lastSeen), 0),
     joined: accounts.reduce((m,u)=>u.joined && (!m || u.joined < m) ? u.joined : m, 0),
     streak: accounts.reduce((m,u)=>Math.max(m, Number(u.progress.streak)||0), 0),
@@ -52861,7 +52912,7 @@ function adminUsersFiltered(){
 function adminPersonByKey(key){ return (adminPeople || []).find(p=>p.key === key) || null; }
 function renderAdminUsersTab(){
   if(adminUsersLoading && !adminUsers) return `<p class="ap-empty">Loading learners…</p>`;
-  if(adminUsersError) return `<div class="ap-card" style="background:var(--error-soft); border-color:transparent;">
+  if(adminUsersError && !adminUsers) return `<div class="ap-card" style="background:var(--error-soft); border-color:transparent;">
       <p style="color:var(--error); font-size:13px; font-weight:700; margin:0 0 10px;">Couldn't load learners: ${esc(adminUsersError)}</p>
       <button class="btn btn-sm btn-ghost" data-admin-action="reload-users">↻ Try again</button>
     </div>`;
@@ -52875,6 +52926,7 @@ function renderAdminUsersTab(){
   const chip = (key, label, n)=>`<button class="ap-chip${adminUsersFilter===key ? ' on' : ''}" data-admin-action="users-filter" data-filter="${key}">${label}${n ? `<i>${n}</i>` : ''}</button>`;
   const sorts = [['recent','Last seen'],['new','Newest'],['xp','Most XP'],['name','Name']];
   return `<div class="stack" style="gap:16px;">
+    ${adminUsersError ? '<p class="ap-err">Refresh failed. Showing the previous list. Try Reload.</p>' : ''}
     ${adminUsersShowHidden
       ? `<div class="ap-card" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;"><span style="font-size:13.5px; font-weight:700;">🙈 Hidden learners (${hiddenCount}). Open one to show it in the list again.</span><button class="ap-chip" data-admin-action="users-show-hidden">Back to all learners</button></div>`
       : `<div class="ap-tiles">${tile(all.length, 'Learners')}${tile(within(DAY_MS), 'Active today')}${tile(within(7*DAY_MS), 'Active 7 days')}${tile(all.filter(p=>p.joined && now - p.joined < 7*DAY_MS).length, 'New this week')}</div>`}
@@ -52891,12 +52943,24 @@ function renderAdminUsersTab(){
     <div id="admin-users-list" class="ap-list">${renderAdminUsersList()}</div>
   </div>`;
 }
+let adminUsersPage = 0, adminMembersPage = 0;
+function adminDirectoryPage(list, page, action){
+  const size = 30, last = Math.max(0, Math.ceil(list.length / size) - 1);
+  page = Math.min(last, Math.max(0, page));
+  const start = page * size, rows = list.slice(start, start + size);
+  const button = (label, n)=>'<button class="ap-chip" data-admin-action="' + action + '" data-page="' + n + '">' + label + '</button>';
+  const nav = last ? '<div class="ap-chips">' + (page ? button('← Previous', page - 1) : '') +
+    '<span class="ap-count-line">' + (start + 1) + '–' + (start + rows.length) + ' of ' + list.length + '</span>' +
+    (page < last ? button('Next →', page + 1) : '') + '</div>' : '';
+  return {rows, nav};
+}
 function renderAdminUsersList(){
   const list = adminUsersFiltered();
   if(!list.length) return `<p class="ap-empty">${(adminUsers||[]).length ? 'No learners match.' : 'No learners yet.'}</p>`;
   const before = adminSeenBefore('users'), now = Date.now();
-  return `<p class="ap-count-line">${list.length} shown</p>` + list.map(p=>{
-    const pf = p.profile, rs = p.roadmapStats;
+  const {rows, nav} = adminDirectoryPage(list, adminUsersPage, "users-page");
+  return (nav || `<p class="ap-count-line">${list.length} shown</p>`) + rows.map(p=>{
+    const pf = p.profile, rs = p.main.roadmapStats;
     const tags = (adminSeen && p.joined && p.joined > before ? '<span class="ap-tag new">New</span>' : '')
       + (adminPersonContacted(p) ? '<span class="ap-tag ok">Contacted</span>' : adminPersonAsked(p) ? '<span class="ap-tag new">Contact me · ' + esc(adminContactSourceLabel(adminPersonFrom(p))) + '</span>' : '')
       + (p.hasLogin ? '<span class="ap-tag" title="name + password login">🔑</span>' : '')
@@ -52906,14 +52970,14 @@ function renderAdminUsersList(){
       ${adminAvatarHtml(pf.name, adminGoalKey(pf.goals && pf.goals.length ? pf.goals : pf.motivationTag), now - p.lastSeen)}
       <span class="ap-p-main">
         <span class="ap-p-name"><b dir="auto">${esc(pf.name || '(no name)')}</b>${tags}</span>
-        <span class="ap-p-meta">${p.app==='es' ? 'Spanish' : 'English'} app · seen ${adminAgo(p.lastSeen)}${rs && rs.total ? ' · roadmap ' + rs.done + '/' + rs.total : ''}</span>
+        <span class="ap-p-meta">${p.app==='es' ? 'Spanish' : 'English'} app · seen ${adminAgo(p.lastSeen)}${rs === undefined && p.app === LOGIN_APP ? `<span data-admin-road="${esc(p.key)}"></span>` : adminRoadLabel(rs)}</span>
       </span>
       <span class="ap-chev">${ICONS.chev}</span>
       </button>
       ${adminUserFactsHtml(p)}
       ${adminUserInsHtml(p)}
     </div>`;
-  }).join('');
+  }).join('') + nav;
 }
 // Everything else the admin knows about this learner: their Inbox chats and writing reviews (same account hash), course passwords
 // (password id from a review, issued from one of their chats, same name in the same app, or same phone), waiting-list rows (same
@@ -54377,20 +54441,49 @@ document.addEventListener('change', e=>{
    Guided / ended; Guided cards count the coaching sessions in the current membership month and hold the homework and Farin's feedback. */
 let adminMbPays = null, adminMbMembers = null, adminMbErr = '', adminMbFilter = 'pending', adminMbMemFilter = 'active', adminMbBusy = '', adminMbAsk = null, adminMbReason = '', adminMbNote = '';
 const adminMbImgs = {}, adminMbImgLoading = {}, adminMbOfferCt = {}, adminMbHw = {}, adminMbFb = {}, adminMbCoachNote = {};
-function adminMbLoad(){
+let adminMbPending = null, adminMembersError = '', adminPaymentsError = '';
+function adminMbLoad(force){
   if(typeof firebase === 'undefined') return;
+  if(adminMbPending && !force) return adminMbPending;
   const db = firebase.firestore().collection('progress');
-  Promise.all([db.where('kind', '==', 'payment').get(), db.where('kind', '==', 'membership').get()]).then(r=>{
-    adminMbPays = r[0].docs.filter(d=>d.id.indexOf(MB_PAY_PREFIX) === 0).map(d=>Object.assign({id:d.id, _ct:mbTime(d.createTime)}, d.data()))
-      .sort((a, b)=>(Number(b.submittedAt) || Number(b.createdAt) || 0) - (Number(a.submittedAt) || Number(a.createdAt) || 0));
-    adminMbMembers = r[1].docs.filter(d=>d.id.indexOf(MB_DOC_PREFIX) === 0).map(d=>Object.assign({id:d.id}, d.data()));
-    adminMbErr = ''; renderAdminPage();
-  }).catch(err=>{ adminMbErr = err.message || String(err); if(!adminMbPays) adminMbPays = []; if(!adminMbMembers) adminMbMembers = []; renderAdminPage(); });
+  // Members can be used while payments are still downloading. Ignore superseded reads after a write.
+  const members = db.where('kind', '==', 'membership').get().then(snap=>{
+    if(adminMbPending !== pending) return;
+    adminMbMembers = snap.docs.filter(d=>d.id.indexOf(MB_DOC_PREFIX) === 0).map(d=>Object.assign({id:d.id}, d.data()));
+    adminMembersError = '';
+  }).catch(err=>{ if(adminMbPending === pending) adminMembersError = err.message || String(err); })
+    .then(()=>{ if(adminMbPending === pending && adminTab !== 'payments') renderAdminPage(); });
+  const payments = db.where('kind', '==', 'payment').get().then(snap=>{
+    if(adminMbPending !== pending) return;
+    adminMbPays = snap.docs.filter(d=>d.id.indexOf(MB_PAY_PREFIX) === 0).map(d=>Object.assign({id:d.id, _ct:mbTime(d.createTime)}, d.data()))
+      .sort((a,b)=>(Number(b.submittedAt) || Number(b.createdAt) || 0) - (Number(a.submittedAt) || Number(a.createdAt) || 0));
+    adminPaymentsError = '';
+  }).catch(err=>{ if(adminMbPending === pending) adminPaymentsError = err.message || String(err); });
+  const pending = Promise.all([members, payments]).then(()=>{
+    if(adminMbPending !== pending) return;
+    adminMbPending = null;
+    adminMbErr = adminPaymentsError || adminMembersError;
+    renderAdminPage();
+  });
+  adminMbPending = pending;
+  return pending;
+}
+function adminMbRetry(error){
+  return '<p class="ap-err">' + esc(error) + '</p><button class="ap-chip" data-admin-action="mb-reload">↻ Retry</button>';
 }
 function adminMbMoney(n, zone){ return zone === 'ir' ? mbGroup(n, ',') + ' toman' : '₺' + mbGroup(n, ','); }
 function adminMbPlanLine(plan, period){ return mbPlanName(plan) + ' · ' + (period === 'year' ? 'Yearly' : 'Monthly'); }
 function adminMbWhen(ms){ return ms ? adminDate(ms) + ' ' + new Date(Number(ms)).toTimeString().slice(0, 5) + ' (' + adminAgo(Number(ms)) + ')' : '—'; }
-function adminMbPerson(acct){ return acct && adminPeople ? (adminPeople.find(p=>(p.accounts || []).some(u=>u.hash === acct)) || null) : null; }
+let adminMbIndexFor = null, adminMbByHash = new Map();
+function adminMbPerson(acct){
+  if(!acct || !adminPeople) return null;
+  if(adminMbIndexFor !== adminPeople){
+    adminMbByHash.clear();
+    adminPeople.forEach(p=>p.accounts.forEach(u=>{ if(u.hash) adminMbByHash.set(u.hash, p); }));
+    adminMbIndexFor = adminPeople;
+  }
+  return adminMbByHash.get(acct) || null;
+}
 function adminMbMemberOf(p){ return (adminMbMembers || []).find(m=>m.id === p.mbDoc) || null; }
 // For other admin sections (speaking clubs: free for Guided, 2026-11-25): the active plan of an account hash (sha256 of the recovery
 // code) from the loaded membership docs: 'free' | 'plus' | 'guided', or '' while they are still loading (adminMbLoad runs at sign-in).
@@ -54514,7 +54607,7 @@ function adminMbPayCard(p){
   </article>`;
 }
 function renderAdminPaymentsTab(){
-  if(!adminMbPays) return '<p class="ap-empty">Loading payments…</p>';
+  if(!adminMbPays || !adminMbMembers) return (adminPaymentsError || adminMembersError) ? adminMbRetry(adminPaymentsError || adminMembersError) : '<p class="ap-empty">Loading payments…</p>';
   const f = adminMbFilter, cnt = s=>adminMbPays.filter(p=>s === 'all' || p.status === s).length;
   const chips = [['pending', 'To check'], ['started', 'No receipt yet'], ['accepted', 'Accepted'], ['rejected', 'Rejected'], ['all', 'All']]
     .map(c=>`<button class="ap-chip${f === c[0] ? ' on' : ''}" data-admin-action="mb-filter" data-f="${c[0]}">${c[1]} <b>${cnt(c[0])}</b></button>`).join('');
@@ -54562,15 +54655,17 @@ function adminMbMemberCard(m){
   </article>`;
 }
 function renderAdminMembersTab(){
-  if(!adminMbMembers) return '<p class="ap-empty">Loading members…</p>';
+  const error = adminMembersError || (adminMbErr === adminPaymentsError ? '' : adminMbErr);
+  if(!adminMbMembers) return adminMembersError ? adminMbRetry(adminMembersError) : '<p class="ap-empty">Loading members…</p>';
   const now = Date.now(), act = m=>Number(m.end) > now;
   const sets = {active:adminMbMembers.filter(act), ending:adminMbMembers.filter(m=>act(m) && Number(m.end) - now <= MB_WARN_MS), guided:adminMbMembers.filter(m=>act(m) && m.plan === 'guided'), ended:adminMbMembers.filter(m=>!act(m))};
   const f = sets[adminMbMemFilter] ? adminMbMemFilter : 'active';
   const chips = [['active', 'Active'], ['ending', 'Ending in 7 days'], ['guided', 'Guided'], ['ended', 'Ended']].map(c=>`<button class="ap-chip${f === c[0] ? ' on' : ''}" data-admin-action="mb-mfilter" data-f="${c[0]}">${c[1]} <b>${sets[c[0]].length}</b></button>`).join('');
   const list = sets[f].slice().sort((a, b)=>f === 'ended' ? Number(b.end) - Number(a.end) : Number(a.end) - Number(b.end));
-  return `${adminMbErr ? `<p class="ap-err">${esc(adminMbErr)}</p>` : ''}${adminMbNote ? `<p class="mbp-note">${esc(adminMbNote)}</p>` : ''}
+  const {rows, nav} = adminDirectoryPage(list, adminMembersPage, 'mb-page');
+  return `${error ? `<p class="ap-err">${esc(error)}</p>` : ''}${adminMbNote ? `<p class="mbp-note">${esc(adminMbNote)}</p>` : ''}
     <div class="ap-chips">${chips}<button class="ap-chip" data-admin-action="mb-reload">↻ Reload</button></div>
-    ${list.length ? list.map(adminMbMemberCard).join('') : `<div class="ap-clear">${ICONS.check}<span>Nobody here yet.</span></div>`}`;
+    ${list.length ? nav + rows.map(adminMbMemberCard).join('') + nav : `<div class="ap-clear">${ICONS.check}<span>Nobody here yet.</span></div>`}`;
 }
 /* ---------- writes ---------- */
 function adminMbPing(acct, uiLang, phone, kind, tag){
@@ -54610,7 +54705,7 @@ function adminMbAccept(id){
     adminMbBusy = ''; adminMbAsk = null;
     adminMbNote = 'Activated: ' + ((p.learner && p.learner.name) || 'the learner') + ' has ' + adminMbPlanLine(act.plan, act.period) + ' until ' + adminDate(act.end) + '.';
     try{ adminMbPing(acct, p.learner.uiLang, p.learner.phone, 'accepted', 'mb-' + id.slice(-20)); }catch(e){}   // a ping never undoes or hides an activation
-    renderAdminPage(); adminMbLoad();
+    renderAdminPage(); adminMbLoad(true);
   }).catch(err=>{ adminMbBusy = ''; adminMbErr = 'Not activated: ' + (err.message || err); renderAdminPage(); });
 }
 function adminMbReject(id){
@@ -54639,7 +54734,8 @@ function adminMbEdit(mid, key, fn, ping){
 function adminMbAction(action, el){
   const id = el.dataset.id;
   if(action === 'mb-filter'){ adminMbFilter = el.dataset.f; adminMbAsk = null; adminMbNote = ''; renderAdminPage(); return; }
-  if(action === 'mb-mfilter'){ adminMbMemFilter = el.dataset.f; adminMbNote = ''; renderAdminPage(); return; }
+  if(action === 'mb-page'){ adminMembersPage = Number(el.dataset.page); renderAdminPage(); window.scrollTo(0, 0); return; }
+  if(action === 'mb-mfilter'){ adminMembersPage = 0; adminMbMemFilter = el.dataset.f; adminMbNote = ''; renderAdminPage(); return; }
   if(action === 'mb-reload'){ adminMbNote = ''; adminMbLoad(); return; }
   if(action === 'mb-zoom'){ const s = adminMbImgs[el.dataset.rid]; if(s && s !== 'gone') msgZoom(s); return; }
   if(action === 'mb-accept'){ adminMbAsk = {id, kind:'accept'}; adminMbNote = ''; renderAdminPage(); return; }

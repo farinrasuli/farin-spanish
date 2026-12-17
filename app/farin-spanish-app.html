@@ -5699,7 +5699,7 @@ function feRoadDown(resp){
     this._orderBy = null;
   }
   CollRef.prototype.doc = function(id){ return new DocRef(this.collPath, id); };
-  function cloneColl(src){ var next = new CollRef(src.collPath); next._orderBy = src._orderBy; next._where = src._where; next._limit = src._limit; return next; }
+  function cloneColl(src){ var next = new CollRef(src.collPath); next._orderBy = src._orderBy; next._where = src._where; next._limit = src._limit; next._beforeId = src._beforeId; next._after = src._after; return next; }
   CollRef.prototype.orderBy = function(field, dir){
     var next = cloneColl(this);
     next._orderBy = field + ' ' + (dir === 'desc' ? 'desc' : 'asc');
@@ -5715,6 +5715,9 @@ function feRoadDown(resp){
     return next;
   };
   CollRef.prototype.limit = function(n){ var next = cloneColl(this); next._limit = n; return next; };
+  CollRef.prototype.afterValue = function(time,id){
+    var next = cloneColl(this); next._after = {time:time,id:id}; return next;
+  };
   CollRef.prototype.beforeId = function(id){ var next = cloneColl(this); next._beforeId = id; return next; };
   CollRef.prototype.get = function(fields){
     var self = this;
@@ -5723,6 +5726,12 @@ function feRoadDown(resp){
       if(self._where) q.where = self._where.length === 1 ? self._where[0] : {compositeFilter: {op: 'AND', filters: self._where}};
       if(self._orderBy){ var ob = self._orderBy.split(' '); q.orderBy = [{field: {fieldPath: ob[0]}, direction: ob[1] === 'desc' ? 'DESCENDING' : 'ASCENDING'}]; }
       if(self._limit) q.limit = self._limit;
+      if(self._after){
+        // An explicit document-name tie breaker keeps equal timestamps on different pages.
+        q.orderBy.push({field:{fieldPath:'__name__'},direction:q.orderBy[0].direction});
+        q.startAt = {before:false, values:[encodeValue(self._after.time),
+          {referenceValue:BASE.slice(BASE.indexOf('projects/')) + '/' + self.collPath + '/' + self._after.id}]};
+      }
       if(self._beforeId){
         q.orderBy = [{field:{fieldPath:'__name__'},direction:'ASCENDING'}];
         q.endAt = {before:true, values:[{referenceValue:BASE.slice(BASE.indexOf('projects/')) + '/' + self.collPath + '/' + self._beforeId}]};
@@ -40426,6 +40435,15 @@ function msgFindReq(cid){
 }
 
 /* ---------- Firestore ---------- */
+const msgReadAt = new Map();
+let msgPollThread = '', msgQuiet = 0, msgPollDue = 0;
+function msgBackgroundDue(id,now){
+  const d = msgCache[id], at = msgReadAt.get(id) || 0;
+  if(!d || !at || at > now) return true;
+  const recent = now - Math.max(d.fAt || 0,d.lAt || 0,d.createdAt || 0) < 86400000;
+  const urgent = d.type === 'request' && d.status !== 'done';
+  return now - at >= (urgent || recent ? 8000 : 15*60000);
+}
 function msgFetch(id){
   if(typeof firebase === 'undefined' || msgUi.checking[id]) return Promise.resolve(false);
   msgUi.checking[id] = true;
@@ -40433,7 +40451,8 @@ function msgFetch(id){
     if(!doc.exists) return false;
     const d = doc.data() || {}, old = msgCache[id];
     const changed = !old || JSON.stringify([old.lm, old.fm, old.status, old.fAt, old.gone]) !== JSON.stringify([d.lm, d.fm, d.status, d.fAt, d.gone]);
-    msgCache[id] = d;
+    msgCache[id] = d; msgReadAt.set(id,Date.now());
+    if(changed && msgPollThread === id){ msgQuiet = 0; msgPollDue = 0; }
     const m = msgMap()[id]; if(m && (!m.t || !m.ty)){ m.t = d.topic; m.ty = d.type; }
     return changed;
   }).catch(()=>false).then(ch=>{ msgUi.checking[id] = false; return ch; });
@@ -40466,7 +40485,8 @@ function msgRefreshAll(minGap){
   if(Date.now() - msgUi.lastPoll < (minGap || 0)) return Promise.resolve(false);
   msgUi.lastPoll = Date.now();
   return msgInboxCheck().then(added=>{
-    const ids = msgIds(); if(!ids.length) return added;
+    const now = Date.now();
+    const ids = msgIds().filter(id=>msgBackgroundDue(id,now)); if(!ids.length) return added;
     return Promise.all(ids.map(msgFetch)).then(r=>{
       const changed = added || r.some(Boolean);
       if(changed){ msgCacheSave(); msgAutoUnlock(); msgAfterUpdate(); }
@@ -40556,6 +40576,7 @@ function msgSend(id, m){
     const d = doc.exists ? (doc.data() || {}) : Object.assign({}, msgCache[id] || {});
     const lm = (Array.isArray(d.lm) ? d.lm : []).concat([m]);
     return ref.set({lm, lAt:m.at, lSeen:m.at}, {merge:true}).then(()=>{
+      msgQuiet = 0; msgPollDue = 0;
       d.lm = lm; d.lAt = m.at; d.lSeen = m.at; msgCache[id] = d; msgCacheSave(); msgNotify(id); notifMaybeAsk('msg');
     });
   });
@@ -40736,11 +40757,17 @@ function msgAfterChatRender(){
   if(state.view === 'msg-thread') msgStartPoll();
 }
 function msgStartPoll(){
+  const open = (state.viewParams || {}).id;
+  if(!msgUi.openPoll || msgPollThread !== open){ msgPollThread = open; msgQuiet = 0; msgPollDue = 0; }
   if(msgUi.openPoll) return;
   msgUi.openPoll = setInterval(()=>{
     if(state.view !== 'msg-thread'){ clearInterval(msgUi.openPoll); msgUi.openPoll = null; return; }
     if(document.hidden) return;
     const id = (state.viewParams || {}).id;
+    const now = Date.now();
+    if(!id || msgUi.checking[id] || (now < msgPollDue && msgPollDue-now <= 60000)) return;
+    msgPollDue = now + (msgQuiet < 3 ? MSG_POLL_OPEN_MS : msgQuiet < 6 ? 30000 : 60000);
+    msgQuiet++;
     msgFetch(id).then(ch=>{ if(ch && state.view === 'msg-thread' && (state.viewParams || {}).id === id){ msgCacheSave(); msgAutoUnlock(); msgPaintThread(); } });
   }, MSG_POLL_OPEN_MS);
 }
@@ -51243,6 +51270,133 @@ function adminQuotaRetry(){
     adminQuotaWait(); renderAdminPage();
   });
 }
+// Count only on request. Same grouping and hidden-account rules as the full
+// directory. No passwords, lesson payloads, or contact lists are needed here.
+let adminTotals = null, adminCounting = false, adminCountError = '';
+function adminCountLearners(){
+  if(adminPeople || adminCounting || adminUsersLoading || feAdminQuota) return;
+  const version = adminDirectoryVersion, db = firebase.firestore().collection('progress');
+  adminCounting = true; adminCountError = ''; renderAdminPage();
+  const fields = ['app','kind','savedAt','profile.name','profile.loginName','profile.joinedAt','profile.activity.last'];
+  Promise.all([db.beforeId('a').get(fields),db.doc(ADMIN_HIDDEN_DOC).get()]).then(async ([snap,doc])=>{
+    const hidden = new Set((doc.exists && doc.data().hidden) || []);
+    const rows = snap.docs.map(d=>Object.assign({},d.data(),{id:d.id})).filter(u=>u.profile && u.kind !== 'login' && u.kind !== 'waitlist');
+    const hashes = await Promise.all(rows.map(u=>adminSha256(u.id)));
+    if(version !== adminDirectoryVersion || adminPeople) return;
+    const grouped = new Map();
+    rows.forEach((u,i)=>{
+      u.app = u.app === 'es' ? 'es' : 'en';
+      const key = adminPersonKey(u), g = grouped.get(key) || {app:u.app,lastSeen:0,joined:0,hidden:true};
+      const joined = Number(u.profile.joinedAt) || 0;
+      if(joined && (!g.joined || joined < g.joined)) g.joined = joined;
+      g.lastSeen = Math.max(g.lastSeen, Number(u.savedAt)||0, Number((u.profile.activity || {}).last)||0);
+      if(!hidden.has(hashes[i])) g.hidden = false;
+      grouped.set(key,g);
+    });
+    adminTotals = Array.from(grouped.values()).filter(g=>!g.hidden);
+  }).catch(()=>{ if(version === adminDirectoryVersion) adminCountError = 'Count unavailable. Try again or open the full directory.'; })
+    .finally(()=>{ if(version === adminDirectoryVersion){ adminCounting = false; renderAdminPage(); } });
+}
+
+// Keep the fast page separate from adminPeople. Reports, classes, contact rules and
+// exports require the complete, deduplicated directory, never a page of accounts.
+let adminPages, adminOverviewRequested = false, adminQuickOpen = '', adminDirectorySince = 0;
+function adminClearPages(){
+  adminPages = {index:0, pages:[], cursor:null, more:true, loading:false, error:'', hidden:null, keys:new Set()};
+}
+adminClearPages();
+function adminRecent(index, refresh){
+  if(refresh) adminClearPages();
+  const a = adminPages;
+  if(a.loading || adminUsers || adminUsersLoading || index < 0 || index > a.pages.length) return;
+  if(a.pages[index]){ a.index = index; renderAdminPage(); return; }
+  if(!a.more || feAdminQuota) return;
+  a.error = ''; a.loading = true;
+  renderAdminPage();
+  const db = firebase.firestore().collection('progress');
+  const query = db.orderBy('profile.joinedAt','desc').limit(30);
+  const fields = ['app','profile.joinedAt','profile.name','profile.loginName','profile.level'];
+  const hidden = a.hidden || db.doc(ADMIN_HIDDEN_DOC).get().then(d=>new Set((d.exists && d.data().hidden) || []));
+  Promise.all([(a.cursor ? query.afterValue(a.cursor.time,a.cursor.id) : query).get(fields),hidden]).then(async ([snap,hidden])=>{
+    if(a !== adminPages) return;
+    const rows = [], keys = new Set();
+    const records = snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));
+    const hashes = await Promise.all(records.map(u=>adminSha256(u.id)));
+    if(a !== adminPages) return;
+    records.forEach((u,i)=>{
+      if(!u.profile || hidden.has(hashes[i])) return;
+      u.app = u.app === 'es' ? 'es' : 'en';
+      const key = adminPersonKey(u);
+      if(a.keys.has(key) || keys.has(key)) return;
+      keys.add(key);
+      rows.push({key,name:u.profile.name || u.profile.loginName || 'Learner',app:u.app,level:u.profile.level || '',joined:u.profile.joinedAt});
+    });
+    const last = records[records.length-1];
+    if(last && (!last.profile || !Number.isFinite(last.profile.joinedAt) || (a.cursor && last.id === a.cursor.id))) throw Error('Use the full directory for older accounts.');
+    a.hidden = hidden;
+    a.more = records.length === 30;
+    a.cursor = last ? {time:last.profile.joinedAt,id:last.id} : null;
+    keys.forEach(k=>a.keys.add(k));
+    a.pages.push(rows); a.index = index;
+  }).catch(e=>{ a.error = e.message || String(e); }).finally(()=>{
+    a.loading = false;
+    if(a === adminPages && adminTab === 'users' && !adminUsers) renderAdminPage();
+  });
+}
+function adminRecentHtml(){
+  const a = adminPages, list = a.pages[a.index] || [];
+  const button = (n,label)=>'<button class="ap-chip" data-admin-action="recent-page" data-page="'+n+'" '+(a.loading?'disabled':'')+'>'+label+'</button>';
+  const nav = '<div class="ap-chips">'+(a.index ? button(a.index-1,'← Previous') : '')+
+    '<span class="ap-count-line">Page '+(a.index+1)+'</span>'+
+    (a.pages.length && (a.index+1<a.pages.length || a.more) ? button(a.index+1,'Next →') : '')+'</div>';
+  const rows = list.map((r,i)=>'<button class="ap-linkrow" data-admin-action="recent-open" data-row="'+i+'"><span class="t"><b dir="auto">'+esc(r.name)+'</b><small>'+esc(adminAppName(r.app))+' · '+esc(r.level)+' · '+esc(r.joined ? adminDate(r.joined) : 'Unknown date')+'</small></span>'+ICONS.chev+'</button>').join('');
+  return '<section class="ap-card"><h3>Recent sign-ups</h3><p class="ap-count-line">Newest first · 30 records per page. Search all learners to include older accounts without a sign-up date.</p>'+
+    '<div class="ap-chips"><button class="ap-chip on" data-admin-action="directory-all">Search all · Filters · CSV</button>'+
+    '<button class="ap-chip" data-admin-action="recent-refresh">↻ Refresh</button></div>'+
+    (a.error ? '<p class="ap-err">'+esc(a.error)+'</p>' : '')+nav+
+    (a.loading ? '<p class="ap-empty">Loading recent sign-ups…</p>' : rows || '<p class="ap-empty">No additional visible learners on this page.</p>')+
+    (rows ? nav : '')+'</section>';
+}
+// Lazy dependencies. Only a complete overview should present an all-clear.
+function adminSupportingData(key){
+  const all = key === 'overview';
+  const needs = (...keys)=>all || keys.includes(key);
+  if(needs('directory-search','contacts','directory','classes','insights','marketing','students') && !adminContacts && !adminLoading) loadAdminContacts();
+  if(needs('classes','insights','marketing','directory') && !adminContactsOther) adminContactsOtherLoad();
+  if(needs('directory','classes','insights','marketing','inbox') && !adminAccessList && !adminAccessLoading) adminAccessLoad();
+  if(needs('directory','classes','insights','marketing','students','reviews') && !adminChats && !adminChatsLoading) adminChatsLoad();
+  if(needs('directory','insights','marketing') && !adminReviews && !adminReviewsLoading) adminReviewsLoad();
+  if(needs('directory','insights','marketing') && !adminWaitlist && !adminWaitlistLoading) adminWaitlistLoad();
+  if(needs('directory','insights','marketing','classes') && !adminStudents && !adminStudentsLoading) loadAdminStudents();
+  if(needs('inbox') && !adminSpkSeats && !adminSpkLoading) adminSpkLoad();
+  if(needs('contacts') && !adminUsers && !adminUsersLoading) loadAdminUsers();
+  if(all && !adminMbMembers) adminMbLoad(false,'members');
+  if(all && !adminMbPays) adminMbLoad(false,'payments');
+}
+function adminShowDirectory(key){
+  adminQuickOpen = key || '';
+  if(adminTab === 'users') adminSupportingData(key ? 'directory' : 'directory-search');
+  if(!adminUsers && !adminUsersLoading) loadAdminUsers();
+  else renderAdminPage();
+}
+function adminOverview(){
+  adminOverviewRequested = true;
+  adminSupportingData('overview');
+  renderAdminPage();
+}
+function adminReadAction(action, el){
+  if(action === 'count-learners') adminCountLearners();
+  else if(action === 'overview-check') adminOverview();
+  else if(action === 'directory-all') adminShowDirectory();
+  else if(action === 'recent-refresh') adminRecent(0,true);
+  else if(action === 'recent-page') adminRecent(Number(el.dataset.page));
+  else if(action === 'recent-open'){
+    const r = (adminPages.pages[adminPages.index] || [])[Number(el.dataset.row)];
+    if(r) adminShowDirectory(r.key);
+  }else return false;
+  window.scrollTo(0,0); return true;
+}
+
 function adminLoadAll(){
   try{ adminNtStatsSoon(); }catch(e){}
   const u = firebase.auth().currentUser, uid = (u && (u.uid || u.email)) || 'admin';
@@ -51252,7 +51406,11 @@ function adminLoadAll(){
   const version = adminDirectoryVersion;
   adminSeenLoad().then(()=>{
     if(feAdminQuota || version !== adminDirectoryVersion) return;
-    adminMbLoad(); loadAdminUsers(); adminSpkLoad(); loadAdminContacts(); adminContactsOtherLoad(); adminWaitlistLoad(); adminChatsLoad(); adminReviewsLoad(); adminAccessLoad(); loadAdminStudents();
+    adminMbLoad(false,'members');
+    adminReceiptSummary();
+    if(adminOverviewRequested) adminOverview();
+    if(adminTab !== 'home') adminGo(adminTab);
+    else renderAdminPage();
   });
 }
 function adminSeenLoad(){
@@ -51401,8 +51559,15 @@ function adminGo(key, filter){
   if(key === 'insights' && filter === 'groups') return adminGo('classes');   // Group classes left Insights for their own section (2026-11-16)
   if(!adminSection(key)){ adminTab = 'home'; renderAdminPage(); window.scrollTo(0, 0); return; }
   adminTab = key;
-  if(key === 'inbox'){ adminChatOpen = null; adminChatConfirm = false; if(filter) adminChatFilter = filter; if(adminChats === null || Date.now() - adminChatSince > 30000) adminChatsLoad(); }
-  if(key === 'users'){ adminUserOpen = null; adminUsersPage = 0; if(filter) adminUsersFilter = filter; adminMarkSeen('users'); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
+  adminQuickOpen = '';
+  adminSupportingData(key);
+  if(key === 'inbox'){ adminChatOpen = null; adminChatConfirm = false; if(filter) adminChatFilter = filter; if(adminChats === null || Date.now() - adminChatSince > 30000) adminChatsLoad(!!adminChats); }
+  if(key === 'users'){
+    adminUserOpen = null; adminUsersPage = 0;
+    if(filter) adminUsersFilter = filter;
+    if(filter || adminUsers){ adminMarkSeen('users'); adminShowDirectory(); }
+    else if(!adminUsersLoading) adminRecent(adminPages.index);
+  }
   if(key === 'waitlist'){ if(filter) adminWaitlistFilter = filter; if(adminWaitlist === null && !adminWaitlistLoading) adminWaitlistLoad(); }
   if(key === 'reviews'){ if(filter){ adminReviewFilter = filter; adminReviewOpen = null; } if(adminReviews === null && !adminReviewsLoading) adminReviewsLoad(); }
   if(key === 'insights'){ adminInsCell = null; adminInsList = null; adminInsView = filter || null; adminClassesMaybeSync(); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
@@ -51411,8 +51576,8 @@ function adminGo(key, filter){
   if(key === 'access'){ if(adminAccessList === null && !adminAccessLoading) adminAccessLoad(); }
   if(key === 'speaking'){ adminSpkDel = null; adminSpkError = ''; adminSpkLoad(true); if(adminChats === null) adminChatsLoad(); if(adminUsers === null && !adminUsersLoading) loadAdminUsers(); }
   if(key === 'students'){ if(adminStudents === null && !adminStudentsLoading) loadAdminStudents(); }
-  if(key === 'payments'){ if(filter) adminMbFilter = filter; adminMbAsk = null; adminMbNote = ''; if(adminMbPays === null) adminMbLoad(); }   // membership (2026-11-25)
-  if(key === 'members'){ adminMembersPage = 0; if(filter) adminMbMemFilter = filter; adminMbNote = ''; if(adminMbMembers === null) adminMbLoad(); }
+  if(key === 'payments'){ if(filter) adminMbFilter = filter; adminMbAsk = null; adminMbNote = ''; if(adminMbPays === null || !adminMbMembers) adminMbLoad(false,adminMbMembers ? 'payments' : undefined); }   // membership (2026-11-25)
+  if(key === 'members'){ adminMembersPage = 0; if(filter) adminMbMemFilter = filter; adminMbNote = ''; if(adminMbMembers === null) adminMbLoad(false,'members'); else adminMemberHomework(); }
   if(key === 'contacts') adminMarkSeen('contacts');
   renderAdminPage();
   window.scrollTo(0, 0);
@@ -51457,7 +51622,10 @@ function renderAdminNav(todo){
 }
 // The one line under each box's name.
 function adminBoxSub(key){
-  const wait = v=>v === null ? 'Loading…' : '';
+  if(key === 'users' && !adminPeople && !adminUsersError) return 'Recent sign-ups and search';
+  if(key === 'payments' && !adminMbPays) return adminPendingReceipts ? adminPendingReceipts.length+' pending' : 'Open to view';
+  if(key === 'speaking' && !adminSpkSeats) return 'Open to view';
+  const wait = v=>v === null ? 'Open to view' : '';
   const live = (adminPeople || []).filter(p=>!p.hidden), now = Date.now();
   if(key === 'inbox'){ if(adminChatsError && !adminChats) return 'Could not load'; if(!adminChats) return wait(null); const n = adminChatTodoList().length; return (n ? n + ' to answer' : 'All answered') + ' · ' + adminChats.length + ' chat' + (adminChats.length === 1 ? '' : 's'); }
   if(key === 'users'){ if(adminUsersError && !adminPeople) return 'Could not load'; if(!adminPeople) return wait(null); return live.length + ' learners · ' + live.filter(p=>now - p.lastSeen < DAY_MS).length + ' today'; }
@@ -51494,12 +51662,13 @@ function renderAdminHome(todo){
   // One To check row per kind of thing (new learners and "contact me" are two rows), each saying where its number came from.
   const rows = [].concat(...ADMIN_SECTIONS.filter(s=>todo[s.key]).map(s=>todo[s.key]));
   const total = rows.reduce((n, t)=>n + t.n, 0);
-  const loading = [adminChats, adminPeople, adminWaitlist, adminReviews, adminAccessList, adminStudents, adminContacts].some(v=>v === null);
-  const live = (adminPeople || []).filter(p=>!p.hidden), now = Date.now(), h = new Date().getHours();
+  const loading = [adminChats, adminPeople, adminWaitlist, adminReviews, adminAccessList, adminStudents, adminContacts, adminMbMembers, adminMbPays, adminSpkSeats].some(v=>v == null);
+  const partial = loading ? 'Only loaded sections are counted.' : '';
+  const live = (adminPeople || adminTotals || []).filter(p=>!p.hidden), now = Date.now(), h = new Date().getHours();
   const hello = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const day = new Date().toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
-  const sub = total ? total + (total === 1 ? ' new thing' : ' new things') + ' to check.' : loading ? 'Counting what is new…' : 'Nothing new since you last looked.';
-  const num = v=>adminPeople ? v : '…';
+  const sub = total ? total + (total === 1 ? ' new thing' : ' new things') + ' to check.' : loading ? partial : 'Nothing new since you last looked.';
+  const num = v=>adminPeople || adminTotals ? v : '—';
   const todoRow = t=>`<button class="ap-todo-row" data-admin-action="ap-go" data-section="${t.sec}" data-filter="${esc(t.filter)}">
       <span class="ap-num${t.hot ? ' hot' : ''}">${t.n}</span>
       <span class="ap-todo-t"><b>${esc(t.title)}</b>${adminFromHtml(t.from)}${t.sub ? `<small dir="auto">${esc(t.sub)}</small>` : ''}</span>
@@ -51523,6 +51692,11 @@ function renderAdminHome(todo){
       <div class="lx-stat"><span>Active today</span><b class="display">${num(live.filter(p=>now - p.lastSeen < DAY_MS).length)}</b></div>
       <div class="lx-stat"><span>New this week</span><b class="display">${num(live.filter(p=>p.joined && now - p.joined < 7*DAY_MS).length)}</b></div>
     </div>
+    ${loading ? '<div class="ap-card"><p class="ap-count-line">Open a section to load it. Check all sections for complete totals and alerts.</p><div class="ap-chips">'+
+       (!adminPeople ? '<button class="ap-chip" data-admin-action="count-learners" '+(adminUsersLoading || adminCounting?'disabled':'')+'>'+(adminUsersLoading || adminCounting?'Counting…':adminTotals?'Refresh count':'Count learners')+'</button>' : '')+
+       '<button class="ap-chip on" data-admin-action="overview-check">Check all sections</button></div></div>' : ''}
+    ${adminPeople || adminTotals ? '<p class="ap-count-line" data-count="languages">English · '+live.filter(p=>p.app !== 'es').length+' &nbsp; Spanish · '+live.filter(p=>p.app === 'es').length+'</p>' : ''}
+    ${adminCountError && !adminPeople ? '<p class="ap-err">'+esc(adminCountError)+'</p>' : ''}
     ${adminMembersTileHtml()}
     <section class="ap-sec">
       <div class="ap-sh"><span class="ap-eb">Your school</span><h2 class="display">Sections<span class="dot">.</span></h2></div>
@@ -51530,8 +51704,8 @@ function renderAdminHome(todo){
     </section>
     <section class="ap-sec">
       <div class="ap-sh"><span class="ap-eb">Today</span><h2 class="display">To check<span class="dot">.</span></h2></div>
-      <div class="ap-todo">${rows.length ? rows.map(todoRow).join('') + (loading ? '<p class="ap-count-line">Still loading some sections…</p>' : '')
-        : loading ? '<p class="ap-empty">Loading…</p>' : `<div class="ap-clear">${ICONS.check}<span>All clear. Nothing new since you last looked.</span></div>`}</div>
+      <div class="ap-todo">${rows.length ? rows.map(todoRow).join('') + (loading ? '<p class="ap-count-line">Only loaded sections are counted.</p>' : '')
+        : loading ? '<p class="ap-empty">Check all sections for a complete list.</p>' : `<div class="ap-clear">${ICONS.check}<span>All clear. Nothing new since you last looked.</span></div>`}</div>
     </section>`;
 }
 function renderAdminSectionPage(s, todo){
@@ -52370,6 +52544,7 @@ function bindAdminActions(root){
       if(action === 'preview-page'){ adminPreviewPage = Number(el.dataset.page); renderAdminPage(); return; }
       if(action === 'preview-clear'){ adminForgetPreview(); renderAdminPage(); return; }
       if(action === 'quota-retry'){ adminQuotaRetry(); return; }
+      if(adminReadAction(action,el)) return;
       if(action === 'ap-home'){ adminTab = 'home'; renderAdminPage(); window.scrollTo(0, 0); return; }
       if(action.indexOf('nt-') === 0){ adminNotifyAction(action, el); return; }
       if(action.indexOf('mb-') === 0){ adminMbAction(action, el); return; }   // admin › Payments + Members (membership)
@@ -52377,7 +52552,7 @@ function bindAdminActions(root){
       if(action.indexOf('tab-') === 0){ adminGo(action.slice(4)); return; }
       if(action === 'ap-user-back'){ adminUserOpen = null; renderAdminPage(); window.scrollTo(0, adminUsersScrollY); return; }
       if(action === 'ap-contacted'){ adminToggleContacted(el.dataset.id); return; }
-      if(action === 'ap-open-learner'){ adminTab = 'users'; adminUserOpen = el.dataset.id; adminUsersScrollY = 0; renderAdminPage(); window.scrollTo(0, 0); return; }
+      if(action === 'ap-open-learner'){ adminTab = 'users'; adminSupportingData('directory'); adminUserOpen = el.dataset.id; adminUsersScrollY = 0; renderAdminPage(); window.scrollTo(0, 0); return; }
       if(action === 'ap-open-review'){ adminGo('reviews', 'all'); if(adminReviewOpen !== el.dataset.id) adminReviewOpenItem(el.dataset.id); return; }
       if(action === 'signin'){
         const email = document.getElementById('admin-email').value.trim();
@@ -52442,6 +52617,7 @@ function bindAdminActions(root){
       } else if(action === 'toggle-user'){
         // Admin v2: a learner opens on a profile page of their own (Back returns to the same place in the list).
         adminUsersScrollY = window.scrollY;
+        adminSupportingData('directory');
         adminUserOpen = el.dataset.id;
         renderAdminPage();
         window.scrollTo(0, 0);
@@ -52978,6 +53154,9 @@ const DAY_MS = 86400000;
 let adminDirectoryVersion = 0;
 function adminDirectoryReset(){
   adminDirectoryVersion++; adminForgetPreview();
+  adminClearPages(); adminOverviewRequested = false; adminQuickOpen = ''; adminDirectorySince = 0;
+  adminPendingReceipts = adminPaymentRequest = null; adminContactsOther = null;
+  adminCounting = false; adminTotals = null; adminCountError = '';
   clearInterval(adminChatPoll); adminChatPoll = null; adminChatSince = 0; adminChatsLoading = false;
   clearTimeout(adminQuotaTimer); adminQuotaTimer = null; feAdminQuota = false; adminCheckingQuota = false;
   adminUsersLoading = false; adminPeople = adminMbIndexFor = null; adminMbByHash.clear(); adminLoginsByCode = {};
@@ -52985,18 +53164,20 @@ function adminDirectoryReset(){
   adminMbPending = null; adminMbMembers = adminMbPays = null;
   adminMbErr = adminMembersError = adminPaymentsError = '';
 }
-function loadAdminUsers(){
+function loadAdminUsers(changesOnly){
   if(adminUsersLoading) return;
   const version = adminDirectoryVersion;
   adminUsersLoading = true;
   adminUsersError = '';
   renderAdminPage();
   const db = firebase.firestore().collection('progress');
+  const started = Date.now(), since = changesOnly && adminUsers && adminDirectorySince;
   // Shared collection also stores receipts, chats and submissions. Keep older untyped accounts.
   const fields = ['profile','progress','roadmap','savedAt','app','kind','loginFor','revoked','loginName','pass'];
   // Recovery codes in both apps use only digits and uppercase letters. Other record IDs
   // use lowercase prefixes. Fetch login records separately without scanning chat or media history.
-  const directory = Promise.all([db.beforeId('a').get(fields), db.where('kind','==','login').get(fields)])
+  const directory = since ? db.where('savedAt','>=',since-60000).get(['profile','progress','roadmap','savedAt','app','kind']) :
+    Promise.all([db.beforeId('a').get(fields), db.where('kind','==','login').get(fields)])
     .then(([accounts, logins])=>({docs:accounts.docs.concat(logins.docs.filter(d=>d.id.startsWith(LOGIN_DOC_PREFIX)))}))
     .catch(err=>{
       if(err.code === 'INVALID_ARGUMENT' || err.code === 'FAILED_PRECONDITION') return db.get(fields);
@@ -53005,8 +53186,8 @@ function loadAdminUsers(){
   return Promise.all([directory, db.doc(ADMIN_HIDDEN_DOC).get()]).then(([snap, hiddenDoc])=>{
     if(version !== adminDirectoryVersion) return;
     adminUsersHidden = (hiddenDoc.exists && (hiddenDoc.data() || {}).hidden) || [];
-    const docs = snap.docs.map(d=>Object.assign({id:d.id}, d.data()));
-    const logins = adminLoginsIndex(docs);   // the name + password logins: the Users card shows each learner's password
+    const docs = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id}));
+    const logins = since ? adminLoginsByCode : adminLoginsIndex(docs);   // the name + password logins: the Users card shows each learner's password
     const users = docs
       .filter(u=>u.id.indexOf(LOGIN_DOC_PREFIX) !== 0 && u.id.indexOf(REVIEW_DOC_PREFIX) !== 0 && u.kind !== 'login' && u.kind !== 'waitlist' && u.profile)
       .map(u=>{
@@ -53021,8 +53202,18 @@ function loadAdminUsers(){
     return Promise.all(users.map(u=>adminSha256(u.id).then(h=>{ u.hash = h; u.hidden = adminUsersHidden.indexOf(h) !== -1; }))).then(()=>{
       if(version !== adminDirectoryVersion) return;
       adminLoginsByCode = logins;
-      adminUsers = users;
-      adminPeople = adminBuildPeople(users); adminSavePreview();
+      if(since){
+        const changed = new Map(users.map(u=>[u.id,u]));
+        adminUsers = adminUsers.filter(u=>!changed.has(u.id)).concat(users)
+          .map(u=>Object.assign({},u,{hidden:adminUsersHidden.includes(u.hash)}));
+      }else adminUsers = users;
+      adminDirectorySince = started;
+      adminPeople = adminBuildPeople(adminUsers); adminSavePreview();
+      if(adminTab === 'users' && !since){
+        if(adminQuickOpen){ adminUserOpen = adminQuickOpen; adminUsersScrollY = 0; }
+        else if(!adminSeenPrev.users) adminMarkSeen('users');
+      }
+      adminQuickOpen = '';
       adminClassesMaybeSync();   // Insights: new learners who fit make or join a group class
       adminUsersLoading = false;
       renderAdminPage();
@@ -53189,6 +53380,7 @@ function adminUsersFiltered(){
 }
 function adminPersonByKey(key){ return (adminPeople || []).find(p=>p.key === key) || null; }
 function renderAdminUsersTab(){
+  if(!adminUsers && !adminUsersLoading && !adminUsersError) return adminRecentHtml();
   if(adminUsersLoading && !adminUsers) return `<p class="ap-empty">Loading learners…</p>`;
   if(adminUsersError && !adminUsers) return `<div class="ap-card" style="background:var(--error-soft); border-color:transparent;">
       <p style="color:var(--error); font-size:13px; font-weight:700; margin:0 0 10px;">Couldn't load learners: ${esc(adminUsersError)}</p>
@@ -54720,32 +54912,64 @@ document.addEventListener('change', e=>{
 let adminMbPays = null, adminMbMembers = null, adminMbErr = '', adminMbFilter = 'pending', adminMbMemFilter = 'active', adminMbBusy = '', adminMbAsk = null, adminMbReason = '', adminMbNote = '';
 const adminMbImgs = {}, adminMbImgLoading = {}, adminMbOfferCt = {}, adminMbHw = {}, adminMbFb = {}, adminMbCoachNote = {};
 let adminMbPending = null, adminMembersError = '', adminPaymentsError = '';
-function adminMbLoad(force){
-  if(typeof firebase === 'undefined') return;
-  if(adminMbPending && !force) return adminMbPending;
-  const db = firebase.firestore().collection('progress');
-  // Members can be used while payments are still downloading. Ignore superseded reads after a write.
-  const members = db.where('kind', '==', 'membership').get().then(snap=>{
-    if(adminMbPending !== pending) return;
-    adminMbMembers = snap.docs.filter(d=>d.id.indexOf(MB_DOC_PREFIX) === 0).map(d=>Object.assign({id:d.id}, d.data()));
-    adminMembersError = ''; adminSavePreview();
-  }).catch(err=>{ if(adminMbPending === pending) adminMembersError = err.message || String(err); })
-    .then(()=>{ if(adminMbPending === pending && adminTab !== 'payments') renderAdminPage(); });
-  const payments = db.where('kind', '==', 'payment').get().then(snap=>{
-    if(adminMbPending !== pending) return;
-    adminMbPays = snap.docs.filter(d=>d.id.indexOf(MB_PAY_PREFIX) === 0).map(d=>Object.assign({id:d.id, _ct:mbTime(d.createTime)}, d.data()))
-      .sort((a,b)=>(Number(b.submittedAt) || Number(b.createdAt) || 0) - (Number(a.submittedAt) || Number(a.createdAt) || 0));
-    adminPaymentsError = '';
-  }).catch(err=>{ if(adminMbPending === pending) adminPaymentsError = err.message || String(err); });
-  const pending = Promise.all([members, payments]).then(()=>{
-    if(adminMbPending !== pending) return;
-    adminMbPending = null;
-    adminMbErr = adminPaymentsError || adminMembersError;
-    renderAdminPage();
-  });
-  adminMbPending = pending;
-  return pending;
+// Home needs membership warnings and pending receipts. Never substitute that
+// small receipt query for the complete payment history.
+let adminPendingReceipts = null, adminPaymentRequest = null;
+function adminReceiptSummary(){
+  const version = adminDirectoryVersion;
+  firebase.firestore().collection('progress').where('status','==','pending')
+    .get(['kind','status','submittedAt','plan','period','app']).then(snap=>{
+      if(version !== adminDirectoryVersion || adminMbPays) return;
+      adminPendingReceipts = snap.docs.filter(d=>d.id.startsWith(MB_PAY_PREFIX) && d.data().kind === 'payment')
+        .map(d=>Object.assign({},d.data(),{id:d.id}));
+      renderAdminPage();
+    }).catch(()=>{ /* No all-clear until the full overview succeeds. */ });
 }
+function adminMbLoad(force, part){
+  if(typeof firebase === 'undefined' || feAdminQuota) return;
+  const db = firebase.firestore().collection('progress'), jobs = [];
+  if(part !== 'payments'){
+    if(!adminMbPending || force){
+      const work = db.where('kind','==','membership').get().then(snap=>{
+        if(adminMbPending !== work) return;
+        adminMbMembers = snap.docs.filter(d=>d.id.startsWith(MB_DOC_PREFIX)).map(d=>Object.assign({id:d.id},d.data()));
+        adminMembersError = ''; adminSavePreview();
+        adminMemberHomework();
+      }).catch(e=>{ if(adminMbPending === work) adminMembersError = e.message || String(e); }).finally(()=>{
+        if(adminMbPending !== work) return;
+        adminMbPending = null; adminMbErr = adminMembersError || adminPaymentsError; renderAdminPage();
+      });
+      adminMbPending = work;
+    }
+    jobs.push(adminMbPending);
+  }
+  if(part !== 'members'){
+    if(!adminPaymentRequest || force){
+      const work = db.where('kind','==','payment').get().then(snap=>{
+        if(adminPaymentRequest !== work) return;
+        adminMbPays = snap.docs.filter(d=>d.id.startsWith(MB_PAY_PREFIX)).map(d=>Object.assign({id:d.id},d.data(),{_ct:mbTime(d.createTime)}))
+          .sort((a,b)=>(Number(b.submittedAt)||Number(b.createdAt)||0)-(Number(a.submittedAt)||Number(a.createdAt)||0));
+        adminPaymentsError = '';
+      }).catch(e=>{ if(adminPaymentRequest === work) adminPaymentsError = e.message || String(e); }).finally(()=>{
+        if(adminPaymentRequest !== work) return;
+        adminPaymentRequest = null; adminMbErr = adminPaymentsError || adminMembersError; renderAdminPage();
+      });
+      adminPaymentRequest = work;
+    }
+    jobs.push(adminPaymentRequest);
+  }
+  return Promise.all(jobs);
+}
+function adminMemberHomework(){
+  if(adminTab === 'members' && !adminChats && !adminChatsLoading &&
+      (adminMbMembers || []).some(m=>m.plan === 'guided' && m.end > Date.now() && (m.hw || []).length)) adminChatsLoad();
+}
+function adminProfileLink(){
+  if(adminPeople) return '';
+  return '<button class="ap-chip" data-admin-action="directory-all" '+(adminUsersLoading ? 'disabled' : '')+'>'+
+    (adminUsersLoading ? 'Loading profiles…' : adminUsersError ? 'Retry loading profiles' : 'Load linked profiles')+'</button>';
+}
+
 function adminMbRetry(error){
   return '<p class="ap-err">' + esc(error) + '</p><button class="ap-chip" data-admin-action="mb-reload">↻ Retry</button>';
 }
@@ -54892,7 +55116,7 @@ function renderAdminPaymentsTab(){
   const list = adminMbPays.filter(p=>f === 'all' || p.status === f);
   const t = MB_PRICES.tr, money = n=>'₺' + mbGroup(n, ',');
   return `${adminMbErr ? `<p class="ap-err">${esc(adminMbErr)}</p>` : ''}${adminMbNote ? `<p class="mbp-note">${esc(adminMbNote)}</p>` : ''}
-    <div class="ap-chips">${chips}<button class="ap-chip" data-admin-action="mb-reload">↻ Reload</button></div>
+    <div class="ap-chips">${chips}<button class="ap-chip" data-admin-action="mb-reload">↻ Reload</button>${adminProfileLink()}</div>
     <p class="ap-count-line">Türkiye: Plus ${money(t.plus.month[0])} a month / ${money(t.plus.year[0])} a year, Guided ${money(t.guided.month[0])} / ${money(t.guided.year[0])}. Intro (first 48 h): ${money(t.plus.month[1])} / ${money(t.plus.year[1])} and ${money(t.guided.month[1])} / ${money(t.guided.year[1])}. Iran prices (toman) are checked on each card.</p>
     ${list.length ? list.map(adminMbPayCard).join('') : `<div class="ap-clear">${ICONS.check}<span>Nothing here.</span></div>`}`;
 }
@@ -54914,7 +55138,7 @@ function adminMbMemberCard(m){
         ${lastIn.length ? `<button class="btn btn-sm btn-ghost" data-admin-action="mb-coach-undo" data-id="${esc(m.id)}">Undo last</button>` : ''}</div>
       <div class="mbm-gh"><b>Homework</b></div>
       ${hw.length ? hw.map(h=>{ const ch = hwChat(h);
-        return `<div class="mbm-hw"><p>${esc(h.text)}</p><small>Given ${esc(adminDate(h.at))}${h.due ? ' · due ' + esc(adminDate(h.due)) : ''} · ${h.fb ? 'feedback given ' + esc(adminDate(h.fbAt)) : ch ? 'they sent it' : 'not sent yet'}</small>
+        return `<div class="mbm-hw"><p>${esc(h.text)}</p><small>Given ${esc(adminDate(h.at))}${h.due ? ' · due ' + esc(adminDate(h.due)) : ''} · ${h.fb ? 'feedback given ' + esc(adminDate(h.fbAt)) : ch ? 'they sent it' : adminChats ? 'not sent yet' : 'check Inbox for submissions'}</small>
           ${ch ? `<button class="ap-linkrow" data-admin-action="chat-open" data-id="${esc(ch.id)}"><span class="ap-tag purple">Inbox</span><span class="t"><b>Open what they sent</b></span></button>` : ''}
           <textarea class="acc-in" rows="2" data-mb-fb="${esc(m.id + '|' + h.id)}" placeholder="Your feedback (they see it under the homework)">${esc(fbVal(h))}</textarea>
           <button class="btn btn-sm btn-ghost" data-admin-action="mb-fb" data-id="${esc(m.id)}" data-hw="${esc(h.id)}">${h.fb ? 'Update feedback' : 'Save feedback'}</button></div>`; }).join('') : '<p class="ap-empty">No homework yet.</p>'}
@@ -54942,7 +55166,7 @@ function renderAdminMembersTab(){
   const list = sets[f].slice().sort((a, b)=>f === 'ended' ? Number(b.end) - Number(a.end) : Number(a.end) - Number(b.end));
   const {rows, nav} = adminDirectoryPage(list, adminMembersPage, 'mb-page');
   return `${error ? `<p class="ap-err">${esc(error)}</p>` : ''}${adminMbNote ? `<p class="mbp-note">${esc(adminMbNote)}</p>` : ''}
-    <div class="ap-chips">${chips}<button class="ap-chip" data-admin-action="mb-reload">↻ Reload</button></div>
+    <div class="ap-chips">${chips}<button class="ap-chip" data-admin-action="mb-reload">↻ Reload</button>${adminProfileLink()}</div>
     ${list.length ? nav + rows.map(adminMbMemberCard).join('') + nav : `<div class="ap-clear">${ICONS.check}<span>Nobody here yet.</span></div>`}`;
 }
 /* ---------- writes ---------- */
@@ -55014,7 +55238,7 @@ function adminMbAction(action, el){
   if(action === 'mb-filter'){ adminMbFilter = el.dataset.f; adminMbAsk = null; adminMbNote = ''; renderAdminPage(); return; }
   if(action === 'mb-page'){ adminMembersPage = Number(el.dataset.page); renderAdminPage(); window.scrollTo(0, 0); return; }
   if(action === 'mb-mfilter'){ adminMembersPage = 0; adminMbMemFilter = el.dataset.f; adminMbNote = ''; renderAdminPage(); return; }
-  if(action === 'mb-reload'){ adminMbNote = ''; adminMbLoad(); return; }
+  if(action === 'mb-reload'){ adminMbNote = ''; adminMbLoad(false,adminTab === 'members' ? 'members' : undefined); return; }
   if(action === 'mb-zoom'){ const s = adminMbImgs[el.dataset.rid]; if(s && s !== 'gone') msgZoom(s); return; }
   if(action === 'mb-accept'){ adminMbAsk = {id, kind:'accept'}; adminMbNote = ''; renderAdminPage(); return; }
   if(action === 'mb-reject'){ adminMbAsk = {id, kind:'reject'}; adminMbReason = ''; adminMbNote = ''; renderAdminPage(); return; }
@@ -55054,8 +55278,8 @@ function adminMbBind(root){
 // admin › Home "To check": payments with a receipt (red after a day), memberships ending within 7 days.
 // The last argument names each item ([id, from label]) so the number clears once Farin opened the section (admin seen, 2026-12-01).
 function adminMbTodo(add, names, now){
-  if(adminMbPays){
-    const pend = adminMbPays.filter(p=>p.status === 'pending'), late = pend.filter(p=>now - (Number(p.submittedAt) || 0) > 86400000).length;
+  if(adminMbPays || adminPendingReceipts){
+    const pend = (adminMbPays || adminPendingReceipts).filter(p=>p.status === 'pending'), late = pend.filter(p=>now - (Number(p.submittedAt) || 0) > 86400000).length;
     const lab = p=>mbPlanName(p.plan) + (p.period === 'year' ? ' yearly' : ' monthly') + (p.app === 'es' ? ' · Spanish app' : '');
     add('payments', pend.length, 'Payment to check', 'Payments to check', late ? late + ' waiting more than a day' : 'Look at the receipt, then Accept or Reject', 'pending', late > 0,
       adminTodoFrom(pend.map(lab)), pend.map(p=>['p:' + p.id, lab(p)]));
@@ -55260,7 +55484,7 @@ if(location.hash === '#admin'){
   firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
   firebase.auth().onAuthStateChanged(function(user){
     adminAuthResolved = true;
-    if(user) adminLoadAll();   // contacts, users, waiting list, inbox chats, reviews, course access, 1-to-1 students, admin-seen
+    if(user) adminLoadAll();   // full sections load on demand
     else { adminForgetPreview(); renderAdminPage(); }
   });
   setTimeout(()=>{ if(!adminAuthResolved) renderAdminPage(); }, 4000);

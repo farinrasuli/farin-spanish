@@ -5283,6 +5283,30 @@ html[lang=fa] :is(.harbour-active,.learner-dock) .nav-btn{font-size:12px;font-we
   .harbour-home .next-action h3{font-size:18px}
   .harbour-home .primary{min-height:45px;margin-top:14px}
 }
+/* Keep Continue above the fixed navigation on shorter screens. */
+@media(max-height:900px){
+  .harbour-home .map-progress{display:flex;align-items:center;gap:14px;margin-block-start:10px}
+  .harbour-home .map-progress .pd-stage{font-size:24px;flex:none}
+  .harbour-home .map-progress .pd-bar{margin-top:0;flex:1;min-width:0}
+  .harbour-home .next-action{margin-top:16px}
+  .harbour-home .primary{margin-top:14px}
+  .harbour-home .map-banner{height:clamp(64px,calc(50svh - 328px),108px);margin-bottom:14px}
+  .harbour-home .map-title{margin-bottom:12px}
+  .harbour-home .home-screen{padding-top:14px}
+}
+@media(max-height:800px){
+  .harbour-home .topbar{padding-block:3px 0}
+  .harbour-home .map{max-width:clamp(270px,calc(100svh - 405px),420px);margin-inline:auto}
+}
+@media(max-height:740px){
+  .harbour-home .map-banner{display:none}
+  .harbour-home .map{max-width:clamp(260px,calc(100svh - 335px),420px)}
+}
+@media(max-height:620px){
+  .harbour-home .home-screen{padding-top:6px}
+  .harbour-home .map-title,.harbour-home .map-progress{margin-block:5px}
+  .harbour-home .next-action,.harbour-home .primary{margin-top:8px}
+}
 
 /* Messages / Harbour: learner-only chrome; no inbox or Club billing styles. */
 .msg-harbour{
@@ -12969,11 +12993,13 @@ function pwField(id, autocomplete, placeholder, value){
 function save(){ state.lang = LANG; localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); if(state.profile.recoveryCode) setRecoveryCookie(state.profile.recoveryCode); syncToCloud(); }
 let resetConfirmPending = false;
 let navHistory = [];
+let pendingCourseRoundOpen = null;
 let newlyEarnedBadges = [];
 function pushHistoryEntry(){
   try{ history.pushState({t:Date.now()}, ''); }catch(e){}
 }
 function go(view, params){
+  pendingCourseRoundOpen = null;
   resetConfirmPending = false;
   stopAllSpeech();   // every navigation stops whatever is speaking (Farin, card n4NxuH0f)
   if(typeof echoStopRec === 'function' && view !== 'game-echo') echoStopRec();
@@ -12990,6 +13016,7 @@ function go(view, params){
 function backTap(){ if(!navHistory.length){ goBack(); return; } try{ history.back(); }catch(e){ goBack(); } }
 function bootBackEntry(){ if(!navHistory.length && ['dashboard','courses-home','student-club','messages','diagnostic-intro'].indexOf(state.view) === -1) pushHistoryEntry(); }
 function goBack(){
+  pendingCourseRoundOpen = null;
   resetConfirmPending = false;
   stopAllSpeech();
   rlMicStop();
@@ -48220,7 +48247,20 @@ function courseROpen(cid, uid, opts){
   courseSheetRemove();
   if(!courseUnitAccess(c, uid)) return go('course-gate', {cid, uid});
   const lm = courseLazyUnitMod(uid);
-  if(lm && !courseLazyReady(lm)){ courseLazyLoad(c, lm).then(ok=>{ if(ok) courseROpen(cid, uid, opts); }); if(state.view !== 'course-lesson') courseShow('course-lesson', {cid, uid}, cid, true); else render(); return; }
+  if(lm && !courseLazyReady(lm)){
+    const load = courseLazyLoad(c, lm), vp = state.viewParams || {};
+    if(state.view !== 'course-lesson' || vp.cid !== cid || vp.uid !== uid) courseShow('course-lesson', {cid, uid}, cid, true);
+    else render();
+    // Each tap has its own navigation request, even when the chapter load is shared.
+    const request = {params:state.viewParams};
+    pendingCourseRoundOpen = request;
+    load.then(ok=>{
+      if(pendingCourseRoundOpen !== request) return;
+      pendingCourseRoundOpen = null;
+      if(ok && state.view === 'course-lesson' && state.viewParams === request.params) courseROpen(cid, uid, opts);
+    });
+    return;
+  }
   courseLazyEarlier(c, lm);
   const R = courseRounds(cid, uid); if(!R) return courseShow('course-lesson', {cid, uid}, cid, true);
   let p;

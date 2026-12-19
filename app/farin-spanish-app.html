@@ -55553,7 +55553,7 @@ if(location.hash === '#admin'){
     });
     trackAppOpen();
   }
-  const fromPlanLink = !!mbLinkPending();
+  mbLinkPending(); // Preserve existing launch-time membership-link initialization.
   const fallbackRecoveryCode = (!loadedFromStorage && !state.profile.completedDiagnostic) ? getRecoveryCookie() : null;
   if(fallbackRecoveryCode && typeof firebase !== 'undefined'){
     // localStorage looks wiped/fresh but a recovery cookie survived — try a
@@ -55598,12 +55598,7 @@ if(location.hash === '#admin'){
     bootBackEntry();   // the phone's Back from the screen it opened on stays in the app
   }
   try{ window.addEventListener('hashchange', songHashOpen); }catch(e){}
-  // Splash/logo breathing moment (Trello NpMrU2Mw) — fires once per cold app
-  // open, right after the real first screen has already rendered underneath
-  // it (see showSplash()'s comment above miniSparkles()). After a slow open the
-  // learner has already looked at the same logo on the loading screen (#fe-boot)
-  // for a while, so the app opens straight away instead (2026-11-14).
-  if(!fromPlanLink && !(window.__feBootStart && Date.now() - window.__feBootStart > 4000)) showSplash();
+  // The initial loader is already gone; show the rendered screen without a second splash.
   scheduleCharTips(6000);
   clubRefresh();
   setTimeout(courseLazyWarm, 3000);   // HR learners get HR's lessons in the background (they left the page 2026-11-14)

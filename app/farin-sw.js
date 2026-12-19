@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v138';   // Serve byte ranges for pronunciation playback
+const CACHE = 'farin-spanish-v139';   // Serve byte ranges for pronunciation playback
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -275,7 +275,12 @@ function pageOpen(e) {
 function pageWithTimeout(e) {
   let servedSaved = false;
   const net = fetch(e.request, { cache: 'no-store' }).then((res) => {
-    if (!res.ok) return res;
+    if (!res.ok) {
+      if (res.status === 429 || res.status >= 500) {
+        return caches.match(PAGE_URL).then((hit) => hit || res, () => res);
+      }
+      return res;
+    }
     const copy = res.clone();
     return caches.open(CACHE).then((c) => c.match(PAGE_URL).then((old) => c.put(PAGE_URL, copy.clone()).then(() => (servedSaved && old
       ? Promise.all([old.text(), copy.text()]).then(([a, b]) => (a !== b ? tellPageUpdated() : null)).catch(() => {})

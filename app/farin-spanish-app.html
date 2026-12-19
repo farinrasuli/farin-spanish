@@ -15064,11 +15064,15 @@ function renderDialogue(id){
 const FE_RADIO_EPISODES = [
   {"slug":"biblioteca","videoId":"9Sn4pxDlrTA","minutes":9,"levels":["A2"],"topics":["technology"],"goals":["everyday","immigration"],"replay":[217,338],"title":["A Library Without Books?","Kitapsız Bir Kütüphane mi?","کتابخونهٔ بدون کتاب؟","¿Una biblioteca sin libros?"],"words":[["herramienta","tool","alet","ابزار","objeto que sirve para hacer un trabajo","Un martillo es una ___."],["prestar","lend","ödünç vermek","قرض دادن","dejar que alguien use algo tuyo por un tiempo","Puedo ___ mi paraguas a Ana si llueve."],["devolver","give something back","geri vermek","پس دادن","dar algo otra vez a quien te lo prestó","Tengo que ___ el taladro que me prestaste."],["reservar","book in advance","önceden ayırtmak","از قبل رزرو کردن","pedir algo por adelantado para una fecha","Voy a ___ la máquina hoy para usarla el viernes."],["disponible","available","müsait, mevcut","در دسترس","que se puede usar ahora","La máquina está ___: nadie la está usando."]]},
   {"slug":"abejas","videoId":"wQmMso_g-8Y","minutes":10,"levels":["B1"],"topics":["nature","science"],"goals":["travel"],"replay":[109,430],"title":["Bees Dance to Give Directions","Arılar Dans Ederek Yol Tarifi Veriyor","زنبورها با رقص آدرس می‌دن","Las abejas dan direcciones bailando"],"words":[["colmena","hive","kovan","کندو","lugar donde vive una colonia de abejas","Las abejas vuelven a la ___."],["señal","signal","işaret","علامت","algo que comunica información","La luz roja es una ___ para parar."],["distancia","distance","mesafe","فاصله","espacio entre dos lugares","La ___ entre la colmena y las flores es de cien metros."],["orientarse","find your way","yönünü bulmak","مسیر رو پیدا کردن","saber dónde estás y hacia dónde ir","Un mapa ayuda a ___ en una ciudad nueva."],["precisión","accuracy","kesinlik","دقت","grado en que algo coincide con lo real","Una cifra exacta da más ___ que una aproximación."]]},
+  {"slug":"cancion-pegadiza","videoId":"H2v3WFwN9No","minutes":8,"levels":["A2","B1"],"topics":["science","music"],"goals":[],"replay":[],"watchOnly":true,"title":["Why Do Songs Get Stuck in Your Head?","Bir Şarkı Neden Aklına Takılır?","چرا یک آهنگ توی ذهنمون گیر می‌کنه؟","¿Por qué se te pega una canción?"],"words":[["pegadizo","catchy","akılda kalıcı","تو ذهن‌موندنی","fácil de recordar","El estribillo es muy ___."],["estribillo","chorus","nakarat","ترجیع‌بند","parte de una canción que se repite","Todos cantaron el ___."]]},
+  {"slug":"olor-lluvia","videoId":"IlDpQLadkz4","minutes":8,"levels":["A2","B1"],"topics":["nature","science"],"goals":[],"replay":[],"watchOnly":true,"title":["Why Does Rain Smell Like Wet Earth?","Yağmur Yağdığında Neden Toprak Kokar?","چرا وقتی بارون میاد بوی خاک خیس می‌پیچه؟","¿Por qué huele a tierra mojada cuando llueve?"],"words":[["tierra","earth","toprak","خاک","suelo","La lluvia moja la ___."],["gota","drop","damla","قطره","porción pequeña de líquido","Una ___ de agua cayó en mi mano."],["petricor","petrichor","yağmur sonrası toprak kokusu","بوی خاک بعد از باران","olor a tierra mojada después de la lluvia","El olor a tierra mojada se llama ___."]]},
+  {"slug":"flamencos-rosas","videoId":"i5SLGV2U6Io","minutes":8,"levels":["A1","A2"],"topics":["nature","science"],"goals":[],"replay":[],"watchOnly":true,"title":["Why Are Flamingos Pink?","Flamingolar Neden Pembe?","چرا فلامینگوها صورتی‌ان؟","¿Por qué los flamencos son de color rosa?"],"words":[["pluma","feather","tüy","پر","cada una de las partes que cubren el cuerpo de un ave","En el suelo hay una ___ rosa."],["alga","alga","alg","جلبک","organismo que suele vivir en el agua","En el agua crece un ___."]]},
+  {"slug":"marineros-sin-gps","videoId":"pOWe0Bw_LoA","minutes":8,"levels":["A1","A2"],"topics":["history","travel"],"goals":[],"replay":[],"watchOnly":true,"title":["How Did Sailors Find Their Way Without GPS?","Denizciler GPS Olmadan Yollarını Nasıl Buluyordu?","ملوان‌ها بدون جی‌پی‌اس چطور راهشون رو پیدا می‌کردن؟","¿Cómo se orientaban los marineros sin GPS?"],"words":[["marinero","sailor","denizci","ملوان","persona que trabaja en un barco","El ___ vive a bordo."],["estrella","star","yıldız","ستاره","punto de luz en el cielo de noche","Veo una ___ en el cielo."],["norte","north","kuzey","شمال","punto cardinal opuesto al sur","La brújula señala el ___."]]},
 ];
 /* END FEschool Radio catalog */
-const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, 1, 2].map(pass => ({
+const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, ...(ep.replay || []).map((t, i) => Number.isFinite(t) && t > 0 ? i + 1 : 0).filter(Boolean)].map(pass => ({
   id:'fe-radio-' + ep.slug + (pass ? '-replay-' + pass : ''),
-  episode:ep.slug, levels:ep.levels, topics:ep.topics, goals:ep.goals || [],
+  episode:ep.slug, levels:ep.levels, topics:ep.topics, goals:ep.goals || [], watchOnly:!!ep.watchOnly,
   kind:'youtube', channel:'FEschool Radio', videoId:ep.videoId, durationMin:ep.minutes,
   replay:pass, startAt:pass ? ep.replay[pass - 1] : 0,
   title:{en:ep.title[0], tr:ep.title[1], fa:ep.title[2], es:ep.title[3]},
@@ -15090,11 +15094,12 @@ let radioYouTubeApi = null;
 
 function radioWatchKey(m){ return stageKeyOf(state.profile) + ':' + m.id; }
 function radioSavedSeconds(m){
-  if(isRoadmapNodeDone({type:'media', refId:m.id})) return RADIO_WATCH_SECONDS;
+  if(m.watchOnly ? (state.progress.mediaWatched || []).includes(m.id) : isRoadmapNodeDone({type:'media', refId:m.id})) return RADIO_WATCH_SECONDS;
   const seconds = state.progress.radioWatchTime?.[radioWatchKey(m)];
   return Number.isFinite(seconds) ? Math.max(0, Math.min(seconds, RADIO_WATCH_SECONDS - 1)) : 0;
 }
-function radioWatchLabel(done){
+function radioWatchLabel(done, m){
+  if(done && m && m.watchOnly) return L('Watched','İzlendi','تماشا شد','Visto');
   return done ? L('Roadmap activity complete','Yol haritası etkinliği tamamlandı','فعالیت نقشهٔ راه کامل شد','Actividad de la ruta completada')
     : L('Ready to watch','İzlemeye hazır','آمادهٔ تماشا','Listo para ver');
 }
@@ -15113,7 +15118,7 @@ function renderRadioTv(m){
       <a class="btn btn-ghost radio-tv-watch" style="margin-top:8px" href="${esc(youtube)}" target="_blank" rel="noopener" data-action="radio-tv-youtube" data-id="${esc(m.id)}">${L('Watch on YouTube','YouTube’da izle','توی یوتیوب تماشا کن','Ver en YouTube')}</a>
       <div class="radio-tv-status">
 
-        <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS)}</p>
+        <p id="radio-tv-status" role="status">${radioWatchLabel(seconds >= RADIO_WATCH_SECONDS, m)}</p>
       </div>
     </div>
   </div>`;
@@ -15191,7 +15196,7 @@ function radioWatchUnavailable(run, timerOnly){
   run.link.hidden = false;
   if(!timerOnly) radioWatchRoutePriority(run.link, true);
   run.link.textContent = L('Retry player','Oynatıcıyı yeniden dene','پخش‌کننده رو دوباره امتحان کن','Reintentar el reproductor');
-  run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true)
+  run.status.textContent = radioSavedSeconds(run.media) >= RADIO_WATCH_SECONDS ? radioWatchLabel(true, run.media)
     : timerOnly
       ? L('Tap Play on the video, or watch on YouTube.','Videonun oynatma düğmesine dokun veya YouTube’da izle.','دکمهٔ پخش روی ویدیو رو بزن یا توی یوتیوب تماشا کن.','Pulsa reproducir en el vídeo o míralo en YouTube.')
       : L('YouTube couldn’t play the video here. Try opening it on YouTube. Any sign-in prompt inside the player is from YouTube.','YouTube videoyu burada oynatamadı. Videoyu YouTube’da açmayı dene. Oynatıcı oturum açmanı isterse bu istek YouTube’dan gelir.','ویدیو اینجا پخش نشد. می‌تونی همون ویدیو رو توی یوتیوب باز کنی. درخواست ورود داخل پخش‌کننده از طرف یوتیوبه.','YouTube no pudo reproducir el vídeo aquí. Prueba a abrirlo en YouTube. Si el reproductor te pide iniciar sesión, es YouTube quien lo pide.');
@@ -15210,7 +15215,7 @@ function openRadioOnYouTube(link, event){
   if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[radioWatchKey(m)];
   markMediaWatched(m);
   const status = document.getElementById('radio-tv-status');
-  if(status) status.textContent = radioWatchLabel(true);
+  if(status) status.textContent = radioWatchLabel(true, m);
 }
 function sampleRadioWatch(run){
   if(radioWatchSession !== run || run.playerIssue || !run.player || run.seconds >= RADIO_WATCH_SECONDS) return;
@@ -15241,7 +15246,7 @@ function sampleRadioWatch(run){
     clearInterval(run.timer);
     if(state.progress.radioWatchTime) delete state.progress.radioWatchTime[run.key];
     markMediaWatched(run.media);
-    run.status.textContent = radioWatchLabel(true);
+    run.status.textContent = radioWatchLabel(true, run.media);
   } else if(run.seconds >= run.saved + 10) saveRadioWatch(run);
 }
 function watchRadioInTv(link, event){
@@ -15256,7 +15261,7 @@ function watchRadioInTv(link, event){
   radioWatchRoutePriority(link, false);
   link.textContent = L('Watch here','Burada izle','همین‌جا تماشا کن','Ver aquí');
   const status = document.getElementById('radio-tv-status');
-  if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS);
+  if(status) status.textContent = radioWatchLabel(radioSavedSeconds(m) >= RADIO_WATCH_SECONDS, m);
   const frame = document.createElement('iframe');
   const url = new URL('https://www.youtube.com/embed/' + m.videoId);
   url.search = new URLSearchParams({enablejsapi:'1', playsinline:'1', rel:'0'});
@@ -15290,7 +15295,7 @@ function watchRadioInTv(link, event){
         run.playerReady = true;
         run.playerIssue = null;
         run.link.hidden = true;
-        run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS);
+        run.status.textContent = radioWatchLabel(run.seconds >= RADIO_WATCH_SECONDS, run.media);
         if(run.seconds < RADIO_WATCH_SECONDS) run.timer = setInterval(()=>sampleRadioWatch(run),1000);
       },
       onStateChange(event){
@@ -15364,6 +15369,11 @@ function renderMediaSession(id){
 // celebration waits for the Home screen (maybeCelebrate) so it never covers the video.
 function markMediaWatched(m){
   const p = state.progress;
+  if(m.watchOnly){
+    const watched = Array.isArray(p.mediaWatched) ? p.mediaWatched : (p.mediaWatched = []);
+    if(!watched.includes(m.id)){ watched.push(m.id); save(); }
+    return;
+  }
   const id = roadmapNodeId({type:'media', refId:m.id});
   const rc = p.roadmapChecked || (p.roadmapChecked = {});
   const mw = Array.isArray(p.mediaWatched) ? p.mediaWatched : (p.mediaWatched = []);
@@ -15845,7 +15855,7 @@ function pickRoadmapRadio(profile, completed){
   }));
   const affinity = m => m.topics.filter(t=>topics.includes(t)).length * 3
     + Math.max(0, ...m.goals.map(g=>goals.includes(g) ? goals.length - goals.indexOf(g) : 0));
-  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && Number.isFinite(fit(m)))
+  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && !m.watchOnly && Number.isFinite(fit(m)))
     .sort((a,b)=>fit(a) - fit(b) || Number(watched.has(a.id)) - Number(watched.has(b.id)) || affinity(b) - affinity(a));
   const doneIds = new Set(completed.map(n=>n.refId));
   const heardHere = new Set(RADIO_LIBRARY.filter(m=>doneIds.has(m.id)).map(m=>m.episode));

@@ -1203,6 +1203,7 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
 .ch-recap .ch-queue{flex:1; min-width:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(72px, 1fr));}
 .ch-cap .ch-lock{width:9px; height:9px; margin-inline-end:3px; vertical-align:-1px;}
   /* Natural voice clips (Claude/tts): small accent pill while a clip plays — flag + "Bella · American English". */
+  #tts-unavailable{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top, 0px));z-index:9001;width:max-content;max-width:90vw;box-sizing:border-box;text-align:center;background:var(--bg-elevated);color:var(--ink);padding:10px 16px;border-radius:18px;box-shadow:var(--shadow);font-size:14px;pointer-events:none;}
   #tts-badge{position:fixed; left:50%; top:calc(10px + env(safe-area-inset-top, 0px)); z-index:9000; display:flex; align-items:center; gap:7px; padding:6px 12px 6px 9px; border-radius:999px; background:var(--bg-elevated); color:var(--ink); border:1px solid var(--border); box-shadow:var(--shadow); font-size:12.5px; font-weight:700; line-height:1; white-space:nowrap; opacity:0; transform:translate(-50%,-6px); transition:opacity .2s ease, transform .2s ease; pointer-events:none;}
   #tts-badge.on{opacity:1; transform:translate(-50%,0);}
   #tts-badge svg{border-radius:2px; flex:0 0 auto; box-shadow:0 0 0 1px var(--border);}
@@ -12493,6 +12494,7 @@ function ttsUtter(text, rate){
    back to the device voice (ttsUtter). ttsNorm/ttsKey must stay identical to
    Claude/tts/corpus.mjs, or clips will not be found. */
 const TTS_AUDIO_BASE = 'audio/' + TTS_LANG.slice(0, 2) + '/';
+const TTS_ALT_BASE = TTS_AUDIO_BASE + 'alt/';
 const TTS_AUDIO_VOICES = {
   b:{name:'Bella', flag:'us', label:()=>L('American English','Amerikan İngilizcesi','انگلیسی آمریکایی','inglés americano')},
   g:{name:'George', flag:'uk', label:()=>L('British English','İngiliz İngilizcesi','انگلیسی بریتانیایی','inglés británico')},
@@ -12587,7 +12589,10 @@ function ttsKey(t){
   return (h2>>>0).toString(16).padStart(8,'0') + (h1>>>0).toString(16).padStart(8,'0');
 }
 let ttsClipsWait = null;
-try{ ttsClipsWait = fetch(TTS_AUDIO_BASE + 'manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ ttsClips = m; }).catch(()=>{}).then(()=>{ ttsClipsWait = null; }); }catch(e){}
+try{
+  const index = fetch(TTS_AUDIO_BASE + 'manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ ttsClips = m; }).catch(()=>{});
+  ttsClipsWait = Promise.race([index, new Promise(resolve=>setTimeout(resolve, 3000))]).then(()=>{ ttsClipsWait = null; });
+}catch(e){}
 try{ fetch(TTS_AUDIO_BASE + 'alt/manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ if(m && Object.keys(m).length){ ttsAlt = m; if(state.view === 'settings') render(); } }).catch(()=>{}); }catch(e){}
 function ttsHasClip(text){ return !!(ttsClips && (ttsClips[ttsKey(text)] || ttsPlan(text).ok)); }
 function ttsBadge(code){
@@ -12619,6 +12624,7 @@ function ttsBadge(code){
 }
 // Stops whatever is speaking (clip or device voice).
 function ttsStop(){
+  const warning = document.getElementById('tts-unavailable'); if(warning) warning.remove();
   ttsSeqTok++; clearTimeout(ttsSeqTimer);
   if(ttsAudio){ const a = ttsAudio; ttsAudio = null; try{ a.onended = a.onerror = null; a.pause(); }catch(e){} ttsBadge(null); }
   try{ if(typeof speechSynthesis !== 'undefined'){ speechSynthesis.cancel(); } }catch(e){}
@@ -12645,6 +12651,51 @@ function ttsSpeakDevice(text, rate, cb, speed){
     speechSynthesis.speak(u);
   }catch(e){ if(cb.error) cb.error(); }
 }
+// A failed or slow index must not disable recordings already saved on the phone.
+function ttsUnavailable(){
+  if(document.hidden || document.getElementById('tts-unavailable')) return;
+  const el = document.createElement('div');
+  el.id = 'tts-unavailable'; el.setAttribute('role','status');
+  el.textContent = L('Audio unavailable. Tap Listen to try again.', 'Ses çalınamadı. Tekrar denemek için Dinle’ye dokun.', 'صدا پخش نشد. برای تلاش دوباره روی «گوش کن» بزن.', 'No se pudo reproducir el audio. Toca Escuchar para volver a intentarlo.');
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 4500);
+}
+// Try the other recording once without changing the saved accent. Keep fixed
+// speakers and character voices intact. Each attempt owns its events and timer.
+function ttsPlayRecording(key, main, want, text, rate, cb, opt){
+  const other = ttsAlt && ttsAlt[key];
+  const alt = !!(want && want !== main && other === want);
+  const url = code=>code ? ttsSrc(key, code) : TTS_AUDIO_BASE + key + '.mp3';
+  const primary = {code:main, src:url(main)};
+  const secondary = {code:other, src:other && TTS_CAST_NEW.includes(other) ? url(other) : TTS_ALT_BASE + key + '.mp3'};
+  const retry = !(opt && opt.only) && !ttsSexOf(opt);
+  const play = (clip, backup)=>{
+    const a = new Audio(clip.src);
+    a.playbackRate = ttsClipRate(rate, opt); a.preservesPitch = true;
+    ttsAudio = a; ttsBadge(clip.code || 'unknown');
+    const fail = err=>{
+      if(ttsAudio !== a) return;
+      clearTimeout(timer);
+      ttsAudio = null; a.onended = a.onerror = a.onplaying = null;
+      a.pause();
+      if(backup && backup.src !== clip.src && (!err || err.name !== 'NotAllowedError')){ play(backup, null); return; }
+      ttsBadge(null);
+      if(opt && opt.natural){ ttsUnavailable(); if(cb.error) cb.error(); else if(cb.end) cb.end(); return; }
+      const token = ttsSeqTok;
+      ttsSpeakDevice(text, rate, {end:cb.end, error:()=>{
+        if(ttsSeqTok !== token) return;
+        ttsUnavailable(); if(cb.error) cb.error();
+      }}, opt && opt.speed);
+    };
+    const timer = setTimeout(fail, 8000);
+    a.onplaying = ()=>clearTimeout(timer);
+    a.onended = ()=>{ clearTimeout(timer); if(ttsAudio !== a) return; ttsAudio = null; ttsBadge(null); if(cb.end) cb.end(); };
+    a.onerror = fail;
+    try{ const p = a.play(); if(p && p.catch) p.catch(fail); }catch(e){ fail(e); }
+  };
+  ttsLast = {text, rate, cb, opt};
+  play(alt ? secondary : primary, retry ? (alt ? primary : secondary) : null);
+}
 // Speaks text: the natural clip when there is one, else the device voice.
 // cb = {end, error}; rate follows the old utterance rates (0.92 = normal).
 // opt.speed / opt.keep: a game's pace by level (Passport Desk, 2026-11-23): clips play at opt.speed (pitch kept) and a spliced line keeps at
@@ -12666,6 +12717,7 @@ function ttsSpeak(text, rate, cb, opt){
   // a game character: its gender in the learner's accent (opt.sex, ttsCastPick); else the learner's accent; with mixed narrators a
   // speaker's own voice (opt.voice: a course speaker)
   const want = only || (pick ? pick.code : (ttsAccent() || (opt && TTS_ACCENTS.includes(opt.voice) ? opt.voice : '')));
+  if(!main && !ttsClips && !sx && !only){ ttsPlayRecording(key, null, want, text, rate, cb, opt); return; }
   if(!main){
     const plan = ttsClips ? ttsPlan(text) : null;
     if(plan && plan.ok){ ttsLast = {text, rate, cb, opt}; ttsPlayPlan(plan, rate, cb, want, opt); return; }
@@ -12673,17 +12725,7 @@ function ttsSpeak(text, rate, cb, opt){
     if(opt && opt.natural){ console.warn('[tts] no natural clip, device voice skipped:', key); const ms = 400 + 330 * String(text).split(/\s+/).length; setTimeout(()=>{ if(cb.end) cb.end(); }, ms); return; }
     ttsSpeakDevice(text, rate, cb, opt && opt.speed); return;
   }
-  // the other voice's clip when this line's narrator is not the one wanted
-  const alt = !!(want && want !== main && ttsAlt && ttsAlt[key] === want), code = alt ? want : main;
-  ttsLast = {text, rate, cb, opt};
-  const a = new Audio(ttsSrc(key, code));
-  // clips are recorded at their level's pace (A1 / A2 slower), so only an explicit slow replay stretches them (or a game's pace, opt.speed)
-  a.playbackRate = ttsClipRate(rate, opt); a.preservesPitch = true;
-  ttsAudio = a; ttsBadge(code);
-  const fail = ()=>{ if(ttsAudio !== a) return; ttsAudio = null; ttsBadge(null); if(opt && opt.natural){ if(cb.end) cb.end(); return; } ttsSpeakDevice(text, rate, cb, opt && opt.speed); };
-  a.onended = ()=>{ if(ttsAudio !== a) return; ttsAudio = null; ttsBadge(null); if(cb.end) cb.end(); };
-  a.onerror = fail;
-  try{ const p = a.play(); if(p && p.catch) p.catch(fail); }catch(e){ fail(); }
+  ttsPlayRecording(key, main, want, text, rate, cb, opt);
 }
 // Plays a list of already-complete text parts back-to-back (each via ttsSpeak's own clip/device-voice
 // fallback) - for games whose spoken line is assembled from fixed pieces (e.g. Cozy Chores' connector

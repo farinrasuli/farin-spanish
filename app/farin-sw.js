@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v136';   // Load Firestore records on demand
+const CACHE = 'farin-spanish-v137';   // Serve byte ranges for pronunciation playback
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -195,18 +195,35 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Audio clips: a media element asks for byte ranges, and a 206 can't be cached, so fetch the whole
-// file (no Range header), cache that 200 and answer with it.
-function audioCacheFirst(req) {
-  return caches.match(req.url).then((hit) => hit || fetch(req.url).then((res) => {
-    if (res && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req.url, copy)); }
-    return res;
-  }));
+// Keep complete recordings in Cache Storage. Media players can probe the first
+// two bytes and request the rest separately, including on an offline replay.
+async function audioCacheFirst(req) {
+  const range = req.headers.get('Range');
+  const parts = range && /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+  if (range && (!parts || (!parts[1] && !parts[2]) || req.headers.has('If-Range'))) return fetch(req);
+  let res = await caches.match(req.url).catch(() => null);
+  if (!res) {
+    res = await fetch(req.url);
+    if (res.status !== 200) return res;
+    const copy = res.clone();
+    caches.open(CACHE).then(c => c.put(req.url, copy)).catch(() => {});
+  }
+  if (!parts || res.status !== 200) return res;
+  const blob = await res.blob(), size = blob.size;
+  const first = parts[1] ? Number(parts[1]) : Math.max(0, size - Number(parts[2]));
+  const last = parts[1] && parts[2] ? Math.min(size - 1, Number(parts[2])) : size - 1;
+  if (first > last) return new Response(null, {status:416, headers:{'Content-Range':'bytes */' + size}});
+  return new Response(blob.slice(first, last + 1), {status:206, headers:{
+    'Accept-Ranges':'bytes',
+    'Content-Type':res.headers.get('Content-Type') || 'audio/mpeg',
+    'Content-Length':String(last - first + 1),
+    'Content-Range':'bytes ' + first + '-' + last + '/' + size
+  }});
 }
 function networkFirst(req) {
   return fetch(req).then((res) => {
     if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-    return res;
+    return res && res.ok ? res : caches.match(req).then(hit => hit || res);
   }).catch(() => caches.match(req));
 }
 

@@ -5468,6 +5468,13 @@ body.clay-brand-ready :is(.nav-btn,.clay-profile-button) > .clay-brand-icon + sv
 .msg-harbour .msg-postcard > .clay-brand-icon{--clay-size:50px;float:inline-end;margin-inline-start:8px}
 .pd-hero > .clay-brand-icon{position:absolute;inset-block-start:10px;inset-inline-end:10px;--clay-size:30px}
 
+.harbour-profile-tools .profile-messages{flex-basis:100%;min-width:0}
+.clay-brand-ready .profile-messages > .clay-brand-icon + svg{display:none}
+.profile-messages .profile-msg-unread{margin-inline-start:auto;display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:999px;padding-inline:5px;background:#623da9;color:#fff;font-size:12px;font-weight:750}
+.profile-messages .profile-msg-unread[hidden]{display:none}
+.profile-messages .profile-msg-unread:not([hidden]) + svg{margin-inline-start:0}
+.msg-harbour .msg-profile-back{margin-block:0 12px}
+
 </style>
 
 <!-- Loading screen (2026-11-14, Farin: "some users say the app is stuck on the first page and won't open"). The app is one big
@@ -12359,7 +12366,7 @@ function backupStatus(){
     ? CL('The cloud copy changed. Your work is still on this device. Check both copies before switching devices.', 'Buluttaki kayıt değişti. Çalışman hâlâ bu cihazda. Cihaz değiştirmeden önce iki kaydı da kontrol et.', 'نسخهٔ ابری تغییر کرده. پیشرفتت هنوز روی این دستگاهه. قبل از عوض کردن دستگاه، هر دو نسخه رو بررسی کن.', 'La copia en la nube cambió. Tu progreso sigue en este dispositivo. Revisa ambas copias antes de cambiar de dispositivo.')
     : m.pending
     ? CL('Saved on this device. Cloud backup will retry automatically. Keep your app data until it finishes.', 'Bu cihaza kaydedildi. Bulut yedeklemesi otomatik olarak yeniden denenecek. Bitene kadar uygulama verilerini silme.', 'روی این دستگاه ذخیره شد. پشتیبان‌گیری دوباره خودکار انجام می‌شه. تا تموم نشده داده‌های اپ رو پاک نکن.', 'Guardado en este dispositivo. La copia en la nube se reintentará automáticamente. Conserva los datos de la app hasta que termine.')
-    : m.ok ? CL('Last cloud backup','Son bulut yedeği','آخرین پشتیبان‌گیری ابری','Última copia en la nube') + ' · ' + new Date(m.ok).toLocaleString() : '';
+    : '';
   if(!text) return '';
   const button = m.conflict ? CL('Compare copies','Kayıtları karşılaştır','مقایسهٔ نسخه‌ها','Comparar copias') : CL('Retry now','Şimdi yeniden dene','دوباره تلاش کن','Reintentar');
   return '<div class="card-flat" style="margin:12px 0;font-size:14px;line-height:1.5">' + esc(text) +
@@ -19199,11 +19206,10 @@ function bottomNav(){
   const items = [
     {v:'dashboard', ic:ICONS.home, label:L('Home','Ana Sayfa','خانه', 'Inicio')},
     {v:'student-club', ic:ICONS.users, label:L('Club','Kulüp','باشگاه', 'Club')},
-    {v:'messages', ic:ICONS.chat, label:CL('Messages','Mesajlar','پیام‌ها','Mensajes')}   // Messages (2026-11-12)
   ];
   return `<nav class="bottomnav">${items.map(it=>`
     <button class="nav-btn ${(state.view==='courses-home'?'dashboard':state.view)===it.v?'active':''}" data-action="nav" data-view="${it.v}">
-      <span class="clay-brand-icon clay-${it.v==='dashboard'?'home':it.v==='student-club'?'club':'messages'}" aria-hidden="true"></span>${it.img ? `<img src="${it.img}" alt="" style="width:24px; height:24px; object-fit:contain;">` : it.ic}<span>${it.label}</span>${it.v === 'messages' && msgUnreadCount() ? `<span class="nav-badge">${msgUnreadCount()}</span>` : ''}
+      <span class="clay-brand-icon clay-${it.v==='dashboard'?'home':'club'}" aria-hidden="true"></span>${it.img ? `<img src="${it.img}" alt="" style="width:24px; height:24px; object-fit:contain;">` : it.ic}<span>${it.label}</span>
     </button>`).join('')}</nav>`;
 }
 function sectionHead(title, sub){
@@ -20462,6 +20468,7 @@ function renderProfile(){
           ${ICONS.compass}<span>${CL('Goals','Hedefler','هدف‌ها','Metas')}</span>${ICONS.chev}
         </button>
         ${langToggle()}
+        ${msgProfileRowHtml()}
         ${mbTopHtml()}
       </div>
       ${pdWeekHtml(pr)}
@@ -40649,11 +40656,26 @@ function msgAfterUpdate(){
   else msgPaintBadge();
   msgMaybeTip();
 }
+function msgProfileLabel(n){
+  const name = CL('Messages','Mesajlar','پیام‌ها','Mensajes');
+  if(!n) return name;
+  const count = n.toLocaleString(LANG);
+  return name + ' · ' + CL(count + ' unread', count + ' okunmamış', count + ' خوانده‌نشده', count + ' sin leer');
+}
+function msgProfileRowHtml(){
+  const n = msgUnreadCount();
+  return `<button type="button" class="profile-goals profile-messages" data-action="nav" data-view="messages" aria-label="${esc(msgProfileLabel(n))}">
+    <span class="clay-brand-icon clay-messages" aria-hidden="true"></span>${ICONS.chat}
+    <span>${CL('Messages','Mesajlar','پیام‌ها','Mensajes')}</span>
+    <span class="profile-msg-unread" aria-hidden="true"${n ? '' : ' hidden'}>${n ? esc(n.toLocaleString(LANG)) : ''}</span>${ICONS.chev}
+  </button>`;
+}
 function msgPaintBadge(){
-  const b = document.querySelector('.nav-btn[data-view="messages"]'); if(!b) return;
-  const n = msgUnreadCount(); let s = b.querySelector('.nav-badge');
-  if(n){ if(!s){ s = document.createElement('span'); s.className = 'nav-badge'; b.appendChild(s); } s.textContent = String(n); }
-  else if(s) s.remove();
+  const row = document.querySelector('.profile-messages'); if(!row) return;
+  const n = msgUnreadCount(), badge = row.querySelector('.profile-msg-unread');
+  row.setAttribute('aria-label', msgProfileLabel(n));
+  badge.hidden = !n;
+  badge.textContent = n ? n.toLocaleString(LANG) : '';
 }
 // A password card unlocks its course on this account by itself: one automatic try per password (offline = try again later).
 function msgAutoUnlock(){
@@ -40860,6 +40882,7 @@ function renderMessages(){
   return `<div class="fade-in msg-page msg-harbour">
     ${topbar(false)}
     <div class="screen msg-screen">
+      <button type="button" class="back msg-profile-back" data-action="back">${ICONS.back} ${CL('Back','Geri','برگشت','Atrás')}</button>
       <div class="msg-postcard"><span class="clay-brand-icon clay-messages" aria-hidden="true"></span><h1 class="display msg-h">${CL('Messages','Mesajlar','پیام‌ها','Mensajes')}<span class="msg-dot">.</span></h1>
       <p class="msg-sub">${CL('Talk to Farin here. He usually answers within a day.','Farin\'le burada konuş. Genelde bir gün içinde cevap verir.','اینجا با فرین حرف بزن. معمولاً تا یک روز جواب می‌دهد.','Habla con Farin aquí. Suele responder en un día.')}</p></div>
       <button class="cu-btn cu-orange msg-new-btn" data-action="nav" data-view="msg-new">+ ${CL('New message','Yeni mesaj','پیام جدید','Mensaje nuevo')}</button>

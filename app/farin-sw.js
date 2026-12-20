@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v140';   // Keep Continue visible above navigation
+const CACHE = 'farin-spanish-v141';   // Keep Continue visible above navigation
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -173,15 +173,48 @@ function addMissing(c, list) {
     return c.match(href).then((hit) => hit || c.add(new Request(href, { cache: 'no-cache' }))).catch(() => {});   // never a stale HTTP-cache copy (2026-11-26)
   }));
 }
+// Claim a new version only when its own HTML is valid and saved. An interrupted
+// update must leave the previous worker and its offline copy active.
+async function saveInstallShell(cache) {
+  const response = await fetch(new Request(PAGE_URL, { cache: 'no-cache' }));
+  if (response.status !== 200 || response.redirected || response.url !== PAGE_URL ||
+      !/^text\/html(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '') || !response.body) {
+    throw new Error('App shell unavailable during update');
+  }
+  // Match the actual shell, not a successful-looking generic HTML error page.
+  // Inspect only the prefix to avoid buffering the large shell twice.
+  const reader = response.clone().body.getReader();
+  const decoder = new TextDecoder();
+  let prefix = '';
+  try {
+    while (prefix.length < 1024) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      prefix += decoder.decode(value.subarray(0, 1024), { stream: true });
+      if (prefix.includes('</title>')) break;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  if (!prefix.slice(0, 1024).includes('<title>Farin Spanish</title>')) {
+    response.body.cancel().catch(() => {});
+    throw new Error('Unexpected app shell during update');
+  }
+  await cache.put(PAGE_URL, response);
+}
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => Promise.all([
-    c.add(new Request(PAGE_URL)),
-    addMissing(c, VENDOR_PRECACHE),
-    addMissing(c, ART_PRECACHE),
-    addMissing(c, APP_ART_PRECACHE),
-    addMissing(c, PATH_PRECACHE)
-  ])).catch(() => {}));
-  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(async (cache) => {
+    await saveInstallShell(cache);
+    // Missing optional assets must not prevent a valid app shell from installing.
+    await Promise.all([
+      addMissing(cache, VENDOR_PRECACHE),
+      addMissing(cache, ART_PRECACHE),
+      addMissing(cache, APP_ART_PRECACHE),
+      addMissing(cache, PATH_PRECACHE)
+    ]);
+    await self.skipWaiting();
+  }));
 });
 
 self.addEventListener('activate', (e) => {

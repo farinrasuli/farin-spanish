@@ -7,6 +7,15 @@
 <meta name="theme-color" content="#14201f" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png" type="image/png">
+<script>
+(function setSeasonalLauncherIcon(){
+  const now = new Date();
+  if (now.getFullYear() !== 2026 || now.getMonth() !== 11 || now.getDate() < 20) return;
+  document.querySelector('link[rel="apple-touch-icon"]').href = 'icon-christmas-2026-180.png';
+  document.querySelector('link[rel="icon"]').href = 'icon-christmas-2026-192.png';
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5475,6 +5484,46 @@ body.clay-brand-ready :is(.nav-btn,.clay-profile-button) > .clay-brand-icon + sv
 .profile-messages .profile-msg-unread:not([hidden]) + svg{margin-inline-start:0}
 .msg-harbour .msg-profile-back{margin-block:0 12px}
 
+
+/* Fit artwork to its existing surfaces without changing app controls. */
+.clay-brand-icon{background-size:376% 376%;border-radius:0}
+.clay-book{--clay-x:7.3%;--clay-y:7.4%}
+.clay-check{--clay-x:50%;--clay-y:7.1%}
+.clay-watch{--clay-x:92.1%;--clay-y:7.3%}
+.clay-home{--clay-x:7.4%;--clay-y:48.6%}
+.clay-club{--clay-x:49.9%;--clay-y:48.8%}
+.clay-messages{--clay-x:91.9%;--clay-y:48.8%}
+.clay-profile{--clay-x:7.4%;--clay-y:90.2%}
+.clay-lock{--clay-x:50%;--clay-y:90.2%}
+.clay-practice{--clay-x:92.0%;--clay-y:90.2%}
+.clay-brand-ready .nav-btn.active .clay-brand-icon{outline:none}
+.clay-brand-ready .topbar .clay-profile-button{
+  display:grid;place-items:center;min-width:44px;min-height:44px;padding:0;
+  background:transparent;border-color:transparent;box-shadow:none;
+}
+.clay-brand-ready .topbar .clay-profile-button .clay-brand-icon{--clay-size:34px}
+.clay-brand-ready .topbar .clay-profile-button:focus-visible{outline:2px solid #6c45b7;outline-offset:1px}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop{
+ width:30%;min-width:0;height:44px;min-height:44px;padding:0;
+ transform:translate(-50%,-50%);align-content:start;
+}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop.current{left:52.5%;top:48.7%;transform:translate(-50%,-50%)}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop.hobbies{left:26.3%;top:68.9%;transform:translate(-50%,-50%)}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop.listen{left:79.5%;top:59.7%;transform:translate(-50%,-50%)}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .stop-mark{
+ top:50%;transform:translate(-50%,-50%);width:clamp(23px,7cqw,38px);
+ height:clamp(23px,7cqw,38px);filter:drop-shadow(0 1px 0 #6840369c) drop-shadow(0 2px 2px #4c382646);
+ color:#fff1cf;
+}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .stop-mark svg{width:85%;height:85%;stroke:none}
+.harbour-home .map .map-clay-glyph{display:none}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-clay-glyph{display:block}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-line-glyph{display:none}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop b{
+ position:absolute;top:calc(50% + clamp(13px,3.8cqw,22px));left:50%;
+ transform:translateX(-50%);width:max-content;padding:2px 7px;
+ line-height:1.28;max-height:2.9em;
+}
 </style>
 
 <!-- Loading screen (2026-11-14, Farin: "some users say the app is stuck on the first page and won't open"). The app is one big
@@ -21196,6 +21245,11 @@ function harbourForYou(p){
   </div>`;
 }
 
+const HARBOUR_MAP_GLYPHS = {"star": "<path d=\"M12 1.8c1.5 6 3.9 8.3 10.2 10.2-6.3 1.4-8.7 3.8-10.2 10.2C10.3 15.9 8.6 13.6 1.8 12 8.6 10.2 10.3 8 12 1.8Z\"/>", "book": "<path d=\"M2.4 4.7c3.4-1.6 6.3-.9 8.85 1.4v14c-2.7-2.4-5.8-3.1-9-1.6-.7.3-1.25-.3-1.25-1V6.6c0-.9.4-1.6 1.4-1.9Zm19.2 0c-3.4-1.6-6.3-.9-8.85 1.4v14c2.7-2.4 5.8-3.1 9-1.6.7.3 1.25-.3 1.25-1V6.6c0-.9-.4-1.6-1.4-1.9Z\"/>", "watch": "<path d=\"M12 2C5.78 2 2 7.03 2 12.1v4.1c0 3 2 5 4.7 5h.85A1.45 1.45 0 0 0 9 19.75v-5.7a1.5 1.5 0 0 0-1.5-1.5H6c-.3 0-.6.02-.9.07v-.53c0-3.6 2.85-6.9 6.9-6.9s6.9 3.3 6.9 6.9v.53a5 5 0 0 0-.9-.07h-1.5a1.5 1.5 0 0 0-1.5 1.5v5.7c0 .8.65 1.45 1.45 1.45h.85c2.7 0 4.7-2 4.7-5v-4.1C22 7.03 18.22 2 12 2Z\"/>", "practice": "<path d=\"M16.5 2.7a2.1 2.1 0 0 1 3 0l1.8 1.8c.8.8.8 2.2 0 3L19.6 9.2l-4.8-4.8 1.7-1.7ZM13.6 5.6l4.8 4.8-9.2 9.15a1.5 1.5 0 0 1-.7.4l-5.1 1.27a.57.57 0 0 1-.68-.68l1.24-5.03a1.6 1.6 0 0 1 .42-.77l9.22-9.14Z\"/>", "game": "<path d=\"M7.2 6c-3 0-4.6 2.14-5.18 4.79l-1 4.66c-.49 2.29.65 4.04 2.48 4.04 1.25 0 2.18-.88 3.59-2.46h9.82c1.4 1.58 2.34 2.46 3.59 2.46 1.83 0 2.97-1.75 2.48-4.04l-1-4.66C21.4 8.14 19.8 6 16.8 6Zm1.57 4.1v1.72h1.71v1.57H8.77v1.72H7.2v-1.72H5.5v-1.57h1.7V10.1Zm8.2 1.3a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0Zm2.48 2.46a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0Z\" fill-rule=\"evenodd\"/>"};
+function harbourMapGlyph(kind, fallback){
+  const paths=HARBOUR_MAP_GLYPHS[kind] || HARBOUR_MAP_GLYPHS.book;
+  return `<span class="map-line-glyph">${fallback}</span><svg class="map-clay-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${paths}</svg>`;
+}
 function harbourRoad(p, roadmap, currentIndex, meta){
   const date = new Date();
   const season = harbourSeason(date);
@@ -21219,7 +21273,7 @@ function harbourRoad(p, roadmap, currentIndex, meta){
     const short = node.type==='game' ? gameDisplayName(node.gameKind) : name.replace(/^[^:]+:\s*/,'');
     const display = isRadioNode(node) ? 'Radio' : short.length <= 15 ? short : info.label;
     return `<button class="map-stop ${k===0?'hobbies':'listen'}" data-action="harbour-stop" data-index="${idx}" aria-label="${esc(name)}">
-      <span class="stop-mark">${info.ic || ICONS.book}</span><b dir="auto">${esc(display)}</b></button>`;
+      <span class="stop-mark" aria-hidden="true">${harbourMapGlyph(isRadioNode(node) || ['media','song','listening'].includes(node.type) ? 'watch' : node.type==='game' ? (['dictation','spell','build'].includes(node.gameKind) ? 'practice' : 'game') : ['practice','grammar','writing','drill'].includes(node.type) ? 'practice' : 'book', info.ic || ICONS.book)}</span><b dir="auto">${esc(display)}</b></button>`;
   }).join('');
   const heading = gated ? CL('Speaking Club','Konuşma Kulübü','باشگاه مکالمه','Club de conversación') : nodeTitle(item).replace(/^[^:]+:\s*/, '');
   const kind = gated ? CL('Optional · Live speaking','İsteğe bağlı · Canlı konuşma','اختیاری · مکالمه‌ی زنده','Opcional · Conversación en directo') : isRadioNode(item) ? 'FEschool Radio' : item.type==='grammar' && LANG==='tr' ? 'Dil bilgisi' : meta[item.type].label;
@@ -21230,7 +21284,7 @@ function harbourRoad(p, roadmap, currentIndex, meta){
       <canvas class="coast" width="1080" height="642" aria-hidden="true"></canvas>
       <canvas class="friend" width="1080" height="642" aria-hidden="true"></canvas>
       <button class="greet" aria-label="${CL('Say hi to FE','FE’ye selam ver','به فی سلام کن','Saluda a FE')}"></button>
-      <button class="map-stop current" data-action="harbour-current"><span class="stop-mark clay-current-mark" aria-hidden="true">${ICONS.star}</span><b>${here}</b></button>${stops}
+      <button class="map-stop current" data-action="harbour-current"><span class="stop-mark clay-current-mark" aria-hidden="true">${harbourMapGlyph('star', ICONS.star)}</span><b>${here}</b></button>${stops}
     </div>
     <div class="map-progress">
       <b class="pd-stage">${pdStageHtml(progress.lv)}</b>

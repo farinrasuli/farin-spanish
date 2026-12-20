@@ -5431,6 +5431,43 @@ html[lang=fa] .msg-harbour :is(.msg-h,.msg-new-btn){font-weight:550;line-height:
 .msg-harbour :is(.msg-row,.msg-sel,.msg-empty):not(.unread){border-color:var(--brand-line);box-shadow:none}
 .msg-harbour .msg-disc,.learner-shell .goal-card .item-ic{border-radius:50%}
 
+/* FEschool approved clay assets; existing controls remain live and localized. */
+.clay-brand-icon{display:inline-block;flex:none;width:var(--clay-size,29px);height:var(--clay-size,29px);border-radius:50%;vertical-align:middle;background-image:url("art/brand-clay-v1/icons.webp");background-size:346% 346%;background-position:var(--clay-x,0%) var(--clay-y,0%);pointer-events:none}
+.clay-book{--clay-x:0%;--clay-y:0%}
+.clay-check{--clay-x:50%;--clay-y:0%}
+.clay-watch{--clay-x:100%;--clay-y:0%}
+.clay-home{--clay-x:0%;--clay-y:50%}
+.clay-club{--clay-x:50%;--clay-y:50%}
+.clay-messages{--clay-x:100%;--clay-y:50%}
+.clay-profile{--clay-x:0%;--clay-y:100%}
+.clay-lock{--clay-x:50%;--clay-y:100%}
+.clay-practice{--clay-x:100%;--clay-y:100%}
+body:not(.clay-brand-ready) .clay-brand-icon{display:none}
+body.clay-brand-ready :is(.nav-btn,.clay-profile-button) > .clay-brand-icon + svg{display:none}
+.clay-brand-ready .nav-btn.active .clay-brand-icon{outline:2px solid #6c45b7;outline-offset:2px}
+.harbour-home :is(.harbour-offer,.fp-pair) h3 .clay-brand-icon{--clay-size:25px;margin-inline-end:6px}
+.harbour-home .harbour-watch-level h3 .clay-brand-icon{--clay-size:22px;margin-inline-end:5px}
+.clay-brand-ready .rm2-seam .clay-brand-icon{--clay-size:39px}
+.clay-brand-ready .rm2-seam .clay-brand-icon + img{display:none}
+.harbour-home .map.clay-autumn{background:url("art/brand-clay-v1/map.webp") center/100% 100% no-repeat #f3edcf}
+.harbour-home .map.clay-christmas{background:url("art/brand-clay-v1/map-christmas.webp") center/100% 100% no-repeat #ede5ff}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) canvas{visibility:hidden}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop{width:34%;min-height:44px;justify-content:center;align-content:center;color:#392e51}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop.current{left:52.5%;top:48%;transform:translate(-50%,-23%);z-index:2}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop.hobbies{left:26.3%;top:69%;transform:translate(-50%,-26%)}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop.listen{left:79.5%;top:60%;transform:translate(-50%,-26%)}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop b{overflow-wrap:anywhere;white-space:normal;text-align:center;background:#fffdf8;max-width:100%;box-sizing:border-box}
+.harbour-home .map .clay-current-mark{display:none}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .stop-mark{display:grid;position:absolute;top:0;left:50%;transform:translate(-50%,-20%);width:22px;height:22px;border:0;background:none;box-shadow:none;color:#fff2d1;filter:drop-shadow(0 2px 1px #45333784)}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .stop-mark svg{width:19px;height:19px;stroke:currentColor;stroke-width:2.7}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .map-stop{padding-top:24px}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .greet{left:10%;top:39%;bottom:auto;width:18%;height:32%;z-index:1}
+.harbour-home .map:is(.clay-autumn,.clay-christmas) .greet.clay-wave::after{content:"✦";color:#fff9e0;text-shadow:0 0 5px #6c45b7;font-size:26px}
+.club-home .club-progress .clay-brand-icon{--clay-size:58px;justify-self:center}
+.clay-brand-ready .club-home .club-progress .clay-brand-icon + img{display:none}
+.msg-harbour .msg-postcard > .clay-brand-icon{--clay-size:50px;float:inline-end;margin-inline-start:8px}
+.pd-hero > .clay-brand-icon{position:absolute;inset-block-start:10px;inset-inline-end:10px;--clay-size:30px}
+
 </style>
 
 <!-- Loading screen (2026-11-14, Farin: "some users say the app is stuck on the first page and won't open"). The app is one big
@@ -19149,7 +19186,7 @@ function topbar(showGear, showEnglishLink){
     <div class="row" style="gap:8px;">
       ${stkChipHtml()}
       ${home ? '' : langToggle()}
-      ${showGear ? `<button class="icon-btn" data-action="nav" data-view="profile" aria-label="${esc(L('Your Profile','Profilin','پروفایل تو','Tu perfil'))}">${ICONS.profile}</button>` : ''}
+      ${showGear ? `<button class="icon-btn clay-profile-button" data-action="nav" data-view="profile" aria-label="${esc(L('Your Profile','Profilin','پروفایل تو','Tu perfil'))}"><span class="clay-brand-icon clay-profile" aria-hidden="true"></span>${ICONS.profile}</button>` : ''}
     </div>
   </div>`;
 }
@@ -19166,7 +19203,7 @@ function bottomNav(){
   ];
   return `<nav class="bottomnav">${items.map(it=>`
     <button class="nav-btn ${(state.view==='courses-home'?'dashboard':state.view)===it.v?'active':''}" data-action="nav" data-view="${it.v}">
-      ${it.img ? `<img src="${it.img}" alt="" style="width:24px; height:24px; object-fit:contain;">` : it.ic}<span>${it.label}</span>${it.v === 'messages' && msgUnreadCount() ? `<span class="nav-badge">${msgUnreadCount()}</span>` : ''}
+      <span class="clay-brand-icon clay-${it.v==='dashboard'?'home':it.v==='student-club'?'club':'messages'}" aria-hidden="true"></span>${it.img ? `<img src="${it.img}" alt="" style="width:24px; height:24px; object-fit:contain;">` : it.ic}<span>${it.label}</span>${it.v === 'messages' && msgUnreadCount() ? `<span class="nav-badge">${msgUnreadCount()}</span>` : ''}
     </button>`).join('')}</nav>`;
 }
 function sectionHead(title, sub){
@@ -20213,7 +20250,7 @@ function pdHeroHtml(p){
   const nm = arch && arch.name ? L(arch.name.en, arch.name.tr || arch.name.en, arch.name.fa || arch.name.en, arch.name.es || arch.name.en) : '';
   const word = {en:L('English','İngilizce','انگلیسی','Inglés'), es:L('Spanish','İspanyolca','اسپانیایی','Español')};
   const lvName = (typeof STARTER_VAL !== 'undefined' && p.starter) ? levelChoiceName(STARTER_VAL) : (p.level || '');
-  return `<div class="pd-hero">
+  return `<div class="pd-hero"><span class="clay-brand-icon clay-profile" aria-hidden="true"></span>
     <div class="pd-eb"><bdi>${esc(p.name || '')}</bdi></div>
     <h2 class="display">${esc(nm)}<span class="dot">.</span></h2>
     <div class="pd-langs">
@@ -21005,6 +21042,35 @@ class Harbour {
 return Harbour;
 } )();
 let activeHarbour = null;
+let clayMapReady = false;
+let christmasAssetState = 'unrequested';
+function clayMapPaint(scene){
+  if(!scene) return;
+  const christmas = scene.dataset.clayChristmas === 'true';
+  if(christmas && christmasAssetState === 'unrequested'){
+    christmasAssetState = 'loading';
+    const map = new Image();
+    map.onload=()=>{christmasAssetState = 'ready'; clayMapPaint(document.querySelector('.harbour-home .map'));};
+    map.onerror=()=>{christmasAssetState = 'unavailable';};
+    map.src='art/brand-clay-v1/map-christmas.webp';
+  }
+  const art = christmas ? (christmasAssetState === 'ready' ? 'clay-christmas' : '') : (clayMapReady && scene.dataset.season === 'autumn' ? 'clay-autumn' : '');
+  if(!art || scene.classList.contains(art)) return;
+  scene.classList.add(art);
+  const greeting = scene.querySelector('.greet');
+  if(greeting) greeting.addEventListener('click',()=>{
+    greeting.classList.add('clay-wave');
+    setTimeout(()=>greeting.classList.remove('clay-wave'),650);
+  });
+}
+function clayPreload(){
+  const map = new Image(), sheet = new Image();
+  map.onload=()=>{clayMapReady = true; clayMapPaint(document.querySelector('.harbour-home .map'));};
+  sheet.onload=()=>document.body.classList.add('clay-brand-ready');
+  map.src='art/brand-clay-v1/map.webp';
+  sheet.src='art/brand-clay-v1/icons.webp';
+}
+clayPreload();
 
 function harbourMount(root){
   if(activeHarbour) activeHarbour.destroy();
@@ -21014,11 +21080,13 @@ function harbourMount(root){
     try{ activeHarbour = new Harbour(scene); }
     catch(error){ scene.classList.add('harbour-static'); }
   } else if(scene) scene.classList.add('harbour-static');
+  clayMapPaint(scene);
   if(root.querySelector('.harbour-paid')) personalPairBind(root);
 }
 
+function clayChristmas2026(date){ return date.getFullYear() === 2026 && date.getMonth() === 11 && date.getDate() >= 20; }
 function harbourSeason(date){
-  // Keep the existing autumn Home landscape through December 31, 2026.
+  if(clayChristmas2026(date)) return 'christmas';
   if(date.getMonth() === 11 && date.getFullYear() !== 2026) return 'christmas';
   return mbSeasonOf(date);
 }
@@ -21069,7 +21137,7 @@ function harbourWatch(p){
     const tiles = [...group.items].reverse().sort((a,b)=>Number(b===recommended)-Number(a===recommended)).slice(0,4);
     const more = group.items.length > 4 ? `<p><a class="harbour-watch-more" href="https://www.youtube.com/@feschoolradio" target="_blank" rel="noopener noreferrer">${esc(CL('More on YouTube','YouTube’da daha fazlası','ویدیوهای بیشتر در یوتیوب','Más en YouTube'))}</a></p>` : '';
     return `<section class="harbour-watch-level">
-      <h3><bdi>${esc(label)}</bdi></h3>
+      <h3><span class="clay-brand-icon clay-watch" aria-hidden="true"></span><bdi>${esc(label)}</bdi></h3>
       <div class="harbour-watch-grid">${tiles.map(m=>`<button type="button" class="harbour-video" data-action="nav" data-view="media-session" data-id="${esc(m.id)}">
         <span class="harbour-thumb" aria-hidden="true"><img alt="" width="320" height="180" loading="lazy" decoding="async" referrerpolicy="no-referrer"
           src="art/radio-thumbs/${esc(m.videoId)}.jpg" data-fallback="https://i.ytimg.com/vi/${esc(m.videoId)}/mqdefault.jpg"
@@ -21096,7 +21164,7 @@ function harbourForYou(p){
   const watchTab = CL('Watch','İzle','تماشا','Vídeos');
   const planLink = mbBazaar() ? '' : `<button class="harbour-upgrade" data-action="mb-open">${CL('See plans','Paketleri gör','پلن‌ها رو ببین','Ver planes')} ${ICONS.chev}</button>`;
   const offer = `<div class="harbour-offer">
-    <h3 class="display">${CL('Personal practice','Kişisel alıştırmalar','تمرین شخصی تو','Práctica personalizada')}</h3>
+    <h3 class="display"><span class="clay-brand-icon clay-practice" aria-hidden="true"></span>${CL('Personal practice','Kişisel alıştırmalar','تمرین شخصی تو','Práctica personalizada')}</h3>
     <p>${personalPracticeIntro()}</p>
     <ul class="harbour-practice-benefits">
       <li><strong>${CL('Practise it.','Alıştır.','تمرینش کن.','Practícalo.')}</strong> ${CL('Pick a word or grammar point from your recent work, or start with a topic at your level. Try a short exercise and check your answer.',
@@ -21122,7 +21190,8 @@ function harbourForYou(p){
 }
 
 function harbourRoad(p, roadmap, currentIndex, meta){
-  const season = harbourSeason(new Date());
+  const date = new Date();
+  const season = harbourSeason(date);
   const here = CL('You’re here','Buradasın','اینجایی','Estás aquí');
   const item = roadmap[currentIndex];
   const goal = [item.goal,...profileGoalKeys(p)].find(key=>GOALS_META[key]);
@@ -21150,11 +21219,11 @@ function harbourRoad(p, roadmap, currentIndex, meta){
   const label = CL('Continue','Devam et','ادامه','Continuar');
   return `<img class="map-banner" src="art/fetown/hero-wide.webp" alt="">
     <header class="map-title"><div><p class="caption">${esc(subtitle)}</p><h2 class="display">${esc(theme)}</h2></div></header>
-    <div class="map" data-season="${season}">
+    <div class="map" data-season="${season}"${clayChristmas2026(date) ? ' data-clay-christmas="true"' : ''}>
       <canvas class="coast" width="1080" height="642" aria-hidden="true"></canvas>
       <canvas class="friend" width="1080" height="642" aria-hidden="true"></canvas>
       <button class="greet" aria-label="${CL('Say hi to FE','FE’ye selam ver','به فی سلام کن','Saluda a FE')}"></button>
-      <button class="map-stop current" data-action="harbour-current"><b>${here}</b></button>${stops}
+      <button class="map-stop current" data-action="harbour-current"><span class="stop-mark clay-current-mark" aria-hidden="true">${ICONS.star}</span><b>${here}</b></button>${stops}
     </div>
     <div class="map-progress">
       <b class="pd-stage">${pdStageHtml(progress.lv)}</b>
@@ -21206,7 +21275,7 @@ function personalPairHtml(){
       .fp-pair [role=status]:not(:empty){border-inline-start:3px solid #a68ae2;padding-inline-start:10px;margin-top:10px}
       .fp-pair [hidden]{display:none}
     </style>
-    <h3 class="display">${CL('Personal practice','Sana özel alıştırmalar','تمرین شخصی تو','Práctica personalizada')}</h3>
+    <h3 class="display"><span class="clay-brand-icon clay-practice" aria-hidden="true"></span>${CL('Personal practice','Sana özel alıştırmalar','تمرین شخصی تو','Práctica personalizada')}</h3>
     <p class="harbour-practice-intro">${personalPracticeIntro()}</p>
     <div class="fp-body"></div>
   </section>`;
@@ -22300,7 +22369,7 @@ function renderRoadmapCard(p){
     const shadow = isCurrent
       ? `0 0 0 4px color-mix(in srgb, ${color} 22%, transparent), 0 8px 18px -4px color-mix(in srgb, ${color} 60%, transparent)`
       : (checked ? `0 6px 14px -3px color-mix(in srgb, ${color} 55%, transparent)` : '0 5px 12px -3px rgba(0,0,0,.25)');
-    return `<button class="rm2-seam-ic${isCurrent?' roadmap-pin-current':''}${checked?' rm2-pin-done':''}${isReport?' rm2-pin-report':''}" ${action?('data-action="'+action+'"'):'disabled'} ${dataAttrs} aria-label="${esc(ariaLabel)}" style="width:60px; height:60px; border-radius:50%; ${locked?'opacity:.45; ':''}background:${bg}; border:${isCurrent?'5px':'4px'} solid ${color}; display:flex; align-items:center; justify-content:center; box-shadow:${shadow}; cursor:${action?'pointer':'default'}; padding:0;">${isCurrent ? `<img class="rm2-here-fe" src="${feGoalSrc(learnerCharKey())}" alt="" decoding="async">` : ''}</button>`;
+    return `<button class="rm2-seam-ic${isCurrent?' roadmap-pin-current':''}${checked?' rm2-pin-done':''}${isReport?' rm2-pin-report':''}" ${action?('data-action="'+action+'"'):'disabled'} ${dataAttrs} aria-label="${esc(ariaLabel)}" style="width:60px; height:60px; border-radius:50%; ${locked?'opacity:.45; ':''}background:${bg}; border:${isCurrent?'5px':'4px'} solid ${color}; display:flex; align-items:center; justify-content:center; box-shadow:${shadow}; cursor:${action?'pointer':'default'}; padding:0;"><span class="clay-brand-icon clay-${checked?'check':locked?'lock':isCurrent?'book':'book'}" aria-hidden="true"></span>${isCurrent ? `<img class="rm2-here-fe" src="${feGoalSrc(learnerCharKey())}" alt="" decoding="async">` : ''}</button>`;
   }
 
   function cardFn(idx){
@@ -23463,7 +23532,7 @@ function renderStudentClub(){
           <strong>${L('See my progress','İlerlemimi gör','دیدن پیشرفتم', 'Ver mi progreso')}</strong>
           <small>${L('Enter your pass to open your own private panel.','Kendi özel panelini açmak için kodunu gir.','برای باز کردن پنل خصوصی‌ات رمزت را وارد کن.', 'Ingresa tu clave para abrir tu panel privado.')}</small>
         </span>
-        <img src="art/fe/fe-p-idea-white.webp" alt="">
+        <span class="clay-brand-icon clay-club" aria-hidden="true"></span><img src="art/fe/fe-p-idea-white.webp" alt="">
       </button>
       ${/* Farin 2026-12-05: "the orange box lets instead of that have our clubs straight on when they open the club secton": the speaking
          groups (spk-block.js spkGroupsHtml: confirmed seats, a waiting request, 1-3 groups with time and seats) sit here, no tile first. */ ''}
@@ -40791,7 +40860,7 @@ function renderMessages(){
   return `<div class="fade-in msg-page msg-harbour">
     ${topbar(false)}
     <div class="screen msg-screen">
-      <div class="msg-postcard"><h1 class="display msg-h">${CL('Messages','Mesajlar','پیام‌ها','Mensajes')}<span class="msg-dot">.</span></h1>
+      <div class="msg-postcard"><span class="clay-brand-icon clay-messages" aria-hidden="true"></span><h1 class="display msg-h">${CL('Messages','Mesajlar','پیام‌ها','Mensajes')}<span class="msg-dot">.</span></h1>
       <p class="msg-sub">${CL('Talk to Farin here. He usually answers within a day.','Farin\'le burada konuş. Genelde bir gün içinde cevap verir.','اینجا با فرین حرف بزن. معمولاً تا یک روز جواب می‌دهد.','Habla con Farin aquí. Suele responder en un día.')}</p></div>
       <button class="cu-btn cu-orange msg-new-btn" data-action="nav" data-view="msg-new">+ ${CL('New message','Yeni mesaj','پیام جدید','Mensaje nuevo')}</button>
       ${ids.length ? `<div class="msg-grp"><div class="msg-list">${ids.map(msgRowHtml).join('')}</div></div>` : ''}

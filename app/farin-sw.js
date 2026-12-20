@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v141';   // Keep Continue visible above navigation
+const CACHE = 'farin-spanish-v143';   // FEschool approved clay brand artwork
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -121,6 +121,8 @@ const PATH_RE = /\/path\/[^/?#]+\.webp$/;
    install so they show offline even before a screen first used them. One request per file, so a missing file
    never blocks the rest. The bigger menu icons stay cache-on-first-use (IMG_RE below). */
 const APP_ART_PRECACHE = [
+  'art/brand-clay-v1/map.webp',
+  'art/brand-clay-v1/map-christmas.webp', 'art/brand-clay-v1/icons.webp',
   'fonts/fredoka-latin.woff2',
   'fonts/fredoka-latin-ext.woff2',
   'fonts/nunito-base.woff2',

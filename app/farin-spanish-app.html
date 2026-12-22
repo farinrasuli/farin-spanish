@@ -21429,43 +21429,49 @@ function personalPairTopics(){
     ? requested : (requested==='C2' ? 'C1' : 'A1');
   const checks = Object.values(progress.stageChecks || {}).filter(check=>check && !check.skipped);
   const topics = new Map();
+  const latestGrammar = new Map();
+  for(const entry of checks){
+    for(const [id,result] of Object.entries(entry.grammar || {})){
+      const date = String(entry.date || '');
+      if(!latestGrammar.has(id) || date>=latestGrammar.get(id).date) latestGrammar.set(id,{result,date});
+    }
+  }
   const fromCheck = CL('From a page check','Sayfa sonu kontrolünden','از مرور آخر صفحه','De un repaso de página');
-  const add = (topic, reason, date)=>{
+  const add = (topic, reason, date, priority=0)=>{
     const key = topic.item.id + '|' + (topic.card ? topic.card.word : '');
     const previous = topics.get(key);
-    if(!previous || String(date || '') > previous.date){
-      topics.set(key, {...topic, reason, date:String(date || '')});
+    if(!previous || priority>previous.priority || (priority===previous.priority && String(date || '') > previous.date)){
+      topics.set(key, {...topic, reason, priority, date:String(date || '')});
     }
   };
-  const addWord = (id, word, reason, date)=>{
+  const addWord = (id, word, reason, date, priority)=>{
     const item = VOCAB_SETS_FREE.find(s=>s.id===id);
     const card = item && item.cards.find(c=>c.word===word);
     if(card && card.meaning && card.sentence && cardHasGap(card) && typedNorm(cardGapText(card))){
-      add({item,card,title:card.word},reason,date);
+      add({item,card,title:card.word},reason,date,priority);
     }
   };
   for(const entry of Array.isArray(progress.vocabBox) ? progress.vocabBox : []){
-    if(entry) addWord(entry.set,entry.w,CL('From your Vocab Box','Kelime Kutundan','از جعبه‌ی لغاتت','De tu caja de vocabulario'),entry.at);
+    if(entry) addWord(entry.set,entry.w,CL('From your Vocab Box','Kelime Kutundan','از جعبه‌ی لغاتت','De tu caja de vocabulario'),entry.at,1);
   }
   for(const check of checks){
     for(const [id,words] of Object.entries(check.words || {})){
-      if(Array.isArray(words)) words.forEach(word=>addWord(id,word,fromCheck,check.date));
+      if(Array.isArray(words)) words.forEach(word=>addWord(id,word,fromCheck,check.date,3));
     }
   }
   for(const item of GRAMMAR_ITEMS_FREE){
     if(!item.right || !item.blank) continue;
     const topic = {item,title:grammarTitle(item) || item.id};
     const score = (progress.nodeScores || {})['grammar:'+item.id];
-    if(score && Number.isFinite(score.first) && score.first>=0 && score.first<1){
+    const latest = latestGrammar.get(item.id);
+    if((!latest || latest.result!==1) && score && Number.isFinite(score.first) && score.first>=0 && score.first<1){
       const last = (progress.srs || {})[item.id];
-      add(topic,CL('A topic from your first attempts','İlk denemelerinden bir konu','یه موضوع از تلاش‌های اولت','Un tema de tus primeros intentos'),last && last.last);
+      add(topic,CL('A topic from your first attempts','İlk denemelerinden bir konu','یه موضوع از تلاش‌های اولت','Un tema de tus primeros intentos'),last && last.last,2);
     }
-    for(const check of checks){
-      if(check.grammar && check.grammar[item.id]===0) add(topic,fromCheck,check.date);
-    }
+    if(latest && latest.result===0) add(topic,fromCheck,latest.date,3);
     if(item.level===level) add(topic,'','');
   }
-  return Array.from(topics.values()).sort((a,b)=>Number(!!b.reason)-Number(!!a.reason) || b.date.localeCompare(a.date));
+  return Array.from(topics.values()).sort((a,b)=>b.priority-a.priority || b.date.localeCompare(a.date));
 }
 
 function personalPairBind(root){
@@ -21490,7 +21496,7 @@ function personalPairBind(root){
   const check = CL('Check','Kontrol et','بررسی کن','Comprobar');
   const use = CL('Use it in real life','Gerçek hayatta kullan','توی زندگی واقعی استفاده کن','Úsalo en la vida real');
   const retry = CL('Try again','Tekrar dene','دوباره امتحان کن','Inténtalo otra vez');
-  let pair, index = 0, selected = 0, draft = '', completed = false;
+  let pair, index = 0, selected = 0, draft = '', completed = false, revealed = false;
   function show(markup, focus){
     body.innerHTML = markup;
     if(focus){
@@ -21503,6 +21509,13 @@ function personalPairBind(root){
         }
       }
     }
+  }
+  function recommendations(focus){
+    const cards = topics.map((entry,i)=>({entry,i})).filter(({entry})=>entry.priority>0).slice(0,3);
+    if(!cards.length){ picker(focus); return; }
+    show(`<h3 class="display">${CL('Your next practice','Sıradaki alıştırmaların','تمرین‌های پیشنهادی تو','Tu próxima práctica')}</h3>
+      <div>${cards.map(({entry,i})=>`<button class="fp-card" data-fp="recommend" data-i="${i}"><span>${bdi(entry.title)}<small>${bdi(entry.reason)}</small></span></button>`).join('')}</div>
+      <button class="fp-link" data-fp="change">${choose}</button>`,focus);
   }
   function picker(focus){
     show(`<label for="fp-topic">${choose}</label>
@@ -21533,9 +21546,9 @@ function personalPairBind(root){
       }
       const typed = pools.cued.find(q=>q.qt==='type' && !seen.has(typedNorm(q.answerText)));
       if(typed) questions.push(typed);
-      const gap = questions.find(q=>/_{2,}/.test(q.prompt) && typedNorm(q.options[q.correct]));
+      const gap = questions.find(q=>/_{2,}/.test(q.prompt) && typedNorm(q.accept?.[0] || q.options?.[q.correct] || ''));
       model = gap ? gap.answerText : lesson.right;
-      target = gap ? gap.options[gap.correct] : '';
+      target = gap ? (gap.accept?.[0] || gap.options?.[gap.correct] || '') : '';
     }
     pair = {title,reason,questions,rule,example,model,target};
     draft = '';
@@ -21555,6 +21568,7 @@ function personalPairBind(root){
   }
   function question(){
     const q = pair.questions[index];
+    if(!q){ writing(); return; }
     const prompt = q.accept ? CL('Fill in the gap','Boşluğu doldur','جای خالی رو پر کن','Completa el hueco') : CL('Choose an answer','Bir cevap seç','یه جواب انتخاب کن','Elige una respuesta');
     const field = q.accept ? `<input lang="${targetLang}" aria-label="${prompt}" dir="ltr" autocomplete="off" spellcheck="false"><button class="fp-primary" data-fp="answer">${check}</button>`
       : q.options.map((o,i)=>`<button data-fp="answer" data-option="${i}" lang="${targetLang}" dir="ltr">${esc(o)}</button>`).join('');
@@ -21562,6 +21576,7 @@ function personalPairBind(root){
       <div class="fp-inset"><p class="fp-sample" dir="auto">${esc(q.prompt)}</p>
       <div class="fp-row" dir="ltr">${field}</div>
       <div role="status"></div><button hidden class="fp-link" data-fp="hint">${CL('See example','Örneği gör','مثال رو ببین','Ver ejemplo')}</button>
+      <button hidden class="fp-link" data-fp="reveal">${CL('See answer and move on','Yanıtı gör ve devam et','جواب رو ببین و ادامه بده','Ver la respuesta y seguir')}</button>
       <button hidden class="fp-primary" data-fp="next">${index+1===pair.questions.length ? use : CL('Next','İleri','بعدی','Siguiente')}</button></div>
       <button class="fp-link" data-fp="back">${back}</button>`,true);
   }
@@ -21571,16 +21586,18 @@ function personalPairBind(root){
     const ok = q.accept ? typedMatch(body.querySelector('input').value,q.accept).ok : option===q.correct;
     const status = body.querySelector('[role=status]');
     if(ok){
+      body.querySelector('[data-fp="reveal"]').hidden = true;
       status.innerHTML = `<strong>${CL('That’s it!','İşte bu!','آفرین!','¡Eso es!')}</strong>${sample(q.answerText)}`;
       body.querySelector('.fp-row').hidden = true;
       body.querySelector('[data-fp="hint"]').hidden = true;
       const next = body.querySelector('[data-fp="next"]');
       next.hidden = false;
       next.focus();
-      if(index+1===pair.questions.length) completed = true;
+      if(index+1===pair.questions.length) completed = !revealed;
     }else{
       status.innerHTML = `<strong>${retry}</strong><p>${bdi((q.hints && q.hints[option]) || pair.rule)}</p>`;
       body.querySelector('[data-fp="hint"]').hidden = false;
+      body.querySelector('[data-fp="reveal"]').hidden = false;
     }
   }
   function writing(){
@@ -21608,12 +21625,18 @@ function personalPairBind(root){
     body.querySelector('[role=status]').innerHTML = `<p>${bdi(feedback)}</p><p>${bdi(pair.rule)}</p>`;
   }
   if(!topics.length) return;
-  if(topics[0].reason){ prepare(); menu(false); }else picker(false);
+  recommendations(false);
   body.addEventListener('input',event=>{
     if(event.target.id==='fp-writing'){
       draft = event.target.value;
       body.querySelector('[role=status]').textContent = '';
     }
+  });
+  body.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' || event.isComposing || !event.target.matches('.fp-row input')) return;
+    if(!['plus','guided'].includes(mbPlan())) return;
+    const button = body.querySelector('[data-fp="answer"]');
+    if(button){ event.preventDefault(); answer(button); }
   });
   body.addEventListener('click',event=>{
     const button = event.target.closest('[data-fp]');
@@ -21621,13 +21644,25 @@ function personalPairBind(root){
     if(!['plus','guided'].includes(mbPlan())){ render(); return; }
     switch(button.dataset.fp){
       case 'change': picker(true); break;
+      case 'recommend': selected = Number(button.dataset.i); if(topics[selected]){ prepare(); menu(true); } break;
       case 'choose': selected = Number(body.querySelector('select').value); prepare(); menu(true); break;
       case 'back': menu(true); break;
-      case 'start': index = 0; lesson(); break;
+      case 'start': index = 0; revealed = false; lesson(); break;
       case 'question': question(); break;
       case 'answer': answer(button); break;
       case 'next': index++; if(index<pair.questions.length) question(); else writing(); break;
-      case 'hint': body.querySelector('[role=status]').innerHTML = sample(pair.questions[index].answerText); break;
+      case 'hint': body.querySelector('[role=status]').innerHTML = sample(pair.example); break;
+      case 'reveal': {
+        revealed = true;
+        body.querySelector('[role=status]').innerHTML = sample(pair.questions[index].answerText);
+        body.querySelector('.fp-row').hidden = true;
+        body.querySelector('[data-fp="hint"]').hidden = true;
+        button.hidden = true;
+        const next = body.querySelector('[data-fp="next"]');
+        next.hidden = false;
+        next.focus();
+        break;
+      }
       case 'write': writing(); break;
       case 'review': review(); break;
     }

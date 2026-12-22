@@ -18639,7 +18639,7 @@ function gameRoundStats(kind, round){
   if(kind === 'bingo') return {first:round.first||0, total:BINGO_SCORED_CALLS, perfect:(round.first||0) === BINGO_SCORED_CALLS};
   if(kind === 'hunt'){ const total = round.targets.length; return {clean:round.clean||0, total, perfect:total>0 && round.clean===total}; }
   if(kind === 'chores'){ const total = round.total || 0, first = round.smooth || 0; return {first, total, perfect:total>0 && first===total, place:chPlaceShort(chLoc(round.placeId))}; }
-  if(kind === 'echo'){ const lines = round.lines.length; return {clear:round.shadow ? null : (round.clear||0), lines, shadow:!!round.shadow, perfect:!round.shadow && lines>0 && round.clear===lines}; }
+  if(kind === 'echo'){ const lines = round.lines.length; return {clear:round.shadow ? null : (round.clear||0), lines, shadow:!!round.shadow, perfect:echoPerfect(round)}; }
   if(kind === 'build'){
     const total = round.items.length;
     return {firstTry:round.firstTry||0, total, hints:round.hints||0, perfect:total>0 && round.firstTry===total};
@@ -18653,7 +18653,7 @@ function gameRoundStats(kind, round){
     return {correct:round.correctCount, total, score:round.score, time, perfect:total>0 && round.correctCount===total};
   }
   const pct = round.results.length ? Math.round(round.results.reduce((a,r)=>a+r.pct,0)/round.results.length) : 0;
-  return {pct, perfect:pct===100};
+  return {pct, perfect:dictPerfect(round)};
 }
 function gameRecordText(kind, st){
   if(QUICK_NO_SCORES.includes(kind)) return gameDisplayName(kind);   // Farin's no-scores rule (2026-11-15): a quick game's souvenir names the game, no count
@@ -25724,23 +25724,56 @@ function fxMatchWave(w){
     anim(el, [{transform:`translate(${dx}px, ${dy}px)`}, {transform:`translate(${dx / 2}px, ${dy / 2 + (up ? -28 : 28)}px)`, offset:.5}, {transform:'translate(0, 0)'}], {duration:600, easing:'ease-in-out'}); };
   go(ea, w.rb, w.ra, true); go(eb, w.ra, w.rb, false);
 }
-function tokenizeForDictation(s){ return (s||'').toLowerCase().replace(/[^a-záéíóúüñ0-9'\s]/g,' ').split(/\s+/).filter(Boolean); }
-/* Order-tolerant word-overlap scoring — deliberately forgiving of minor word-order
-   slips (common for A1/A2 listeners), consistent in spirit with checkPracticeAnswer's
-   tolerant matching elsewhere in the app. */
-function scoreDictationAnswer(sourceText, typedText){
-  const srcTokens = tokenizeForDictation(sourceText);
-  const typedCounts = {};
-  tokenizeForDictation(typedText).forEach(t=>{ typedCounts[t] = (typedCounts[t]||0)+1; });
-  let hits = 0;
-  const missed = [];
-  srcTokens.forEach(t=>{
-    if(typedCounts[t] > 0){ typedCounts[t]--; hits++; }
-    else missed.push(t);
+// Compare the words in sequence. Only the short, authored target determines
+// the maximum size of the alignment table, even for a long pasted answer.
+function tokenizeForDictation(s){
+  const words = String(s||'').normalize('NFC').toLowerCase().replace(/[‘’]/g,"'")
+    .match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) || [];
+  if(TTS_LANG.startsWith('es')) return words;
+  return words.flatMap(w=>{
+    if(w === "can't" || w === 'cannot') return ['can','not'];
+    if(w === "won't") return ['will','not'];
+    if(w.endsWith("n't") && w.length > 3) return [w.slice(0,-3),'not'];
+    if(w === "i'm") return ['i','am'];
+    const m = /^(i|you|we|they|he|she|it)'(ll|re|ve)$/.exec(w);
+    if(m) return [m[1], {ll:'will',re:'are',ve:'have'}[m[2]]];
+    return [w];
   });
-  const pct = srcTokens.length ? Math.round((hits/srcTokens.length)*100) : 0;
-  return {pct, hits, total:srcTokens.length, missed};
 }
+function gameSentenceMatch(target, answer){
+  const n = target.length, m = Math.min(answer.length, 2*n + 8);
+  const dp = Array.from({length:n+1},()=>new Uint16Array(m+1));
+  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--){
+    dp[i][j] = target[i]===answer[j] ? 1+dp[i+1][j+1] : Math.max(dp[i+1][j],dp[i][j+1]);
+  }
+  const matched = Array(n).fill(false), extra = [];
+  for(let i=0,j=0;j<m;){
+    if(i<n && target[i]===answer[j]){ matched[i++]=true; j++; }
+    else if(i<n && dp[i+1][j]>dp[i][j+1]) i++;
+    else extra.push(answer[j++]);
+  }
+  const hits=dp[0][0], missed=target.filter((_,i)=>!matched[i]);
+  const exact=n>0 && hits===n && hits===answer.length;
+  const moved=extra.some(w=>missed.includes(w));
+  const negative=w=>/^(not|no|never|nothing|nobody|neither|nor|without|none|nunca|jamás|nada|nadie|ni|sin|tampoco|ningún|ninguna|ninguno)$/.test(w);
+  const polarity=missed.some(negative) || extra.some(negative);
+  const pct=exact ? 100 : Math.min(polarity ? 49 : moved ? 69 : 99, Math.round(100*hits/Math.max(1,n,answer.length)));
+  return {pct,hits,total:n,exact,matched,missed,extra:extra.slice(0,4).map(w=>w.slice(0,40)),moved,polarity};
+}
+function scoreDictationAnswer(sourceText, typedText){
+  return gameSentenceMatch(tokenizeForDictation(sourceText),tokenizeForDictation(typedText));
+}
+function dictPerfect(round){
+  return !!round.results.length && round.results.length===round.sentences.length &&
+    round.results.every(r=>r.pct===100 && !r.assisted);
+}
+function sentenceHint(r){
+  if(r.polarity) return L('Check the negative.','Olumsuzluğa dikkat et.','به منفی بودن جمله دقت کن.','Fíjate en la negación.');
+  if(r.moved) return L('Check the word order.','Kelime sırasını kontrol et.','ترتیب کلمه‌ها رو چک کن.','Revisa el orden de las palabras.');
+  if(r.extra && r.extra.length) return L('Check these words','Bu kelimeleri kontrol et','این کلمه‌ها رو چک کن','Revisa estas palabras')+' · '+r.extra.join(' ');
+  return '';
+}
+
 function buildDictationRound(setObj, n){
   const withSentence = setObj.cards.filter(c=>c.sentence);
   n = Math.min(n || 5, withSentence.length);
@@ -30096,36 +30129,34 @@ function echoNumberWords(){
 }
 function echoNorm(s){
   const NUM = echoNumberWords();
-  return tokenizeForDictation(String(s||'').replace(/['’]/g, '')).map(t=>(/^\d+$/.test(t) && +t <= 12) ? NUM[+t] : t);
+  return tokenizeForDictation(s).map(t=>(/^\d+$/.test(t) && +t <= 12) ? NUM[+t] : t);
 }
-// Raw words of a line with the ones that are scored (mid-sentence capitals skipped).
+// Avoid hiding names in a cloze. Keep them in the spoken sequence.
 function echoLineWords(text){
   return String(text||'').trim().split(/\s+/).filter(Boolean).map((raw, i)=>{
     const core = raw.replace(/^[^\p{L}\p{N}]+/u, '');
     const skip = i > 0 && /^\p{Lu}/u.test(core);
-    return {raw, toks:skip ? [] : echoNorm(raw), skip};
+    return {raw, toks:echoNorm(raw), skip};
   });
 }
 function echoScoreLine(text, heard){
-  const words = echoLineWords(text);
-  const counts = {};
-  echoNorm(heard).forEach(t=>{ counts[t] = (counts[t]||0)+1; });
-  let hits = 0, total = 0; const missed = [];
-  words.forEach(w=>w.toks.forEach(t=>{ total++; if(counts[t] > 0){ counts[t]--; hits++; } else missed.push(t); }));
-  const pct = total ? Math.round(hits/total*100) : 0;
-  const clear = total > 0 && (total <= 6 ? (total - hits) <= 1 : hits/total >= .8);
-  return {pct, hits, total, missed, clear};
+  const r = gameSentenceMatch(echoNorm(text), echoNorm(heard));
+  // A single missed article may still be clear. Only an exact sequence is perfect.
+  r.clear = r.exact || (r.total>=3 && !r.extra.length && r.missed.length===1 &&
+    (TTS_LANG.startsWith('es') ? /^(el|la|los|las|un|una|unos|unas)$/ : /^(the|a|an)$/).test(r.missed[0]));
+  return r;
 }
-// The line with heard words lit (dict-got) and, after an attempt, missed ones dashed.
+function echoPerfect(round){
+  return !round.shadow && round.lines.length>0 && round.lines.every(l=>l.best && l.best.exact===true);
+}
 function echoWordsHtml(text, heard, showMiss, gaps){
-  const counts = {};
-  echoNorm(heard).forEach(t=>{ counts[t] = (counts[t]||0)+1; });
-  return echoLineWords(text).map((w, wi)=>{
-    if(gaps && gaps.includes(wi)) return `<span class="dict-word echo-gap" aria-label="…">${esc(w.raw)}</span>`;   // a pale gap (the word kept for its width)
-    if(w.skip || !w.toks.length) return `<span class="dict-word">${esc(w.raw)}</span>`;
-    let got = true;
-    w.toks.forEach(t=>{ if(counts[t] > 0) counts[t]--; else got = false; });
-    return `<span class="dict-word ${got ? 'dict-got' : (showMiss ? 'dict-miss' : '')}">${esc(w.raw)}</span>`;
+  const mask=echoScoreLine(text,heard).matched;
+  let at=0;
+  return echoLineWords(text).map((w,wi)=>{
+    const got=w.toks.length && w.toks.map(()=>mask[at++]).every(Boolean);
+    if(gaps && gaps.includes(wi)) return '<span class="dict-word echo-gap" aria-label="…">'+esc(w.raw)+'</span>';
+    const cls=got ? 'dict-got' : (showMiss && w.toks.length ? 'dict-miss' : '');
+    return '<span class="dict-word '+cls+'">'+esc(w.raw)+'</span>';
   }).join(' ');
 }
 function echoLevelMode(){
@@ -30215,7 +30246,7 @@ function echoAttempt(round, heard){
   const res = echoScoreLine(line.text, heard);
   line.attempts++;
   line.revealed = true;
-  if(!line.best || res.pct > line.best.pct) line.best = res;
+  if(!line.best || res.exact || (res.clear && !line.best.clear) || (res.clear===line.best.clear && res.pct > line.best.pct)) line.best = res;
   const wasClear = line.clear;
   line.clear = !!(line.best && line.best.clear);
   if(line.clear && !wasClear){ round.clear++; round.combo = (round.combo||0) + 1; }
@@ -30243,7 +30274,7 @@ function fxEchoResult(pct, clear, combo){
 function echoFinish(round, vp){
   echoStopRec();
   round.finished = true; round.finishedAt = Date.now();
-  const perfect = !round.shadow && round.clear === round.lines.length;
+  const perfect = echoPerfect(round);
   round.xpGain = scoreGameCompletion(vp.refId, perfect);
   markGameComplete(vp.refId);
   notePlayed(round.setId);
@@ -30270,8 +30301,10 @@ function renderGameEcho(){
   const verdict = !result ? '' : (line.best.clear
     ? L('Clear!','Net!','واضح!','¡Clara!')
     : (line.best.pct >= 50 ? L('Almost','Neredeyse','نزدیک بود','Casi') : L('Once more?','Bir daha?','یک بار دیگر؟','¿Otra vez?')));
-  const canRetry = result && !line.best.clear && line.attempts < 3;
-  const words = showText ? echoWordsHtml(line.text, line.heard, !!(result && !line.best.clear), result ? null : line.gaps) : '';
+  const canRetry = result && !line.best.exact && line.attempts < 3;
+  const heardNote = result && !round.listening && line.heard && !echoScoreLine(line.text,line.heard).exact
+    ? '<div role="status" style="font-size:14px;overflow-wrap:anywhere">'+esc(L('I heard','Duyduğum','چیزی که شنیدم','Oí'))+' · <bdi dir="ltr">'+esc(line.heard)+'</bdi></div>' : '';
+  const words = showText ? echoWordsHtml(line.text, line.heard, !!result, result ? null : line.gaps) : '';
   // B1-C1: no "Slow" before the first take; Brave: no replay before the first take (the line plays once)
   const lvE = (state.profile && state.profile.level) || 'A2', firstTake = !line.attempts;
   const noSlow = firstTake && (lvE !== 'A1' && lvE !== 'A2' || gameBrave('echo')), noReplay = firstTake && gameBrave('echo') && (line.plays || 0) >= 1;
@@ -30305,7 +30338,7 @@ function renderGameEcho(){
         </div>`
       : `<div class="echo-micwrap">
           ${round.listening ? '' : studioMicNoteHtml({micNote:round.micNote}, false)}
-          ${result ? `<div class="echo-verdict ${line.best.clear ? 'clear' : ''}" id="echo-verdict">${esc(verdict)}</div>` : ''}
+          ${result ? `<div class="echo-verdict ${line.best.clear ? 'clear' : ''}" id="echo-verdict">${esc(verdict)}</div>${heardNote}` : ''}
           ${(!result || canRetry) ? `<button class="echo-mic${round.listening ? ' listening' : ''}" data-action="echo-mic" aria-label="${esc(L('Speak','Konuş','صحبت کن','Habla'))}">${ICONS.mic || ICONS.chat}</button>
           <div class="game-play-label">${round.listening ? L('Listening… tap to stop','Dinliyorum… durdurmak için dokun','دارم گوش می‌دم… برای توقف بزن','Escuchando… toca para parar') : (result ? L('Once more','Bir daha','یک بار دیگر','Otra vez') : L('Tap and speak','Dokun ve konuş','بزن و بگو','Toca y habla'))}</div>` : ''}
           ${result ? `<button class="btn btn-primary game-cta" data-action="echo-next">${isLast ? L('See results','Sonuçları gör','دیدن نتایج','Ver resultados') : L('Next line','Sonraki cümle','جمله بعدی','Siguiente frase')}</button>` : ''}
@@ -31993,7 +32026,9 @@ function renderGameDictation(){
       : (()=>{ const r = round.results[round.results.length-1]; const good = r.pct>=70; return `<div class="game-card tight${item.star ? ' dict-star' : ''}" style="text-align:start;">
           ${item.star ? `<span class="dict-star-mark" role="img" aria-label="${esc(L('Heard first time','İlk dinleyişte duydun','با یه بار شنیدن','A la primera'))}">★</span>` : ''}
           <p class="game-sentence long" style="margin-top:0; font-weight:600;" dir="ltr">${dictationWordsHtml(item.text, round.typed)}</p>
-          ${r.missed.length ? `<p style="margin-top:8px; font-size:12.5px; color:var(--ink-faint);">${L('Missed:','Kaçırdığın:','از دست‌رفته:','Faltó:')} ${esc(r.missed.join(', '))}</p>` : ''}
+          ${sentenceHint(r) ? '<p role="status" style="margin:8px 0;font-size:14px;overflow-wrap:anywhere">'+esc(sentenceHint(r))+'</p>' : ''}
+          ${!r.moved && r.missed.length ? `<p style="margin-top:8px; font-size:12.5px; color:var(--ink-faint);">${L('Missed:','Kaçırdığın:','از دست‌رفته:','Faltó:')} ${esc(r.missed.join(', '))}</p>` : ''}
+          ${!item.gaps && !item.repaired && r.pct<100 ? '<button class="btn btn-ghost" data-action="dictation-repair">'+esc(L('Try again','Tekrar dene','دوباره امتحان کن','Inténtalo otra vez'))+'</button>' : ''}
           <button class="btn btn-primary game-cta" style="margin-top:16px;" data-action="game-dictation-next">${isLast ? L('See results','Sonuçları gör','دیدن نتایج','Ver resultados') : L('Next sentence','Sonraki cümle','جمله بعدی','Siguiente oración')}</button>
         </div>`; })()}
   </div>`;
@@ -37925,14 +37960,15 @@ function g2Start(ds){
   const prep = g2Prep(ds).then(r=>{
     if(g2Pre && g2Pre.key === g2PrepKey(ds)) g2Pre = null;   // taken: the next start of this card prepares afresh (its episode / project may move on)
     if(kind === 'chores'){
+      // Project and case engines report completion only. Keep progress without inferring a flawless round.
       const host = g2Host('chores');
       return box=>CozyChores.start({root:box, data:r.data, lang, ui, band:level, name, host, resume:!!CozyChores.savedRound(host, r.project), moreLater:tbcLater,
-        onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit});
+        onDone:()=>done({perfect:false, keep:g2KeepNow}), onLeave:theatreExit});
     }
     if(kind === 'mystery'){
       const host = g2Host('mystery'), data = r.data;
       return box=>CaseClosed.start({root:box, data, lang, ui, name, host, resume:!!CaseClosed.savedRound(host, data.stage.id), moreLater:tbcLater,
-        onDone:()=>done({perfect:true, keep:g2KeepNow}), onLeave:theatreExit});
+        onDone:()=>done({perfect:false, keep:g2KeepNow}), onLeave:theatreExit});
     }
     const ep = r.ep, host = g2Host('radio', !!(ep && ep.kind === 'story'));
     return box=>MiniRadio.start({root:box, episode:ep, art:r.art, lang, ui, host, replay:free, moreLater:tbcLater,
@@ -38154,15 +38190,14 @@ function trapTimerWarn(round, secs){
 
 /* ---- Listen & Type ---- */
 // Marks each word of the source sentence as heard / missed, using the same
-// order-tolerant token counting as scoreDictationAnswer.
+// Use the same ordered word matches for feedback and scoring.
 function dictationWordsHtml(sourceText, typedText){
-  const counts = {};
-  tokenizeForDictation(typedText).forEach(t=>{ counts[t] = (counts[t]||0)+1; });
+  const mask=scoreDictationAnswer(sourceText,typedText).matched;
+  let at=0;
   return String(sourceText||'').split(/\s+/).filter(Boolean).map(raw=>{
-    const toks = tokenizeForDictation(raw);
-    let got = toks.length > 0;
-    toks.forEach(t=>{ if(counts[t] > 0) counts[t]--; else got = false; });
-    return `<span class="dict-word ${got?'dict-got':'dict-miss'}">${esc(raw)}</span>`;
+    const toks=tokenizeForDictation(raw);
+    const got=toks.map(()=>mask[at++]).every(Boolean);
+    return '<span class="dict-word '+(got?'dict-got':'dict-miss')+'">'+esc(raw)+'</span>';
   }).join(' ');
 }
 function fxDictationReveal(pct){
@@ -39080,6 +39115,17 @@ const HANDLERS = {
     queueFx(()=>fxMatchTap(fx, pt));
     save(); render();
   },
+  'dictation-repair'(){
+    const round = state.viewParams && state.viewParams.round;
+    if(!round || round.finished || !round.checked) return;
+    const item=round.sentences[round.index], last=round.results[round.results.length-1];
+    if(!item || item.gaps || item.repaired || !last || last.pct===100) return;
+    item.repaired=true; item.star=false; item.originalPct=last.pct;
+    round.results.pop(); round.checked=false; round.revealedText=false;
+    save(); render();
+    const input=document.getElementById('dictation-input');
+    if(input) input.focus();
+  },
   'game-dictation-check'(){
     const vp = state.viewParams, round = vp.round;
     if(!round || round.checked) return;
@@ -39098,13 +39144,16 @@ const HANDLERS = {
       round.typed = ta ? ta.value : (round.typed||'');
       res = scoreDictationAnswer(round.sentences[round.index].text, round.typed);
     }
+    res.assisted=!!(gi.repaired || round.revealedText);
+    if(gi.repaired) res.originalPct=gi.originalPct;
     round.results.push(res);
     round.checked = true;
     const cur = round.sentences[round.index];
-    if(cur.plays === 1 && !round.revealedText && res.pct >= 70) cur.star = true;   // the first-listen star (SPEC 18): one play, nothing shown, a good result
-    round.combo = res.pct >= 70 ? (round.combo||0) + 1 : 0;
+    if(cur.plays === 1 && !res.assisted && (cur.gaps ? res.pct>=70 : res.exact)) cur.star = true;   // the first-listen star (SPEC 18): one play, nothing shown, a good result
+    const goodTry=!res.assisted && (cur.gaps ? res.pct>=70 : res.exact);
+    round.combo = goodTry ? (round.combo||0) + 1 : 0;
     const combo = round.combo;
-    queueFx(()=>{ fxDictationReveal(res.pct); if(res.pct >= 70) comboCheck(combo); });
+    queueFx(()=>{ fxDictationReveal(res.pct); if(goodTry) comboCheck(combo); });
     save(); render();
   },
   'dictation-play'(){
@@ -39118,13 +39167,13 @@ const HANDLERS = {
   },
   'game-dictation-next'(){
     const vp = state.viewParams, round = vp.round;
-    if(!round) return;
+    if(!round || round.finished || !round.checked) return;
     if(round.index + 1 < round.sentences.length){
       round.index++; round.typed=''; round.checked=false; round.revealedText=false;
     } else {
       round.finished = true;
-      const avgPct = round.results.length ? Math.round(round.results.reduce((a,r)=>a+r.pct,0)/round.results.length) : 0;
-      round.xpGain = scoreGameCompletion(vp.refId, avgPct === 100);
+      const avgPct = round.results.length ? Math.round(round.results.reduce((a,r)=>a+(r.originalPct ?? r.pct),0)/round.results.length) : 0;
+      round.xpGain = scoreGameCompletion(vp.refId, dictPerfect(round));
       markGameComplete(vp.refId);
       srsGameReview(round.setId, avgPct >= 80 ? 2 : (avgPct >= 50 ? 1 : 0));
     }

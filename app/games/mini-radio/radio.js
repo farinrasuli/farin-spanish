@@ -333,6 +333,19 @@ async function parts(){
     dotsPaint(p);
     controls(playerHtml());
     wirePlayer();
+    if(p===ep.parts.length-1 && G.host.roadAsk){
+      var owner=G;
+      G.status={kind:'listen',part:p,play:'.mr-play'};
+      await hearRange(a,b,null);
+      if(G!==owner)throw ABORT;
+      live();
+      var outcome=await G.host.roadAsk(ep.id);
+      if(G!==owner)throw ABORT;
+      live();
+      if(outcome==='first'){G.clean++;G.caught++;}
+      dotsPaint(p+1);
+      continue;
+    }
     var card = liveCards(p);
     G.status = {kind:'listen', part:p, play:'.mr-play', cards:card.sel, live:card.isLive};
     await hearRange(a, b, p === 0 ? IDENT[G.lang] : null);

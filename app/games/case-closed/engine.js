@@ -2040,6 +2040,12 @@ function flyChip(chip, gap){
 /* ============================== 9 · TRUTH ============================== */
 async function stepTruth(){
   var r = G.round, panels = C().truth || [];
+  if(!r.panel && !r.roadAsked && G.host.roadAsk){
+    var owner=G;
+    await G.host.roadAsk(G.S.id,C().evidence);
+    if(G!==owner)throw ABORT;
+    live();r.roadAsked=true;save();
+  }
   backMood('day');
   clearDock(); G.dock.classList.add('cc-hidden');
   for(var i = r.panel || 0; i < panels.length; i++){

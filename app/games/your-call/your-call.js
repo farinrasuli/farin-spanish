@@ -1893,6 +1893,10 @@ function start(o){
       await playBeat(ch.seq[i], ch, instant);
       if(!G.alive) return;
     }
+    if(o.roadRead && mode!=='replay'){
+      try{await o.roadRead(n);}catch(e){}
+      if(!G.alive)return;
+    }
     G.run.i = ch.seq.length;
     var result = {level:C.level, ch:n, picks:G.run.picks.join(''), found:((G.run.tn && G.run.tn.found) || []).filter(function(x){ return x[0] !== '#'; }),
       note:G.run.note ? G.run.note.text : null, noteChoice:G.run.note ? G.run.note.pick : null,

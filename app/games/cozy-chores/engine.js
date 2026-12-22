@@ -3039,6 +3039,12 @@ async function runStation(idx){
       await enterShot(first.shot);
       beats = beats.slice(beats.indexOf(first) + 1);
     } else await enterShot(Object.keys(st.shots)[0]);
+    if(idx===1 && !G.round.roadAsked && G.host.roadAsk){
+      var owner=G;
+      await G.host.roadAsk(G.P.id);
+      if(G!==owner)throw ABORT;
+      live();G.round.roadAsked=true;
+    }
     await runBeats(beats);
   }
   live();

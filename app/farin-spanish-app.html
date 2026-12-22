@@ -950,6 +950,31 @@ button.stk-stat .stk-stat-icon { background:#eee8ff; color:var(--stk-purple); }
   .echo-mic:active{transform:scale(.96);}
   .echo-mic.listening{animation:echo-mic-pulse 1s ease-in-out infinite; background:var(--accent-strong);}
   @keyframes echo-mic-pulse{0%,100%{transform:scale(1);} 50%{transform:scale(1.08);}}
+.road-swap{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 0}
+.road-swap button,.road-turn button{font:inherit;line-height:1.32;min-height:44px;border-radius:16px;font-weight:750;border:1px solid #cadbd5;padding:9px 13px;background:#fff;color:#294942;cursor:pointer;overflow-wrap:anywhere;touch-action:manipulation}
+.road-swap button:disabled{color:inherit;opacity:.8;background:transparent;border-color:transparent}
+.road-swap button[aria-pressed=true]{background:#ffe7de;border-color:#e85c3b;box-shadow:0 0 0 2px #ff7a59}
+.road-turn{color:#294942;background:#fffdf8;border:none;margin:auto;border-radius:26px;width:min(440px,92vw);max-height:88vh;max-height:88dvh;overflow:auto;padding:0;box-shadow:0 14px 48px #18473640;font:650 16px/1.45 Nunito,Vazirmatn,system-ui,sans-serif;text-align:start;overscroll-behavior:contain}
+.road-turn::backdrop{background:#1e3a3b8f}
+.road-turn header{display:flex;align-items:center;gap:10px;background:#d6f5ef;padding:16px 20px;font-size:14px;font-weight:800}
+.road-turn header span{font-size:23px}
+.road-turn article{padding:18px 20px}
+.road-turn h3{font:800 21px/1.3 Fredoka,Nunito,Vazirmatn,system-ui,sans-serif;margin:0 0 10px;color:#264941}
+.road-turn p{margin:0 0 12px;font-size:16px;white-space:pre-line}
+.road-turn button{display:block;width:100%;margin:8px 0 0;text-align:start;border-bottom-width:3px}
+.road-turn button:focus-visible,.road-swap button:focus-visible{outline:3px solid #5264c6;outline-offset:2px}
+.road-turn button[disabled]{color:#784031;background:#fff0ea;border-color:#f5bdac}
+.road-turn button.road-pass{background:#ff7a59;color:#381e15;border-color:#dd5a37;text-align:center}
+.road-turn button.road-skip{color:#50695f;border:0;background:transparent;text-align:center;font-size:14px}
+.road-turn .road-detail:not(:empty){padding:10px 12px;background:#ebeeff;color:#354779;font-size:15px;border-radius:15px;margin-top:10px}
+.road-turn .road-answer{background:#d6f5ef;border-radius:14px;padding:12px;font-weight:750}
+.road-turn [hidden]{display:none!important}
+.road-turn input{width:100%;box-sizing:border-box;border:2px solid #87b5ab;padding:10px;border-radius:12px;background:white;color:#25473f;font:inherit}
+.road-turn .road-answer,.road-turn p,.road-turn h3{overflow-wrap:anywhere}
+.road-turn[open]{display:block}
+.road-turn .road-label{font-weight:750;color:#47615c;font-size:14px}
+@media(max-height:520px){.road-turn article,.road-turn header{padding:10px 15px}.road-turn h3{font-size:18px}}
+
   .echo-verdict{font-family:'Fredoka',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; font-weight:700; font-size:22px; color:var(--ink);}
   .echo-verdict.clear{color:color-mix(in srgb, var(--success) 62%, var(--ink));}
   .echo-shadow{display:flex; flex-direction:column; align-items:center; gap:12px;}
@@ -18596,6 +18621,457 @@ function ensureGolden(roadmap){
   pr.roadmapGolden = {levelKey:key, goldenIdx:idx, nodeId:roadmapNodeId(roadmap[idx])};
   return pr.roadmapGolden;
 }
+// Vary repeat roadmap cards without changing IDs, lesson order or a resumed round.
+function roadVisit(kind,ref){
+  const nodes=(state.roadmap||[]).filter(n=>n.type==='game' && n.gameKind===kind);
+  return nodes.findIndex(n=>n.refId===ref)+1;
+}
+function roadText(en,es){return TTS_LANG.startsWith('es') ? es : en;}
+const ROAD_BUILD_EN={
+ A1:[[1,'One → two','This is my bag.','These are my bags.'],[1,'I → we','I am at home.','We are at home.'],[1,'yes → no','She is a teacher.','She is not a teacher.']],
+ A2:[[8,'Every day → now','I work at home.','I am working at home now.'],[1,'Today → yesterday','We go to school.','We went to school yesterday.'],[7,'Add “often”','She is late.','She is often late.']],
+ B1:[[7,'Past habit → used to','I walked to work.','I used to walk to work.'],[2,'Use “since”','I moved here in June. I still live here.','I have lived here since June.'],[3,'Add “if”','It might rain. We will stay home.','If it rains, we will stay home.']],
+ B2:[[1,'Imagine it','I have no car. I take the bus.','If I had a car, I would drive.'],[2,'Imagine a different past','We left late and missed it.','If we had left earlier, we would have caught it.'],[5,'A possible explanation','Perhaps she forgot.','She might have forgotten.']],
+ C1:[[2,'Emphasise Jo','Jo found the key.','It was Jo who found the key.'],[10,'Report her promise','“I will stay.”','She said she would stay.'],[5,'Past choice → present result','I took the job. Now I live here.','If I had declined, I would live elsewhere.']]
+};
+const ROAD_BUILD_ES={
+ A1:[[1,'Yo → nosotros','Soy de Madrid.','Somos de Madrid.'],[2,'Aquí → en casa','Estamos aquí.','Estamos en casa.'],[7,'Yo → ella','Tengo mucha hambre.','Ella tiene mucha hambre.']],
+ A2:[[1,'Hoy → ayer','Hoy compro pan.','Ayer compré pan.'],[5,'Yo → tú','Me levanto a las ocho.','Te levantas a las ocho.'],[3,'Ahora → de niño','Ahora juego en el parque.','De niño jugaba en el parque.']],
+ B1:[[3,'Expresa un deseo','Ana viene hoy.','Quiero que Ana venga hoy.'],[7,'Indica la finalidad','Estudio. Quiero viajar.','Estudio para viajar.'],[2,'Usa «espero que»','Luis llega pronto.','Espero que Luis llegue pronto.']],
+ B2:[[3,'Imagina otra situación','No tengo tiempo para viajar.','Si tuviera tiempo, viajaría.'],[1,'Habla del futuro','Llego y te llamo.','Cuando llegue, te llamaré.'],[7,'Usa «seguir»','Todavía trabaja aquí.','Sigue trabajando aquí.']],
+ C1:[[10,'Una acción anterior','Llegué y el tren ya no estaba.','Cuando llegué, el tren ya había salido.'],[2,'Expresa duración','Empezó hace dos años y aún estudia.','Lleva dos años estudiando.'],[7,'Expresa una concesión hipotética','Quizá sea difícil. Lo intentaré.','Por muy difícil que sea, lo intentaré.']]
+};
+const ROAD_REPLIES={
+ en:[[1,'Where are you from?','I am from Bristol.'],[1,'Who is at the door?','My sister is at the door.'],[1,'Are you ready?','Yes, I am ready.']],
+ es:[[1,'¿De dónde eres?','Soy de Sevilla.'],[2,'¿Dónde estás?','Estoy en el mercado.'],[7,'¿Tienes hambre?','Sí, tengo mucha hambre.'],[1,'¿Qué eres, médico o profesor?','Soy profesor de inglés.']]
+};
+function roadBuild(round,ref){
+  if(!round || !ref || state.courseReturn) return round;
+  const n=roadVisit('build',ref),lv=state.profile.level,es=TTS_LANG.startsWith('es');
+  if(n<2) return round;
+  const fix=it=>{
+    const ids=it.slots.map((s,i)=>i).filter(i=>!it.slots[i].fixed);
+    const pairs=ids.slice(1).map((j,k)=>[ids[k],j]).filter(([i,j])=>it.slots[i].w!==it.slots[j].w);
+    if(!pairs.length) return;
+    const pair=shuffle(pairs)[0];
+    it.tiles=it.tiles.filter(t=>!t.d);
+    it.mix=it.slots.map(s=>s.w);
+    [it.mix[pair[0]],it.mix[pair[1]]]=[it.mix[pair[1]],it.mix[pair[0]]];
+    it.mode='fix';
+  };
+  if(n===2){round.items.forEach(fix);return round;}
+  const reply=n>=4;
+  const bank=reply ? (lv==='A1'?ROAD_REPLIES[es?'es':'en']:[]) : (es?ROAD_BUILD_ES:ROAD_BUILD_EN)[lv]||[];
+  const entries=shuffle(bank.filter(x=>(state.progress.completedTraps||[]).includes('g-'+lv+'-'+x[0])));
+  if(!entries.length){round.items.forEach(fix);return round;}
+  const special=entries.map(row=>{
+    const sentence=row[row.length-1],slots=buildSlots({sentence,word:''}).map(s=>({...s,fixed:false,ok:false}));
+    const tiles=shuffle(slots.map(s=>({t:s.w,used:false})));
+    if(tiles.every((t,i)=>t.t===slots[i].w)) tiles.push(tiles.shift());
+    return {itemId:'g-'+lv+'-'+row[0],sentence,slots,tiles,placed:slots.map(()=>null),misses:0,hinted:false,solved:false,showRule:false,
+      mode:reply?'reply':'change',cue:row[1],before:reply?'':row[2]};
+  });
+  round.items.splice(0,special.length,...special);
+  return round;
+}
+function roadBuildCue(it){
+  if(!it.mode) return '';
+  if(it.mode==='fix') return L('Tap two words to swap them.','Yerlerini değiştirmek için iki kelimeye dokun.','دو کلمه رو بزن تا جاشون عوض شه.','Toca dos palabras para intercambiarlas.');
+  const title=it.mode==='reply'?L('Reply to Leyla','Leyla’ya cevap ver','جواب لیلا رو بده','Responde a Leyla'):L('Change the sentence','Cümleyi değiştir','جمله رو تغییر بده','Cambia la frase');
+  return '<b>'+esc(title)+'</b> · <bdi dir="ltr">'+esc(it.cue)+'</bdi>'+(it.before?'<br><bdi dir="ltr">'+esc(it.before)+'</bdi>':'');
+}
+function roadBuildFix(it){
+  return '<div class="road-swap" dir="ltr">'+it.slots.map((s,i)=>'<span>'+esc(s.pre||'')+'<button type="button" data-action="road-swap" data-i="'+i+'" aria-pressed="'+(it.pick===i)+'" '+(s.fixed?'disabled':'')+'>'+esc(it.mix[i])+'</button>'+esc(s.post||'')+'</span>').join(' ')+'</div>';
+}
+function roadSwap(i){
+  const vp=state.viewParams,r=vp&&vp.round,it=r&&!r.finished&&r.items&&r.items[r.index];
+  if(!it||it.mode!=='fix'||it.solved||!it.slots[i]||it.slots[i].fixed) return;
+  const j=it.pick;
+  if(j==null) it.pick=i;
+  else{
+    it.pick=null;
+    if(i!==j){
+      const ok=it.slots.every((s,k)=>s.w===it.mix[k===i?j:k===j?i:k]);
+      if(ok){
+        it.slots.forEach((s,k)=>{if(!s.fixed){const t=it.tiles.findIndex(x=>!x.used&&!x.d&&x.t===s.w);it.placed[k]=t;it.tiles[t].used=true;}});
+        buildCheck(vp);
+      }else{
+        it.misses++;r.combo=0;sfx('flip');
+        if(it.misses>=2){it.showRule=true;it.hintWord=it.slots.find((s,k)=>s.w!==it.mix[k]).w;}
+      }
+    }
+  }
+  save();render();
+}
+
+// One optional, unscored turn. A stale dialog cannot advance a different game.
+let roadOpen=null;
+function roadPrompt(q){
+  if(!q || roadOpen || typeof HTMLDialogElement==='undefined') return Promise.resolve('skip');
+  const vp=state.viewParams, view=state.view;
+  return new Promise(resolve=>{
+    const d=document.createElement('dialog');
+    let timer,over=false,miss=false;
+    const finish=result=>{
+      if(over)return;
+      over=true; clearInterval(timer);
+      if(roadOpen===d)roadOpen=null;
+      if(d.open) d.close();
+      d.remove(); resolve(result);
+    };
+    try{
+      const next=L('Continue','Devam et','ادامه بده','Continuar'),skip=L('Skip','Geç','رد کن','Saltar');
+      const say=L('Listen','Dinle','گوش کن','Escuchar');
+      d.className='road-turn'; d.setAttribute('aria-labelledby','road-turn-title');
+      d.innerHTML='<header><span aria-hidden="true">'+esc(q.icon||'✦')+'</span>'+esc(q.title)+'</header><article>'+
+        (q.note?'<p class="road-label" dir="auto">'+esc(q.note)+'</p>':'')+
+        (q.scene?'<p dir="ltr">'+esc(q.scene)+'</p>':'')+
+        '<h3 id="road-turn-title" dir="auto">'+esc(q.ask)+'</h3><div class="road-actions"></div>'+
+        '<div class="road-detail" role="status"></div><button type="button" class="road-skip">'+esc(skip)+'</button></article>';
+      const box=d.querySelector('.road-actions'),info=d.querySelector('.road-detail'),exit=d.querySelector('.road-skip');
+      const button=(label,fn,cls='',dir='auto')=>{
+        const b=document.createElement('button'); b.type='button';b.dir=dir;b.textContent=label;b.className=cls;b.onclick=fn;box.appendChild(b);return b;
+      };
+      const reveal=()=>{
+        box.replaceChildren();exit.hidden=true;info.textContent='';
+        const a=document.createElement('p');a.dir='ltr';a.className='road-answer';a.textContent=q.right;box.appendChild(a);
+        if(q.why){const p=document.createElement('p');p.dir='auto';p.textContent=q.why;box.appendChild(p);}
+        if(q.say)button('▷  '+say,()=>speakTarget(q.say));
+        button(next,()=>finish(miss?'help':'first'),'road-pass').focus({preventScroll:true});
+      };
+      const help=()=>{miss=true;info.textContent=q.help||L('Try the other choice.','Diğer seçeneği dene.','گزینهٔ دیگه رو امتحان کن.','Prueba la otra opción.');};
+      const choices=()=>{
+        box.replaceChildren();
+        shuffle([...new Set([q.right,...(q.wrong||[])])]).forEach(answer=>{
+          const b=button(answer,()=>{
+            if(answer===q.right)reveal();else{b.disabled=true;help();}
+          },'','ltr');
+        });
+      };
+      if(q.write){
+        const t=document.createElement('input');t.dir='ltr';t.autocomplete='off';t.spellcheck=false;t.maxLength=72;t.setAttribute('aria-label',q.ask);box.appendChild(t);
+        const check=()=>{
+          const clean=x=>x.trim().normalize('NFC').toLowerCase();
+          if(clean(t.value)===clean(q.write))reveal();
+          else{miss=true;info.textContent=q.help;choices();}
+        };
+        t.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();check();}};
+        button(L('Check','Kontrol et','چک کن','Comprobar'),check,'road-pass');
+        button(L('Show choices','Seçenekleri göster','گزینه‌ها رو نشون بده','Ver opciones'),()=>{miss=true;choices();});
+      }else if(q.recall){
+        button(q.recall,()=>q.wrong?.length?choices():reveal(),'road-pass');
+      }else choices();
+      if(q.clue){
+        button('▷  '+say,()=>speakTarget(q.ask));
+        button(L('Show a clue','İpucu göster','راهنمایی','Ver una pista'),()=>{miss=true;info.textContent=q.clue;},'road-skip');
+      }
+      exit.onclick=()=>finish('skip');
+      d.oncancel=e=>{e.preventDefault();finish('skip');};
+      d.onclose=()=>finish('skip');
+      ['click','keydown','pointerdown','pointerup'].forEach(type=>d.addEventListener(type,e=>e.stopPropagation()));
+      document.body.appendChild(d);roadOpen=d;d.showModal();
+      timer=setInterval(()=>{if(view!==state.view||state.viewParams!==vp||!d.isConnected)finish('skip');},250);
+    }catch(e){finish('skip');}
+  });
+}
+function roadVisitOnly(ref,kind){
+  return !!ref && !state.courseReturn && (state.roadmap||[]).some(n=>n.type==='game'&&n.refId===ref&&n.gameKind===kind);
+}
+function roadRegular(reg){
+  const x=reg.lines.find(y=>y.size && y.n===1);
+  if(!x)return;
+  const item=orderItem(x.id),lang=orderLang(),es=lang==='es';
+  x.size=x.size==='L'?'S':'L';
+  const noun=orderName(item,1,lang),size=orderSizeWord(x.size,lang,item,1);
+  const need=es?noun+' '+size:size+' '+noun;
+  const change=es?'Hoy quiero cambiar el tamaño.':'I want a different size today.';
+  const answer=es?'Quiero '+need+', por favor.':'A '+need+', please.';
+  reg.change={say:{en:change,es:change},back:{en:answer,es:answer},
+    replies:[{en:'What size would you like?',es:'¿De qué tamaño?',ok:true},{en:'Anything to eat?',es:'¿Algo de comer?'},{en:'Cash or card?',es:'¿En efectivo o con tarjeta?'}]};
+  reg.chat={id:'size',ord:shuffle([0,1,2]),tried:[],ok:false,oops:false,done:false};
+  reg.text=es?'Lo de siempre, pero con este cambio: '+need+'.':'The usual, with one change: '+need+'.';
+  reg.orig=reg.lines.map(y=>{
+    const it=orderItem(y.id),name=orderName(it,y.n,lang),sz=y.size?orderSizeWord(y.size,lang,it,y.n):'';
+    return y.n+' × '+(es?[name,sz]:[sz,name]).filter(Boolean).join(' ')+y.extras.map(k=>' + '+((orderExtra(k)||{})[lang]||k)).join('');
+  }).join(' · ');
+}
+function roadDesk(t){
+  return t.replays && t.mode==='mistake' && !t.said ? L('VERIFIED ✓','DOĞRULANDI ✓','بررسی شد ✓','VERIFICADO ✓') : L('APPROVED','ONAYLANDI','تأیید شد','APROBADO');
+}
+
+function roadWordTurn(kind,r){
+  const set=VOCAB_SETS.find(s=>s.id===r.setId);
+  let w='',miss=false;
+  if(!set)return null;
+  if(kind==='cross'){
+    const t=r.words.find(x=>x.hint||x.checks>1)||r.words[0];
+    miss=!!(t.hint||t.checks>1);w=t.w;
+  }else if(kind==='bingo'){
+    miss=!!r.missed?.length; w=r.tiles[miss?r.missed[0]:r.calls[7]].word;
+  }else if(kind==='match'){
+    const k=Object.keys(r.wrongPairs||{}).sort((a,b)=>r.wrongPairs[b]-r.wrongPairs[a])[0];
+    miss=!!k;w=r.tiles.find(x=>x.side==='word'&&(!k||x.key===k))?.text;
+  }else if(kind==='spell'){
+    const d=r.doors.find(x=>x.hints||x.misses||x.shown)||r.doors[r.doors.length-1];
+    miss=!!(d.hints||d.misses||d.shown); w=d.word;
+  }else if(kind==='dictation'||kind==='echo'){
+    const t=kind==='dictation'?r.sentences.find((x,i)=>(r.results[i]?.originalPct??r.results[i]?.pct)<100):r.lines.find(x=>!r.shadow && x.attempts && !x.best?.exact);
+    w=t?.word;miss=!!w;
+  }
+  const key=x=>String(spellTarget(x||'')).toLowerCase().trim();
+  const gapFor=c=>spellGap(c.sentence,spellTarget(c.word));
+  const pool=set.cards.filter(c=>c.word&&(gapFor(c)||svText(c.meaning)));
+  const item=pool.find(c=>key(c.word)===key(w));
+  if(miss && item) state.progress.roadWord={id:set.id,word:item.word,from:kind};
+  if(kind==='dictation'||kind==='echo')return null;
+  // A crossword may already have shown the sentence or definition.
+  const fresh=c=>{
+    const seen=kind==='cross'?r.words.find(t=>key(t.w)===key(c.word)||t.sentence===c.sentence)?.clue:null;
+    const norm=x=>String(x||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+    const used=seen?[seen.text,seen.open&&seen.alt,seen.frame].filter(Boolean).map(norm):[];
+    return [gapFor(c),svText(c.meaning)].find(v=>v&&!used.includes(norm(v))&&norm(v)!==norm(c.word));
+  };
+  const c=item&&fresh(item)?item:shuffle(pool).find(fresh);if(!c)return null;
+  const right=spellTarget(c.word),gap=fresh(c);
+  const wrong=shuffle([...new Set(pool.map(x=>spellTarget(x.word)).filter(x=>key(x)!==key(right)))]).slice(0,2);
+  if(!wrong.length)return null;
+  const q={title:gameDisplayName(kind),icon:'✎',ask:gap,right,wrong,why:c.sentence,say:c.sentence,
+    note:L('Which word did you learn here?','Burada hangi kelimeyi öğrendin?','اینجا کدوم کلمه رو یاد گرفتی؟','¿Qué palabra aprendiste aquí?'),
+    recall:L('Say the word, then see the choices','Kelimeyi söyle, sonra seçenekleri gör','کلمه رو بگو و گزینه‌ها رو ببین','Di la palabra y mira las opciones'),
+    help:svText(c.meaning)||''};
+  if(kind==='spell' && /^[\p{L}]{4,}$/u.test(right)){
+    q.note=L('Type the last two letters.','Son iki harfi yaz.','دو حرف آخر رو بنویس.','Escribe las dos últimas letras.');
+    const stem=right.slice(0,-2)+'__';
+    q.ask=gap.includes('____')?gap.replace('____',stem):gap+' · '+stem;q.write=right.slice(-2);
+    q.help=L('Look at the ending.','Kelimenin sonuna bak.','به آخر کلمه دقت کن.','Fíjate en la terminación.');
+  }
+  return q;
+}
+function roadEvidence(r){
+  for(const passage of r.passages){
+    const ids=[...new Set(passage.toks.map(t=>t.si))];
+    for(const si of ids){
+      const text=passage.toks.filter(t=>t.si===si).map(t=>t.raw).join(' ');
+      const parts=text.replace(/[.!]$/,'').split(roadText(/\s+because\s+(?!of\b)/i,/\s+porque\s+/i));
+      if(parts.length!==2||text.length>170||/[?“”«»"]/.test(text)||parts.some(x=>x.split(' ').length<3))continue;
+      return {title:gameDisplayName('hunt'),icon:'⌕',scene:text,
+        ask:L('Which words give the reason?','Hangi sözler sebebi açıklıyor?','کدوم بخش جمله دلیل رو می‌گه؟','¿Qué palabras explican el motivo?'),
+        right:parts[1],wrong:[parts[0].replace(/,$/,'')],help:roadText('Look after “because”.','Fíjate en lo que viene después de «porque».'),
+        why:roadText('because ','porque ')+parts[1]};
+    }
+  }
+  const last=r.targets[r.targets.length-1],p=r.passages[last.pi];
+  const hit=p.toks.find(t=>huntMatches(last.base,t.w));if(!hit)return;
+  const line=i=>p.toks.filter(t=>t.si===i).map(t=>t.raw).join(' ');
+  const right=line(hit.si),other=p.toks.find(t=>t.si!==hit.si&&!p.toks.some(v=>v.si===t.si&&huntMatches(last.base,v.w)));
+  if(!right||!other)return;
+  const clue=svText(last.meaning)||last.word;
+  return {title:gameDisplayName('hunt'),icon:'⌕',ask:L('Which line gives you this clue?','Bu ipucunu hangi cümle veriyor?','کدوم جمله این سرنخ رو می‌ده؟','¿Qué frase te da esta pista?'),
+    scene:clue,right,wrong:[line(other.si)],why:last.word+' · '+clue,help:last.word};
+}
+function roadReturnWord(kind){
+  const mem=state.progress.roadWord;
+  if(!mem||mem.from===kind)return;
+  const set=VOCAB_SETS.find(s=>s.id===mem.id);
+  const card=set?.cards.find(c=>c.word===mem.word);
+  if(!card)return;
+  const meaning=svText(card.meaning),right=spellTarget(card.word);
+  if(!meaning||!right)return;
+  const wrong=shuffle([...new Set(set.cards.map(c=>spellTarget(c.word)).filter(w=>w&&w.toLowerCase()!==right.toLowerCase()))]).slice(0,2);
+  if(!wrong.length)return;
+  return {title:'Leyla · '+gameDisplayName(kind),icon:'✉',scene:roadText('I’m writing a note. Which word means this?','Estoy escribiendo una nota. ¿Qué palabra significa esto?'),
+    ask:meaning,right,wrong,why:card.sentence,say:card.sentence,mem};
+}
+function roadBonus(kind,vp){
+  if(!vp||vp.free||vp.shelf||!roadVisitOnly(vp.refId,kind))return;
+  const r=vp.round;
+  if(['match','cross','bingo','spell','dictation','echo'].includes(kind)){
+    const q=roadWordTurn(kind,r);
+    if(kind==='echo' && roadVisit(kind,vp.refId)>=3){
+      const c=r.lines.find(x=>!x.best?.exact)||r.lines[0];
+      return {title:'Leyla · '+gameDisplayName(kind),icon:'♪',scene:roadText('Can you give me an example?','¿Me das un ejemplo?'),
+        ask:L('Say your own sentence with this word.','Bu kelimeyle kendi cümleni söyle.','با این کلمه یه جمله از خودت بگو.','Di tu propia frase con esta palabra.')+' · '+c.word,
+        right:c.text,say:c.text,recall:L('Compare with the original','Aslıyla karşılaştır','با جملهٔ اصلی مقایسه کن','Comparar con la original')};
+    }
+    return q;
+  }
+  if(kind==='hunt')return roadEvidence(r);
+  if(kind!=='desk'&&kind!=='order')return;
+  const q=roadReturnWord(kind);
+  if(q)return q;
+  if(kind==='order'&&!state.progress.roadLeyla){
+    return {title:'Leyla · '+gameDisplayName('order'),icon:'☕',ask:roadText('I have an early flight. Can I take my coffee with me?','Mi vuelo sale pronto. ¿Me puedo llevar el café?'),
+      right:roadText('Of course. Here’s a cup with a lid.','Claro. Aquí tienes un vaso con tapa.'),
+      wrong:[roadText('Have a seat. I’ll bring you a plate.','Siéntate. Te traigo un plato.')],why:roadText('Thanks! I’m off to the airport.','¡Gracias! Me voy al aeropuerto.'),leyla:1};
+  }
+  if(kind==='desk'&&state.progress.roadLeyla===1){
+    return {title:'Leyla · '+gameDisplayName('desk'),icon:'✈',scene:roadText('Thanks for the coffee! I’m here for thirteen nights.','¡Gracias por el café! Me quedo trece noches.'),
+      ask:roadText('My form says 30. Is that right?','En el formulario pone 30. ¿Está bien?'),
+      right:roadText('Let’s change it to 13.','Vamos a cambiarlo a 13.'),wrong:[roadText('Yes, 30 is right.','Sí, 30 está bien.')],
+      why:roadText('Thirteen is 13. Thirty is 30.','Trece es 13. Treinta es 30.'),leyla:2};
+  }
+}
+function roadCelebrate(v,vp,kind,show){
+  if(kind!=='game'){show();return;}
+  if(state.view!==v||state.viewParams!==vp)return;
+  let q;
+  try{q=roadBonus(viewGameKind(v),vp);}catch(e){q=null;}
+  if(!q){show();return;}
+  save();
+  roadPrompt(q).then(out=>{
+    if(state.view!==v||state.viewParams!==vp)return;
+    if(out!=='skip'){
+      if(q.mem===state.progress.roadWord && q.mem) delete state.progress.roadWord;
+      if(q.leyla)state.progress.roadLeyla=q.leyla;
+      save();
+    }
+    show();
+  });
+}
+
+// One question for each authored recording. Keep the live catches in earlier parts.
+const ROAD_RADIO_EN=[
+['Who needs to give the hat back?','George','Mrs Bell','George has her hat on his head.'],
+['When will you need an umbrella on Sunday?','In the afternoon','In the morning','It will be sunny in the morning and rainy later.'],
+['Why does Ollie row so early if he hates getting up?','He likes the people on the team.','He loves early mornings.','He says the crew is really friendly.'],
+['Where will Leyla eat?','Inside','On the balcony','She wants to keep her soup away from the seagulls.'],
+['Why should visitors change their route on Monday?','Some steps need repairs.','The children are painting the steps.','The children painted the jars. Broken stones shut the steps.'],
+['Why does the till worry Megan?','She might give the wrong change.','She has no job offer.','The market hired her even after she mentioned maths.'],
+['How did Arthur feel about becoming a keeper?','He grew to like a job he had never planned on.','He had dreamed of it since childhood.','He wanted to sail until the tower won him over.'],
+['What does Tom’s joke about a workout challenge?','Whether the alternative parking is practical','Whether there is a view from the hill','The walk would involve carrying forty kilos of fish.'],
+['What does “minimalist” imply here?','A pointed objection to the portion size','Praise for the restraint of the décor','Three chips for the price make the understatement pointed.'],
+['What tension does the caller identify?','Outside salaries support cafés but can price residents out.','Remote workers have stopped visiting local cafés.','Local spending and the affordability of housing pull in opposite directions.']
+];
+const ROAD_RADIO_ES=[
+['¿Dónde está el paraguas azul?','En el estudio','En la plaza','Doña Olvido busca su paraguas y está en el estudio.'],
+['¿Por qué necesita Javi otro paraguas?','El suyo está en el mar.','El suyo está en casa.','El domingo llueve y Javi ya no tiene su paraguas.'],
+['¿Qué le gusta a Iker del sábado?','El bocadillo después de entrenar','Levantarse temprano','Le encanta el bocadillo de tortilla de Nacho.'],
+['¿Por qué puede pedir Leyla el pixín?','No es picante.','El lunes está abierto el bar.','No le gusta el picante y el pescado no pica.'],
+['¿Por qué hay que cambiar de ruta el lunes?','Van a arreglar el muro.','Los niños van a pintar la calle.','Los niños pintaron los faroles. La calle se cierra por obras.'],
+['¿Qué le aconsejan a Nerea?','Hablar con el vecino sin discutir','Tocar la gaita con el vecino','Le proponen una conversación tranquila.'],
+['¿Por qué es arriesgado esperar en la subasta?','Otra persona puede comprar antes.','El precio va subiendo.','El precio baja, pero el primero que grita «¡mío!» se lo lleva.'],
+['¿Qué objeción plantea Tino?','La dificultad de transportar la carga a pie','La falta de árboles en el puerto','El trayecto se complica con cuarenta kilos de pescado.'],
+['¿Qué sugiere «si te gusta ese tipo de cosas»?','El crítico toma distancia de su aparente elogio.','El crítico garantiza que gustará a todo el mundo.','La condición matiza el elogio y deja entrever cierta reserva.'],
+['¿Por qué introduce el locutor el tema de los sueldos de Madrid?','Para señalar la presión sobre la vivienda local','Para proponer que todo el pueblo trabaje en Madrid','Contrasta el poder adquisitivo de quienes llegan con el de los jóvenes del pueblo.']
+];
+function roadRadio(id){
+  const m=/^radio-(?:en|es)-(A1|A2|B1|B2|C1)-([12])$/.exec(id);
+  if(!m)return;
+  const row=roadText(ROAD_RADIO_EN,ROAD_RADIO_ES)[2*['A1','A2','B1','B2','C1'].indexOf(m[1])+Number(m[2])-1];
+  return {icon:'♫',title:gameDisplayName('radio'),ask:row[0],right:row[1],wrong:[row[2]],why:row[3],help:row[3]};
+}
+const ROAD_CASE={
+ 'a1-where-is-captain':['What puts a cat on the stairs?','¿Qué indica que un gato pasó por la escalera?'],
+ 'a1-wrong-coat':['What was on Ollie’s chair?','¿Qué había en la silla de Iker?'],
+ 'a2-postcard-1970':['Which clue asks someone to remember the winner?','¿Qué pista pide que se recuerde al ganador?'],
+ 'a2-regatta-cup':['Which clue connects the back door to the beach?','¿Qué pista relaciona la puerta trasera con la playa?'],
+ 'b1-lamp-pier':['Which clue puts the damage near the water?','¿Qué pista sitúa los daños junto al agua?'],
+ 'b1-missing-oar':['Which record confirms a boat was moved at 23:40?','¿Qué documento confirma el traslado de un barco a las 23:40?'],
+ 'b2-boats-at-dawn':['What shows the colour of the smallest sail last Tuesday?','¿Qué prueba permite comprobar el color de la vela más pequeña el martes pasado?'],
+ 'b2-fake-review':['What would you check to challenge a claim about eating fish there?','¿Qué consultarías para cuestionar que alguien comiera pescado allí?'],
+ 'c1-missing-logbook':['Which document records a withdrawal but omits a return time?','¿Qué documento registra una salida sin anotar la hora de devolución?'],
+ 'c1-sea-swallow':['Which source would establish whether the water level allowed a departure?','¿Qué fuente permitiría determinar si el nivel del agua hacía posible la salida?']
+};
+function roadCase(id,evidence){
+  const pair=ROAD_CASE[id],lang=orderLang();
+  if(!pair||!evidence?.length)return;
+  const first=evidence[0],why=first.fact[lang],right=first.name[lang];
+  const wrong=shuffle(evidence.slice(1).map(x=>x.name[lang]).filter(x=>x&&x!==right)).slice(0,2);
+  if(!right||!wrong.length||!why)return;
+  return {icon:'⌕',title:gameDisplayName('mystery'),ask:roadText(...pair),right,wrong,why,help:why};
+}
+const ROAD_HOME={
+ movein:['You need a plate. Open the kitchen box.','Necesitas un plato. Abre la caja de la cocina.','Kitchen','Cocina','Bedroom','Dormitorio','🍽'],
+ cake:['Mix the ingredients before you bake. What do you need first?','Mezcla los ingredientes antes de hornear. ¿Qué necesitas primero?','A bowl','Un bol','An oven','Un horno','🥣'],
+ laundry:['Keep the white clothes separate. Where does a white sock go?','Separa la ropa blanca. ¿Dónde va un calcetín blanco?','With the white shirts','Con las camisas blancas','With the red shirts','Con las camisas rojas','🧦'],
+ bouquet:['Cut the stems before wrapping the flowers. Choose a tool.','Corta los tallos antes de envolver las flores. Elige una herramienta.','Scissors','Tijeras','Ribbon','Cinta','✂'],
+ party:['It will be dark soon. Hang something that gives light.','Pronto será de noche. Cuelga algo que dé luz.','Lanterns','Faroles','Flags','Banderas','🏮']
+};
+function roadHome(id){
+  const x=ROAD_HOME[id];if(!x)return;
+  const i=orderLang()==='es'?1:0;
+  return {title:gameDisplayName('chores'),icon:'⌂',ask:x[i],right:x[2+i],wrong:[x[4+i]],help:x[6]+' '+x[2+i],clue:x[6]+' '+x[2+i]};
+}
+function roadScene(kind,ref,free){
+  if(free||!roadVisitOnly(ref,kind)||kind==='chores'&&roadVisit(kind,ref)!==2)return null;
+  return (id,data)=>{
+    try{
+      const q=kind==='radio'?roadRadio(id):kind==='mystery'?roadCase(id,data):roadHome(id);
+      return q?roadPrompt(q):null;
+    }catch(e){return null;}
+  };
+}
+
+// Companion editions use the existing photographs, spoken lines and decision tree.
+// Each adds a short dialogue and an inference before the postcard. No new audio is assumed.
+const ROAD_ALBUM_ES={
+ A2:[
+ ['—¿Has hecho tú la foto?\n—No. La cámara estaba en el suelo y yo tenía las manos en la maleta.','¿Qué pasó sin ayuda?','La cámara hizo una foto.','El señor abrió la maleta.','Nadie tocó la cámara.'],
+ ['—¿Es la cocina de Carmen?\n—Sí, pero mira el calendario. ¡Es de 1970!','¿Qué cambia en la foto?','El año.','La casa está en otro pueblo.','Es la misma cocina en otro momento.'],
+ ['—Mi gata tiene una pata blanca.\n—¿Como la de la foto antigua?','¿Qué puedes comparar para buscar a Canela?','Las patas de las dos gatas.','La hora del autobús.','Carmen habla de una pata blanca.'],
+ ['—¿Mario se despidió de ti?\n—No. Esperé una carta durante muchos años.','¿Por qué está enfadada Carmen?','Mario se fue sin decir adiós.','Mario llegó demasiado pronto.','No recibió ninguna carta.'],
+ ['—¿De quién era el número siete en 1970?\n—Era la casa de Carmen. Ahora vivo yo allí.','¿Dónde vas a buscar la carta?','En mi casa.','En el hospital.','Es la misma dirección.'],
+ ['—¿Son mis notas?\n—Sí. Las guardé en esta lata.','¿Por qué están amarillas?','Carmen las guardó hace muchos años.','Las acaba de escribir.','Para Carmen ha pasado mucho tiempo.']
+ ],
+ B1:[
+ ['—La foto lleva la fecha de 1970.\n—Pero hace un momento el carrete ni siquiera se movía.','¿Qué deberías averiguar primero?','Si la fecha corresponde a la escena o al momento de la impresión.','Si la maleta pesa demasiado para subir las escaleras.','La imagen es antigua, aunque la copia acaba de salir.'],
+ ['—Han dejado el café sin terminar.\n—Desde que entré, esos dos no han apartado la vista de la cámara.','¿Qué detalle apoya la idea de que te vigilan?','Siguen mirando el mismo objeto.','Han pedido algo de beber.','Lo importante es qué atrae su atención.'],
+ ['—La gata del cartel también tiene una pata blanca.\n—Carmen dice que todas sus gatas la tenían.','¿Basta ese detalle para identificar a Canela?','No, varias gatas lo comparten.','Sí, solo Canela tiene esa marca.','Una pista puede servir sin ser suficiente.'],
+ ['—Durante años pensé que Mario se había olvidado de mí.\n—¿Y si intentó escribirte?','¿Qué queda por saber?','Si alguien llegó a enviar una carta.','Si Carmen esperaba noticias.','Carmen ya ha contado que esperó.'],
+ ['—Mario reconoce mi maleta aunque acabamos de conocernos.\n—Dice que la vio en una foto hace 56 años.','¿Cómo pudo reconocerla?','La cámara ya le había mostrado mi llegada.','Me acompañó a comprarla ayer.','La imagen llegó antes que la persona.'],
+ ['—Yo escribí la nota esta semana.\n—Para mí lleva media vida en la lata.','¿Cómo pueden tener razón los dos?','Cada uno recibió la nota en un año distinto.','Uno de los dos se inventó la lata.','Las fotos unen dos épocas.']
+ ],
+ B2:[
+ ['—Dices que la cámara se disparó sola.\n—Eso parece, aunque no descarto que tuviera temporizador.','¿Qué observación permitiría distinguir las dos hipótesis?','Comprobar si vuelve a dispararse con el temporizador desactivado.','Confirmar de qué color era la puerta.','Una buena prueba descarta una explicación alternativa.'],
+ ['—La cocina apenas ha cambiado.\n—De no ser por el calendario, habría jurado que era una foto de hoy.','¿Qué habría provocado la confusión?','El parecido entre ambas escenas.','La ausencia de una cocina en la foto.','La fecha rompe la impresión de continuidad.'],
+ ['—El cartel coincidió con la desaparición de Canela.\n—Coincidir no significa que la haya causado.','¿Qué afirmación se puede defender?','Los dos sucesos parecen relacionados, pero falta una prueba.','El cartel hizo que la gata se escapara.','La coincidencia temporal no demuestra una causa.'],
+ ['—No me llegó ni una carta.\n—Eso no quiere decir que él no escribiera.','¿Qué diferencia señala la segunda voz?','Enviar una carta y recibirla son hechos distintos.','Carmen afirma haber leído una carta.','Se cuestiona la conclusión, no el recuerdo.'],
+ ['—Si el siete era la casa de Carmen, la carta podría seguir allí.\n—Y ese crujido viene de debajo de mis pies.','¿Qué harías para comprobar la hipótesis?','Examinar las tablas junto a la puerta.','Buscar una cama libre en el hospital.','La dirección y el ruido apuntan al mismo lugar.'],
+ ['—Si Cobb ha escapado, ¿podemos dar el asunto por cerrado?\n—Al menos la carta ha llegado a su destino.','¿Qué contraste plantea el final?','Se resuelve el malentendido sin eliminar todo el peligro.','La huida de Cobb impide entregar la carta.','La trama personal y la persecución tienen desenlaces distintos.']
+ ],
+ C1:[
+ ['—En el informe pone «la cámara decidió disparar».\n—¿Desde cuándo atribuimos intenciones a un mecanismo?','¿Qué redacción evita dar por supuesta una voluntad?','Se produjo un disparo sin que se observara intervención alguna.','La cámara aprovechó el descuido para actuar.','Describir un hecho exige distinguirlo de la intención que se le atribuye.'],
+ ['—Las gorras bastarían para reconocerlos.\n—O para confundirlos con cualquiera que llevara una igual.','¿Qué reforzaría la identificación sin depender de la ropa?','Que una segunda persona reconociera sus rasgos por separado.','Que se vendieran gorras parecidas en el pueblo.','Una fuente independiente reduce el riesgo de confusión.'],
+ ['—La pata blanca parece una firma.\n—Una firma que, por lo visto, se repite de generación en generación.','¿Qué matiz introduce la réplica?','Cuestiona el valor distintivo de la marca sin negar que exista.','Desmiente que se haya observado la marca.','Se pone en duda su singularidad.'],
+ ['—Cincuenta y seis años de silencio equivalen a una respuesta.\n—Siempre que el silencio haya sido deliberado.','¿De qué supuesto depende el reproche?','De que Mario hubiera podido comunicarse y hubiera optado por no hacerlo.','De que el autobús saliera con retraso.','El reproche convierte una ausencia en una decisión.'],
+ ['—La fecha de la copia coincide con mi llegada.\n—Lo desconcertante es quién tuvo acceso a la imagen y cuándo.','¿Dónde reside la paradoja?','En que el destinatario conociera la escena antes de que ocurriera para quien la protagoniza.','En que una misma calle conserve su numeración.','El orden de los hechos cambia según la perspectiva temporal.'],
+ ['—La lata no demuestra que Carmen lo supiera todo.\n—Desde luego, pero obliga a releer su silencio.','¿Qué interpretación admite la prueba material?','Carmen conservó las notas, aunque sus motivos siguen abiertos a interpretación.','La lata revela exactamente por qué calló durante décadas.','El objeto acredita una conducta, no una motivación concreta.']
+ ]
+};
+const ROAD_ALBUM_EN={C1:[
+ ['“You wrote that the camera chose its moment.”\n“I saw it fire. The rest is my interpretation.”','Which account confines itself to what was observed?','The shutter released without any visible intervention.','The camera waited until the stranger was helpless.','Waiting for a particular moment would require intent.'],
+ ['“I can date the picture to July 1970.”\n“You can date the calendar. That’s a narrower claim.”','What assumption is being challenged?','That the calendar was current when the scene was photographed.','That the photograph depicts a kitchen.','An object can outlast the period printed on it.'],
+ ['“A white paw would settle it.”\n“Only if Jean had ever owned a cat without one.”','What makes the clue inconclusive?','The feature is shared by all the plausible candidates.','The witness denies seeing a white paw.','A recurring trait cannot identify one cat on its own.'],
+ ['“Fifty-six years without a letter. What more is there to say?”\n“Quite a lot, if the post never reached you.”','Which distinction undercuts the accusation?','The difference between silence and a failed attempt to communicate.','The difference between a late bus and a cancelled one.','The absence of a reply does not establish the absence of an attempt.'],
+ ['“The suitcase is mine. The photograph predates me.”\n“Then perhaps we should stop treating those dates as a single timeline.”','Which interpretation preserves both observations?','The image reached Robert before the event occurred in the traveller’s present.','The traveller must have owned the suitcase in 1970.','The photograph crosses the gap between the two summers.'],
+ ['“The biscuit tin settles it.”\n“It settles what she kept, perhaps. Her reasons are another matter.”','Which claim would overstate the evidence?','Jean concealed the notes with the intention of misleading everyone.','Jean preserved the notes for years.','The tin establishes possession. A motive requires further evidence.']
+]};
+function roadAlbumRows(level){return roadText(ROAD_ALBUM_EN,ROAD_ALBUM_ES)[level];}
+function roadAlbumFor(ref){
+  const r=pathRefParts(ref);
+  if(!r)return 'A1';
+  if(!roadAlbumRows(r.level))return YC_LEVELS.includes(r.level)?r.level:'A1';
+  // A level already begun on a borrowed save keeps its sequence, including a paused card.
+  const old=state.progress?.ycFree?.A1?.cards||{};
+  return Object.keys(old).some(k=>k.startsWith('path-lane-'+r.level+'-'))?'A1':r.level;
+}
+function roadAlbum(level){
+  const base=window.YC_CONTENT;
+  if(!base)return null;
+  const all=window.YC_ALBUMS||(window.YC_ALBUMS={});
+  if(!all[level]) all[level]={...base,level,chapters:base.chapters.map(ch=>({...ch}))};
+  return all[level];
+}
+function roadChapter(ref,n){
+  const level=pathRefParts(ref)?.level;
+  const row=roadAlbumRows(level)?.[n-1];
+  if(!row)return;
+  const revisited=ycAlbumLevelOf(ref)==='A1'||ycCardOf(ref)?.replay;
+  const label=revisited?L('Revisit','Tekrar','مرور','Repaso'):L('Chapter','Bölüm','فصل','Capítulo');
+  return {icon:'✉',title:gameDisplayName('path')+' · '+level+' · '+label+' '+n,
+    scene:row[0],ask:row[1],right:row[2],wrong:[row[3]],why:row[4],help:row[4]};
+}
+
 function gameDisplayName(kind){
   if(kind === 'path') return L('The Red Suitcase','Kırmızı Bavul','چمدان قرمز','La maleta roja');   // was Your Call (Farin 2026-11-15, qnHV76GG); code ids stay 'path' / YC_*
   if(kind === 'build') return L('Build It','Cümle Kur','جمله بساز','Constrúyelo');
@@ -19231,7 +19707,7 @@ function maybeCelebrate(){
   // in a world the end beat (2.4 s) and Order Up!'s closing line play first, then the overlay (worlds SPEC 4.9)
   // Passport Desk: the ferry leaves over the booth with the end card on its counter, the passport is stamped at 2.4 s, then a moment to see it
   const wait = (typeof worldKind === 'function' && worldKind() && THEATRE_QUICK_VIEWS.includes(v)) ? (v === 'game-order' ? 4600 : (v === 'game-desk' ? 4000 : 2700)) : 900;
-  setTimeout(()=>{ if(state.view===v) showCelebration(v === 'game-path' || v === 'game-yc' ? 'path' : kind, detail, low, extra); }, wait);
+  setTimeout(()=>{ if(state.view===v) roadCelebrate(v,vp,kind,()=>showCelebration(v === 'game-path' || v === 'game-yc' ? 'path' : kind, detail, low, extra)); }, wait);
 }
 
 /* ============================= RENDER: SHELL ============================= */
@@ -26240,15 +26716,15 @@ function renderGameBuild(){
     <div class="game-status">
       <span class="game-status-text">${gameProgressHtml(a - 1, b, L(`Sentence ${a} of ${b}`, `Cümle ${a}/${b}`, `جمله ${a} از ${b}`, `Oración ${a} de ${b}`))}</span>
     </div>
-    <p class="game-hint">${gameFallbackNote(vp)}${L('Tap the words in the right order.','Kelimelere doğru sırayla dokun.','کلمه‌ها را به ترتیب درست بزن.','Toca las palabras en el orden correcto.')}</p>
+    <p class="game-hint">${gameFallbackNote(vp)}${roadBuildCue(it)||L('Tap the words in the right order.','Kelimelere doğru sırayla dokun.','کلمه‌ها را به ترتیب درست بزن.','Toca las palabras en el orden correcto.')}</p>
     ${(()=>{ const bp = buildBlueprint(it); return `<div class="game-card tight${bp ? ' build-has-bp' : ''}" dir="ltr">${bp ? `<button type="button" class="build-bp-tab${it.bp ? ' open' : ''}" data-action="build-blueprint" data-quiet="1" aria-expanded="${it.bp ? 'true' : 'false'}">${L('Blueprint','Kroki','نقشه','Plano')}</button>` : ''}`; })()}
       ${it.solved
         ? `<div class="build-solved" id="build-solved" data-action="build-next">${esc(it.sentence)}${worldKind() === 'build' ? `<button type="button" class="gw-hear" data-action="speak-sentence" data-text="${esc(it.sentence)}" aria-label="${esc(L('Hear this line','Bu satırı dinle','این جمله رو گوش کن','Escucha esta frase'))}">${ICONS.soundOn}</button>` : ''}</div>`
-        : `<div class="build-line">${it.slots.map((s,i)=>buildSlotHtml(it, s, i)).join('')}</div>`}
+        : it.mode==='fix' ? roadBuildFix(it) : `<div class="build-line">${it.slots.map((s,i)=>buildSlotHtml(it, s, i)).join('')}</div>`}
       ${it.bp && buildBlueprint(it) ? `<p class="build-bp-note" dir="auto">${esc(buildBlueprint(it))}</p>` : ''}
     </div>
-    ${it.solved ? '' : `<div class="build-tray${round.binOpen ? ' bin-open' : ''}" dir="ltr">${it.tiles.map((t,i)=>`<button class="build-tile${t.used ? ' used' : ''}${t.tossed ? ' tossed' : ''}${i === it.hintTile ? ' pulse' : ''}" data-action="build-tile" data-i="${i}" ${t.used ? 'disabled' : ''}>${esc(t.t)}</button>`).join('')}</div>`}
-    <div class="build-tools">${it.solved ? '' : `<button type="button" class="build-bin${round.binOpen ? ' open' : ''}" data-action="build-bin" aria-pressed="${round.binOpen ? 'true' : 'false'}"><span class="build-bin-box" aria-hidden="true"></span>${round.binOpen ? L('Now tap the block to throw away','Şimdi atılacak bloğa dokun','حالا روی بلوکی که باید دور بریزی بزن','Ahora toca el bloque que sobra') : L('Scrap bin','Hurda kutusu','سطل خرده‌ها','Cajón de restos')}</button>`}
+    ${it.solved || it.mode==='fix' ? '' : `<div class="build-tray${round.binOpen ? ' bin-open' : ''}" dir="ltr">${it.tiles.map((t,i)=>`<button class="build-tile${t.used ? ' used' : ''}${t.tossed ? ' tossed' : ''}${i === it.hintTile ? ' pulse' : ''}" data-action="build-tile" data-i="${i}" ${t.used ? 'disabled' : ''}>${esc(t.t)}</button>`).join('')}</div>`}
+    <div class="build-tools">${it.solved || it.mode==='fix' ? '' : `<button type="button" class="build-bin${round.binOpen ? ' open' : ''}" data-action="build-bin" aria-pressed="${round.binOpen ? 'true' : 'false'}"><span class="build-bin-box" aria-hidden="true"></span>${round.binOpen ? L('Now tap the block to throw away','Şimdi atılacak bloğa dokun','حالا روی بلوکی که باید دور بریزی بزن','Ahora toca el bloque que sobra') : L('Scrap bin','Hurda kutusu','سطل خرده‌ها','Cajón de restos')}</button>`}
     <button class="game-chip build-ear${it.showRule && !it.solved ? ' pulse' : ''}" data-action="build-hear">${ICONS.soundOn} ${L('Hear it','Dinle','بشنو','Escúchalo')}</button></div>
     ${it.showRule && item ? `<div class="game-why">${farinImg('mood-thinking')}<div>${esc(grammarRuleLine(item))}${it.hintWord ? ` · ${esc(L('Next: ','Sıradaki: ','بعدی: ','Sigue: '))}'${esc(it.hintWord)}'` : ''}</div></div>` : ''}
     ${it.solved ? `<button class="btn btn-primary game-cta" data-action="build-next">${round.index + 1 < b ? L('Next sentence','Sonraki cümle','جمله بعدی','Siguiente oración') : L('See results','Sonuçları gör','دیدن نتایج','Ver resultados')}</button>` : ''}
@@ -27315,6 +27791,7 @@ function buildOrderRound(refId){
   if(level !== 'A1' && customers.length === ORDER_CUSTOMERS){
     const of = rnd() < .5 ? 0 : 1, first = customers[of], reg = JSON.parse(JSON.stringify(first));
     Object.assign(reg, {usual:true, of, orig:first.text, text:orderUsualLine(), serves:0, misses:0, ticket:false, full:false, fb:null, perfect:false, done:false});
+    if(roadVisitOnly(refId,'order')) roadRegular(reg);
     customers[ORDER_CUSTOMERS - 1] = reg;
   }
   orderPickChats(customers, level, rnd);   // after everything above, so a seeded round keeps its customers and shelves
@@ -27334,10 +27811,11 @@ const ORDER_CHATS = /*CHATS*/{"A1":[{"id":"A1-1","say":{"en":"I’ve got a new d
 const ORDER_CHAT_N = 2;
 function orderPickChats(customers, level, rnd){
   const pool = crossShuffle((ORDER_CHATS[level] || []).map(c=>c.id), rnd);
-  const slots = crossShuffle(customers.map((c, i)=>i).filter(i=>i > 0 && !customers[i].usual), rnd).slice(0, ORDER_CHAT_N);
+  const slots = crossShuffle(customers.map((c, i)=>i).filter(i=>i > 0 && !customers[i].usual), rnd).slice(0, ORDER_CHAT_N - (customers.some(c=>c.change) ? 1 : 0));
   slots.forEach((i, k)=>{ if(pool[k]) customers[i].chat = {id:pool[k], ord:crossShuffle([0, 1, 2], rnd), tried:[], ok:false, oops:false, done:false}; });
 }
 function orderChatData(cust){
+  if(cust && cust.change) return cust.change;
   const id = cust && cust.chat && cust.chat.id, lv = id ? String(id).split('-')[0] : '';
   return (id && ORDER_CHATS[lv] && ORDER_CHATS[lv].find(c=>c.id === id)) || null;
 }
@@ -27704,7 +28182,7 @@ function orderServe(){
   cust.serves++;
   if(res.ok){
     cust.done = true; cust.fb = null;
-    cust.perfect = cust.serves === 1 && !cust.ticket;   // first serve, no ticket (an automatic no-voice ticket doesn't count)
+    cust.perfect = cust.serves === 1 && !cust.ticket && !(cust.change && cust.chat?.tried?.length);   // first serve, no ticket (an automatic no-voice ticket doesn't count)
     if(cust.perfect){ round.right++; round.combo++; } else round.combo = 0;
     orderBusy = true;
     fxOrderRight(round, cust);
@@ -28396,7 +28874,7 @@ function deskCardHtml(round, t){
     <div class="desk-band">${esc(L('ARRIVAL CARD','GİRİŞ KARTI','کارت ورود','TARJETA DE LLEGADA'))}</div>
     <div class="desk-rows">${rows}</div>
     ${today}
-    ${t.done ? `<div class="desk-stamped${t.gold ? ' gold' : ''}" id="desk-stamped">${esc(L('APPROVED','ONAYLANDI','تأیید شد','APROBADO'))}</div>` : ''}
+    ${t.done ? `<div class="desk-stamped${t.gold ? ' gold' : ''}" id="desk-stamped" style="${t.replays && t.mode==='mistake' && !t.said ? 'color:#18715d;border-color:#18715d' : ''}">${esc(roadDesk(t))}</div>` : ''}
   </div>`;
 }
 function deskChipLabel(round, f, v){
@@ -31002,7 +31480,7 @@ function pathSayBtn(text){ return text ? `<button class="tts-btn sp-say" data-ac
    The comic-album Your Call. Engine lazy-loaded from games/your-call/ (your-call.js + .css byte-identical EN/ES;
    content-<side>.js generated from the farin-lxd scripts). A card plays v2 only when YourCall.ready() says every
    panel of its chapters has final art; otherwise the v1 round below runs unchanged. */
-const YC_VER = '23';   // 23: Cudillero 3.1 fixed (c3_1-hf2.webp, 2026-11-26). 22: the comic's own names (Nacho -> Sergio, Aitana -> Elena, Crane -> Cobb, Ramón -> Mario, with their voices), Cudillero Then & Now pairs and the 2.6 calendar (2026-11-26). 21: the full-page intro: COVER_FULL (an unlettered 9:16 cover) as poster.full (2026-11-26). 20: Higgsfield painterly art for A1 ch1-6 (c<n>_<id>-hf.webp), ch2 as comic pages, cover-hf (2026-11-26). 3: GDD 12 sound (sets, 1970 radio, piano, ducking; 7VO9j7xZ). 4: Cudillero art ch1-6 + engine trail parts / per-choice art 5: chapter flow (UI0ejg05) 6: Cudillero cover from the redo render 7: engine 0.2.1, postcard art for ch3 / ch6 (was a DEV placeholder) 8: engine 0.3.0 (phones: scrolling / fit, one chapter per card + automatic return, clearer Then & Now) 9: engine 0.3.1 (postcard photo without the print frame, the word under the photo, one ring per Then & Now object) 10: engine 0.4.0 (content-driven for album A2: thenYear, tone 1890, credits sign, last-photo effect, named beds, Previously per chapter) 11: album A2 wired (content-en-A2.js + art/istanbul) 12: The Red Suitcase covers (cover-3 / thumb-3, Farin 2026-11-15 qnHV76GG) 13: engine 0.5.0 (Radio Watch, wrong-note tiles, translation on tap, 1918 silver tone, Rewind) 14: engine 0.5.1 (lines tap to hear; Read game lines aloud setting; album moods; last photo whole) 15: engine 0.5.2 (Games 2.0 Phase 1: film frames, 25 / 75 s hints, will-remember line, panel lighting, storm flash, darkroom glow, speaker buttons) 16: engine 0.5.3 (art fit: page rows take their content height, Then & Now whole with a clue ring instead of the zoom) 17: engine 0.5.4 (the Rewind stage shows its whole picture) 18: engine 0.7.0 comic pages (Farin 2026-11-21). 19: engine 0.7.0 comic pages (Farin 2026-11-21).
+const YC_VER = '34';   // Chapter reads and decisions
 // 2026-11-13: the levels with an album of their own. English: A1 (Whitby) + A2 "The Bazaar Key" (Istanbul); Spanish: A1 (Cudillero)
 // YC_A2_LIVE: A2 opens on its cards together with its natural voices (Bella + George clips for all its lines, Farin 2026-11-07);
 // until then an A2 card borrows the A1 album as before. The QA checks serve a copy with it on.
@@ -31031,11 +31509,12 @@ function ycLoad(){
    window.YC_ALBUMS. The A1 album at A1 keeps its arc in progress.path; every other album and every borrowed card keep theirs on the
    shared comic save, progress.ycFree[album level], so the learner's A1 progress stays as it is. */
 let ycAlbumLoading = {};
-function ycAlbumLevelOf(refId){ const r = pathRefParts(refId); return r && YC_LEVELS.includes(r.level) ? r.level : 'A1'; }
+function ycAlbumLevelOf(refId){return roadAlbumFor(refId);}
 function ycAlbum(level){ return !level || level === 'A1' ? (window.YC_CONTENT || null) : ((window.YC_ALBUMS || {})[level] || null); }
 // the album file sets window.YC_CONTENT like the A1 file: it is kept in YC_ALBUMS and the A1 album put back at once
 function ycLoadAlbum(level){
   return ycLoad().then(()=>{
+    if(roadAlbumRows(level)) return roadAlbum(level);
     if(!level || level === 'A1' || !YC_ALBUM_FILES[level]) return window.YC_CONTENT;
     if(ycAlbum(level)) return ycAlbum(level);
     if(!ycAlbumLoading[level]) ycAlbumLoading[level] = new Promise((ok, no)=>{
@@ -31385,6 +31864,7 @@ function ycMount(){
       stopSpeech:stopAllSpeech, muted:()=>sfxMuted, readAloud:ycReadAloud, reduced:reducedMotion, path:shelf ? ycShelfView : (borrow ? ()=>ycShelfView(alb) : ycPathView),
       saveRun:shelf ? null : (borrow ? r=>{ ycFreeRec(alb).run = r; save(); } : r=>{ pathState().ycRun = r; save(); }),
       commit:shelf ? null : (borrow ? res=>ycBorrowCommit(vp.refId, res) : (bc && bc.replay ? res=>{ ycCardNote(vp.refId, res.ch); save(); } : res=>{ ycCommit(res); ycCardNote(vp.refId, res.ch); save(); }))},
+    roadRead:!vp.free && !replay && !resume && roadVisitOnly(vp.refId,'path') ? n=>roadPrompt(roadChapter(vp.refId,n)) : null,
     onChapterDone:shelf ? ycShelfSave : null,
     onPause:()=>{ ycGame = null; backToRoadmap(); },
     onCardDone:(res)=>{
@@ -37728,7 +38208,7 @@ function theatreExit(){
    their nodes, Cozy Chores and Case Closed play the old way. Set GAMES_V2_LIVE.radio / .mystery / .chores to true (both apps) to put that game live; bump GAMES_VER
    whenever a games/ engine changes. (var, not const: SHELF_GAMES reads the flag earlier in the file.) */
 // (GAMES_V2_LIVE, the per-game switch, is declared above SHELF_GAMES)
-var GAMES_VER = '27';   // 27: Open House Spanish grammar (2026-12-03): «la tarta» lines take the feminine colour (morada / amarilla) in party A1–B2 and cake B2–C1; 26: Open House 0.7.2 (2026-12-03): the lemonade stir shows a filling ring and a Skip after 8 s; 25: Harbour Files 0.3.3, nothing runs on after the game is closed (2026-12-03); 24: Harbour Files stops cleanly when it is closed during the case-card stamp (2026-12-03); 23: Open House 0.7.1 (2026-12-03): the free-line mic falls back to the cloud ear when Google's speech check can't connect, stirring goes on after Captain's moment without lifting the finger, the lemonade pot redrawn without the giant wave; 22: smoother start (2026-12-02): Harbour Files 0.3.1 (pictures in play order, Take the case after the first line, the Case board answers a tap, the tell) and Mini Radio 0.6.1 (the room decoded before it is drawn, an honest live catch); was 21:   // 21: Open House 0.7.0 (every object back in its place on the 3D art at all bands, what can be touched glows from the start, a tap on an empty spot shows where to go, hints at 6 / 18 / 35 s, taps queue, the next triangle under the bubble, ask cards fit a phone, Captain + bed cut-outs cleaned ?v=oh7) (2026-12-02); 20: the games' town is FEtown (Harbour Files content + engine fallback, 2026-11-27); 19: Open House in 3D (the redrawn rooms + 193 cut-outs under the same names, manifest ?v=hf2, 51 layers re-boxed, the cake on the new turntable, the machine door under Ollie) (2026-11-26); 18: Harbour Files redrawn in 3D (manifest -> *-hf.webp, two find boxes moved, 2026-11-26); 17: Open House full page (the scene as wide as the column, up under the polaroid strip, no panel outline; the dock takes the rest) (2026-11-26); 16: 3D portraits in Open House and Harbour Files (manifest ?v=hf1), the Red Suitcase painterly panels (2026-11-26); 15: Captain in 3D, pinned to his box's floor in Open House (chores.css, 2026-11-26); 14: Open House 0.6.2 (the free line's microphone: no lost taps, tap to stop, says why, 2026-11-26); 13: the 3D Open House and Harbour Files posters (games/posters/chores.webp, mystery.webp, Higgsfield 2026-11-26); 12: Open House 0.6.1 (the ask chips' pictures contained, 2026-11-19); 11: Games 2.0 phase 1 for Harbour Files / Open House / Mini Radio (2026-11-16)
+var GAMES_VER = '34';   // Roadmap comprehension turns
 var g2Flag = null, g2Game = null, g2KeepNow = null, g2Pending = null;
 var G2_KINDS = ['chores', 'mystery', 'radio'];
 var G2_COZY = {A1:'movein', A2:'cake', B1:'bouquet', B2:'laundry', C1:'party'};   // the anchor project per level (Cozy GDD 0)
@@ -37962,15 +38442,18 @@ function g2Start(ds){
     if(kind === 'chores'){
       // Project and case engines report completion only. Keep progress without inferring a flawless round.
       const host = g2Host('chores');
+      host.roadAsk=roadScene(kind,ds.refId,free);
       return box=>CozyChores.start({root:box, data:r.data, lang, ui, band:level, name, host, resume:!!CozyChores.savedRound(host, r.project), moreLater:tbcLater,
         onDone:()=>done({perfect:false, keep:g2KeepNow}), onLeave:theatreExit});
     }
     if(kind === 'mystery'){
       const host = g2Host('mystery'), data = r.data;
+      host.roadAsk=roadScene(kind,ds.refId,free);
       return box=>CaseClosed.start({root:box, data, lang, ui, name, host, resume:!!CaseClosed.savedRound(host, data.stage.id), moreLater:tbcLater,
         onDone:()=>done({perfect:false, keep:g2KeepNow}), onLeave:theatreExit});
     }
     const ep = r.ep, host = g2Host('radio', !!(ep && ep.kind === 'story'));
+    if(ep.kind==='authored' && roadRadio(ep.id)) host.roadAsk=roadScene(kind,ds.refId,free);
     return box=>MiniRadio.start({root:box, episode:ep, art:r.art, lang, ui, host, replay:free, moreLater:tbcLater,
       onDone:st=>{ const k = g2KeepNow; done({perfect:!!(st && st.perfect), keep:k ? {text:k.word, say:k.word, note:[k.meaning, k.title].filter(Boolean).join(' · ')} : null}); },
       onLeave:theatreExit});
@@ -39109,6 +39592,8 @@ const HANDLERS = {
         }
       } else {
         round.combo = 0;
+        const misses=round.wrongPairs||(round.wrongPairs={});
+        for(const i of [a,b]){ const k=round.tiles[i].key; misses[k]=(misses[k]||0)+1; }
         fx.mismatch = [a,b];
       }
     }
@@ -39412,7 +39897,7 @@ const HANDLERS = {
     if(el.dataset.free){ params.free = true; if(el.dataset.shelf) params.shelf = true; }
     if(kind === 'build'){
       const buildRound = buildBuildRound(state.profile);
-      if(buildRound){ go('game-build', Object.assign({round: buildRound}, params)); return; }
+      if(buildRound){ if(!params.free) roadBuild(buildRound,params.refId); go('game-build', Object.assign({round: buildRound}, params)); return; }
       // Too few finished grammar items for Build It: Order Up! from B1 (rotation.md Q2 A: it replaces the
       // timed Trap Dash fallback), else Word Rush.
       const lvl = state.profile.level;
@@ -39782,6 +40267,7 @@ const HANDLERS = {
     if(it.slots.every((sl,k)=>sl.fixed || sl.ok || it.placed[k] != null)) buildCheck(vp);
     save(); render();
   },
+  'road-swap'(el){ roadSwap(Number(el.dataset.i)); },
   'build-bin'(){
     const vp = state.viewParams, round = vp && vp.round; if(!round || round.finished) return;
     const it = round.items[round.index]; if(!it || it.solved) return;

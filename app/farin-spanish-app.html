@@ -15249,6 +15249,16 @@ const RADIO_LIBRARY = FE_RADIO_EPISODES.flatMap(ep => [0, ...(ep.replay || []).m
   title:{en:ep.title[0], tr:ep.title[1], fa:ep.title[2], es:ep.title[3]},
   vocab:ep.words.map(([word, en, tr, fa, es, clue, answer])=>({word, en, tr, fa, es, clue, answer:answer || word}))
 })));
+// Keep previous IDs for both existing assigned cards and optional Watch history.
+const RADIO_ROADMAP_APPROVED = new Set(["biblioteca", "abejas", "cancion-pegadiza", "olor-lluvia", "flamencos-rosas", "marineros-sin-gps"]);
+const RADIO_PRIMARY = RADIO_LIBRARY.filter(m => !m.replay);
+for(const m of RADIO_PRIMARY){
+  if(m.watchOnly && RADIO_ROADMAP_APPROVED.has(m.episode))
+    RADIO_LIBRARY.push({...m, id:m.id+'-assigned', watchOnly:false});
+  if(!m.watchOnly)
+    RADIO_LIBRARY.push({...m, id:m.id+'-watch', watchOnly:true, optionalOf:m.id});
+}
+const RADIO_WATCH_LIBRARY = RADIO_PRIMARY.map(m => m.watchOnly ? m : RADIO_LIBRARY.find(r=>r.id===m.id+'-watch'));
 MEDIA_LIBRARY.push(...RADIO_LIBRARY);
 
 function radioTitle(m, showReplay){
@@ -15265,7 +15275,7 @@ let radioYouTubeApi = null;
 
 function radioWatchKey(m){ return stageKeyOf(state.profile) + ':' + m.id; }
 function radioSavedSeconds(m){
-  if(m.watchOnly ? (state.progress.mediaWatched || []).includes(m.id) : isRoadmapNodeDone({type:'media', refId:m.id})) return RADIO_WATCH_SECONDS;
+  if(m.watchOnly ? ((state.progress.mediaWatched || []).includes(m.id) || (!!m.optionalOf && (state.progress.mediaWatched || []).includes(m.optionalOf))) : isRoadmapNodeDone({type:'media', refId:m.id})) return RADIO_WATCH_SECONDS;
   const seconds = state.progress.radioWatchTime?.[radioWatchKey(m)];
   return Number.isFinite(seconds) ? Math.max(0, Math.min(seconds, RADIO_WATCH_SECONDS - 1)) : 0;
 }
@@ -16020,14 +16030,15 @@ function pickRoadmapRadio(profile, completed){
   const level = LEVELS.indexOf(profile.level);
   const goals = profileGoalKeys(profile), topics = profile.topics || [];
   const watched = mediaWatchedIds();
+  const watchedEpisodes = new Set(RADIO_LIBRARY.filter(m=>watched.has(m.id)).map(m=>m.episode));
   const fit = m => Math.min(...m.levels.map(lv=>{
     const gap = LEVELS.indexOf(lv) - level;
     return gap > 1 ? Infinity : Math.abs(gap) * 2 + (gap > 0 ? 1 : 0);
   }));
   const affinity = m => m.topics.filter(t=>topics.includes(t)).length * 3
     + Math.max(0, ...m.goals.map(g=>goals.includes(g) ? goals.length - goals.indexOf(g) : 0));
-  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && !m.watchOnly && Number.isFinite(fit(m)))
-    .sort((a,b)=>fit(a) - fit(b) || Number(watched.has(a.id)) - Number(watched.has(b.id)) || affinity(b) - affinity(a));
+  const ranked = RADIO_LIBRARY.filter(m=>!m.replay && !m.watchOnly && RADIO_ROADMAP_APPROVED.has(m.episode) && Number.isFinite(fit(m)))
+    .sort((a,b)=>fit(a) - fit(b) || Number(watchedEpisodes.has(a.episode)) - Number(watchedEpisodes.has(b.episode)) || affinity(b) - affinity(a));
   const doneIds = new Set(completed.map(n=>n.refId));
   const heardHere = new Set(RADIO_LIBRARY.filter(m=>doneIds.has(m.id)).map(m=>m.episode));
   const reviews = ranked.flatMap(m=>RADIO_LIBRARY.filter(r=>r.episode===m.episode && r.replay));
@@ -16042,10 +16053,17 @@ function updateRoadmapRadio(items, profile, saved){
   const done = n => saved && isRoadmapNodeDone(n);
   const firstOpen = items.findIndex(n=>rmRequired(n) && !done(n));
   if(firstOpen < 0 || (saved && stageCheckRecord(stageKeyOf(profile)))) return false;
+  const assigned = items.filter(isRadioNode);
+  const byEpisode = new Set(assigned.map(n=>RADIO_LIBRARY.find(m=>m.id===n.refId)?.episode).filter(Boolean));
+  if(saved && assigned.length===3 && byEpisode.size===3) return false;
   const retained = [], pending = [];
   items.forEach((n, i)=>{
     if(n.type!=='media') return;
-    const finished = done(n), currentRadio = saved && isRadioNode(n) && state.view==='media-session' && state.viewParams.id===n.refId;
+    const finished = done(n);
+    const currentRadio = saved && isRadioNode(n) && (
+      (state.view==='media-session' && state.viewParams.id===n.refId) ||
+      Number(state.progress.radioWatchTime?.[stageKeyOf(profile) + ':' + n.refId] || 0) > 0
+    );
     if(isRadioNode(n) && (finished || currentRadio)) retained.push(n);
     if(!finished && !currentRadio) pending.push(i);
   });
@@ -21238,27 +21256,20 @@ function harbourTabs(){
 
 function harbourWatch(p){
   const recommended = pickRoadmapRadio(p, []).find(m=>!m.replay);
-  const groups = new Map(), order = ['A1','A2','B1','B2','C1','C2'];
-  const rank = level => order.includes(level) ? order.indexOf(level) : order.length;
-  for(const m of RADIO_LIBRARY){
-    if(m.replay) continue;
-    const levels = [...m.levels].sort((a,b)=>rank(a)-rank(b));
-    const key = levels.join('–');
-    if(!groups.has(key)) groups.set(key,{levels,items:[]});
-    groups.get(key).items.push(m);
-  }
-  const byLevel = [...groups].sort(([,a],[,b])=>rank(a.levels[0])-rank(b.levels[0]) ||
-    rank(a.levels[a.levels.length-1])-rank(b.levels[b.levels.length-1]));
-  return byLevel.map(([label,group])=>{
-    const tiles = [...group.items].reverse().sort((a,b)=>Number(b===recommended)-Number(a===recommended)).slice(0,4);
-    const more = group.items.length > 4 ? `<p><a class="harbour-watch-more" href="https://www.youtube.com/@feschoolradio" target="_blank" rel="noopener noreferrer">${esc(CL('More on YouTube','YouTube’da daha fazlası','ویدیوهای بیشتر در یوتیوب','Más en YouTube'))}</a></p>` : '';
+  const groups = [['A1–A2',['A1','A2']], ['B1',['B1']], ['B2',['B2']], ['C1',['C1']], ['C2',['C2']]];
+  return groups.map(([label,levels])=>{
+    const matches = RADIO_WATCH_LIBRARY.filter(m=>m.levels.some(level=>levels.includes(level)));
+    const unique = [...new Map(matches.map(m=>[m.videoId,m])).values()];
+    if(!unique.length) return '';
+    const tiles = [...unique].reverse().sort((a,b)=>Number(b.episode===recommended?.episode)-Number(a.episode===recommended?.episode)).slice(0,4);
+    const more = `<p><a class="harbour-watch-more" href="https://www.youtube.com/@feschoolradio" target="_blank" rel="noopener noreferrer">${esc(CL('More on YouTube','YouTube’da daha fazlası','ویدیوهای بیشتر در یوتیوب','Más en YouTube'))}</a></p>`;
     return `<section class="harbour-watch-level">
       <h3><span class="clay-brand-icon clay-watch" aria-hidden="true"></span><bdi>${esc(label)}</bdi></h3>
       <div class="harbour-watch-grid">${tiles.map(m=>`<button type="button" class="harbour-video" data-action="nav" data-view="media-session" data-id="${esc(m.id)}">
         <span class="harbour-thumb" aria-hidden="true"><img alt="" width="320" height="180" loading="lazy" decoding="async" referrerpolicy="no-referrer"
           src="art/radio-thumbs/${esc(m.videoId)}.jpg" data-fallback="https://i.ytimg.com/vi/${esc(m.videoId)}/mqdefault.jpg"
           onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback;}else{this.hidden=true;}">${ICONS.play}</span>
-        <span class="harbour-video-body"><small>FEschool Radio · <bdi>${esc(label)}</bdi></small>
+        <span class="harbour-video-body"><small>FEschool Radio · <bdi>${esc(m.levels.join('–'))}</bdi></small>
         <strong dir="auto">${esc(radioTitle(m,false))}</strong></span>
       </button>`).join('')}</div>${more}
     </section>`;

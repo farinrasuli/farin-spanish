@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v165">
+<meta name="fe-app-release" content="farin-spanish-v166">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -22913,15 +22913,16 @@ function harbourRoad(p, roadmap, currentIndex, meta){
   }
   const stops = upcoming.map((idx,k)=>{
     const node = roadmap[idx];
-    const info = meta[node.type];
-    const name = nodeTitle(node);
+    const info = meta[node.type] || {ic:ICONS.book,label:CL('Lesson','Ders','درس','Lección')};
+    const name = feOptionalPrototype().lessonTitle(node) || nodeTitle(node);
     const short = node.type==='game' ? gameDisplayName(node.gameKind) : name.replace(/^[^:]+:\s*/,'');
     const display = isRadioNode(node) ? 'Radio' : short.length <= 15 ? short : info.label;
-    return `<button class="map-stop ${k===0?'hobbies':'listen'}" data-action="harbour-stop" data-index="${idx}" aria-label="${esc(name)}">
+    return `<button class="map-stop ${k===0?'hobbies':'listen'}" data-action="harbour-stop" data-index="${idx}" data-nid="${esc(roadmapNodeId(node))}" aria-label="${esc(name)}">
       <span class="stop-mark" aria-hidden="true">${harbourMapGlyph(isRadioNode(node) || ['media','song','listening'].includes(node.type) ? 'watch' : node.type==='game' ? (['dictation','spell','build'].includes(node.gameKind) ? 'practice' : 'game') : ['practice','grammar','writing','drill'].includes(node.type) ? 'practice' : 'book', info.ic || ICONS.book)}</span><b dir="auto">${esc(display)}</b></button>`;
   }).join('');
-  const heading = gated ? CL('Speaking Club','Konuşma Kulübü','باشگاه مکالمه','Club de conversación') : nodeTitle(item).replace(/^[^:]+:\s*/, '');
-  const kind = gated ? CL('Optional · Live speaking','İsteğe bağlı · Canlı konuşma','اختیاری · مکالمه‌ی زنده','Opcional · Conversación en directo') : isRadioNode(item) ? 'FEschool Radio' : item.type==='grammar' && LANG==='tr' ? 'Dil bilgisi' : meta[item.type].label;
+  const mapped = feOptionalPrototype().lessonTitle(item);
+  const heading = gated ? CL('Speaking Club','Konuşma Kulübü','باشگاه مکالمه','Club de conversación') : mapped || nodeTitle(item).replace(/^[^:]+:\s*/, '');
+  const kind = gated ? CL('Optional · Live speaking','İsteğe bağlı · Canlı konuşma','اختیاری · مکالمه‌ی زنده','Opcional · Conversación en directo') : mapped ? CL('LESSON','DERS','درس','LECCIÓN') : isRadioNode(item) ? 'FEschool Radio' : item.type==='grammar' && LANG==='tr' ? 'Dil bilgisi' : (meta[item.type]?.label || CL('Lesson','Ders','درس','Lección'));
   const label = CL('Continue','Devam et','ادامه','Continuar');
   return `<img class="map-banner" src="art/fetown/hero-wide.webp" alt="">
     <header class="map-title"><div><p class="caption">${esc(subtitle)}</p><h2 class="display">${esc(theme)}</h2></div></header>
@@ -22938,7 +22939,7 @@ function harbourRoad(p, roadmap, currentIndex, meta){
     <div class="harbour-stop-info" role="status" hidden></div>
     <section class="next-action">
       <p class="caption">${esc(kind)}</p><h3 class="display" dir="auto">${esc(heading)}</h3>
-      <button class="primary" ${!gated && item.type==='media' ? `data-action="nav" data-view="media-session" data-id="${esc(item.refId)}"` : 'data-action="harbour-current"'}><span class="glints" aria-hidden="true"></span><span class="continue-label">${label}</span></button>
+      <button class="primary" data-action="harbour-current"><span class="glints" aria-hidden="true"></span><span class="continue-label">${label}</span></button>
     </section>
     <button class="harbour-full" data-action="harbour-full">${CL('Full roadmap','Tüm yol haritası','کل نقشه‌ی راه','Hoja de ruta completa')} ${ICONS.chev}</button>`;
 }
@@ -24511,6 +24512,13 @@ function renderRoadmapCard(p){
   const firstOpen = roadmap.findIndex(it=>rmRequired(it) && !isRoadmapNodeDone(it));
   const currentIndex = firstOpen >= 0 ? firstOpen : (allDone && !reportDone ? reportIdx : -1);
   if(state.view === 'dashboard'){
+    // Restore the exact previous Home panel (banner, seasonal three-stop map, progress, next step and Continue).
+    // Only the explicit Full roadmap action opens the complete new route with unit notes and Coach.
+    if(harbourPanel() !== 'full' && firstOpen >= 0){
+      prepareSpeakingGate(roadmap.length, firstOpen);
+      feOptionalPrototype().card(roadmap,firstOpen,firstOpen); // Register the exact native lesson for the Home CTA.
+      return harbourRoad(p, roadmap, firstOpen, TYPE_META);
+    }
     return feRecoveredRoute(p, roadmap, firstOpen, TYPE_META);
   }
   const cardArt = roadmapCardArt(roadmap);

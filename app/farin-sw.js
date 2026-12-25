@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v166';   // Roadmap game variety and story decisions
+const CACHE = 'farin-spanish-v167';   // Roadmap game variety and story decisions
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -294,8 +294,8 @@ const REQUIRED_RELEASE_ART = [
   }
 ];
 const EXPECTED_TITLE = '<title>Farin Spanish</title>';
-const REQUIRED_SHELL_SIZE = 7798184;
-const REQUIRED_SHELL_SHA256 = 'db28791a82579a199e9a7c70e4b3d25a5153950c4b6904b5261e82a7f5c0b1d1';
+const REQUIRED_SHELL_SIZE = 7799226;
+const REQUIRED_SHELL_SHA256 = 'dd9292044a747a0578be168f11647b452d2eab8e8d71bc96e023902172a35fea';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {

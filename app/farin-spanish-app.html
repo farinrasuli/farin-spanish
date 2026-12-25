@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v167">
+<meta name="fe-app-release" content="farin-spanish-v168">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -19711,7 +19711,7 @@ function souvenirContent(node, ctx){
         const okNow = c => !(q && q.results) || q.questions.some((qq,i)=>q.results[i] && String(qq.why||'').indexOf('"'+c.word+'"')===0);
         if(ss.scenes[card.word] == null){ const alt = shuffle(set.cards).find(c=>ss.scenes[c.word] != null && okNow(c)); if(alt) card = alt; }
         const sc = SLANG_SCENES[ss.scenes[card.word]];
-        if(sc) out.keep = {text:L('Say this when…','Şöyle bir anda söyle…','این را وقتی بگو که…','Dilo cuando…') + ' ' + trLine(sc.text), say:card.word, note:svText(card.meaning || '')};
+        if(sc) out.keep = {text:L('Say this when…','Şöyle bir anda söyle…','این را وقتی بگو که…','Dilo cuando…') + ' ' + slangSceneText(sc, card), say:card.word, note:svText(card.meaning || '')};
       }
       out.text = card.word;
       out.meaning = card.meaning || '';
@@ -22868,7 +22868,7 @@ function plusLabelStar(){
 function feCoachLockedMarkup(p,route=false){
   const line=CL('I’m your personal coach. I spot your mistakes and practise with you.','Ben senin kişisel koçunum. Hatalarını fark eder, seninle birlikte pratik yaparım.','من کوچ شخصی تو هستم. اشتباهاتت را پیدا می‌کنم و با هم تمرین می‌کنیم.','Soy tu coach personal. Detecto tus errores y practico contigo.');
   const label=esc(CL('Coach','Coach','کوچ','Coach'));
-  const close=route?'<button type="button" class="fe-coach-dismiss" data-action="fe-route-preview">'+esc(CL('Close','Kapat','بستن','Cerrar'))+'</button>':'';
+  const close=route?'<button type="button" class="fe-coach-dismiss" data-action="fe-route-preview">'+esc(CL('Skip','Atla','رد شدن','Omitir'))+'</button>':'';
   const cta=!mbBazaar()?'<button type="button" class="fe-coach-plan" data-action="mb-open">'+esc(CL('See plans','Paketleri gör','مشاهدهٔ پلن‌ها','Ver planes'))+'</button>':'';
   return '<section class="fe-coach-lock" aria-label="'+label+'"><div class="fe-coach-scene"><img class="fe-coach-avatar" src="art/fe/coach-poses/patient.webp" alt="" aria-hidden="true"><div class="fe-coach-bubble">'+esc(line)+'</div></div><div class="fe-coach-lock-body"><div class="fe-coach-lock-tag">'+plusLabelStar()+' '+label+' · <bdi>Plus &amp; Guided</bdi></div>'+(cta||close?'<div class="fe-coach-lock-actions">'+cta+close+'</div>':'')+'</div></section>';
 }
@@ -22897,6 +22897,33 @@ function harbourMapGlyph(kind, fallback){
   const paths=HARBOUR_MAP_GLYPHS[kind] || HARBOUR_MAP_GLYPHS.book;
   return `<span class="map-line-glyph">${fallback}</span><svg class="map-clay-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">${paths}</svg>`;
 }
+// Coach is a view-only optional waypoint. Never count it in roadmap progress.
+const feCoachStopsSeen=new Set(),feCoachAnonScopes=new WeakMap();
+let feCoachAnonNext=0;
+function feCoachStopScope(p){if(p.recoveryCode||p.joinedAt)return p.recoveryCode||p.joinedAt;if(!feCoachAnonScopes.has(p))feCoachAnonScopes.set(p,++feCoachAnonNext);return 'anonymous:'+feCoachAnonScopes.get(p);}
+function feCoachStopKey(p,roadmap,boundary){
+  return JSON.stringify([STORAGE_KEY,feCoachStopScope(p),displayLevel(p),profileGoalKeys(p).slice().sort(),roadmapNodeId(roadmap[boundary-1]),roadmapNodeId(roadmap[boundary])]);
+}
+function feCoachStopSeen(key){
+  if(feCoachStopsSeen.has(key))return true;
+  try{return localStorage.getItem('fe.coach.stop:'+key)==='1';}catch(_){return false;}
+}
+function feCoachStopCurrent(p,roadmap,currentIndex){
+  if(currentIndex<8 || (typeof starterOn==='function'&&starterOn(p)) || spkGated(currentIndex))return -1;
+  const boundary=Math.floor(currentIndex/8)*8;
+  // Do not re-prompt learners who already finished a required lesson beyond the waypoint.
+  if(boundary>=roadmap.length || roadmap.slice(boundary,currentIndex).some(rmRequired))return -1;
+  return feCoachStopSeen(feCoachStopKey(p,roadmap,boundary))?-1:boundary;
+}
+function feCoachStopDismiss(boundary,open){
+  const rm=currentRoadmap(),p=state.profile,cur=rm.findIndex(n=>rmRequired(n)&&!isRoadmapNodeDone(n));
+  if(feCoachStopCurrent(p,rm,cur)!==boundary)return;
+  if(open&&!['plus','guided'].includes(mbPlan()))return;
+  const key=feCoachStopKey(p,rm,boundary);
+  feCoachStopsSeen.add(key);
+  if(p.recoveryCode||p.joinedAt)try{localStorage.setItem('fe.coach.stop:'+key,'1');}catch(_){}
+  harbourSwitch(open?'practice':'map');
+}
 function harbourRoad(p, roadmap, currentIndex, meta){
   const date = new Date();
   const season = harbourSeason(date);
@@ -22909,8 +22936,9 @@ function harbourRoad(p, roadmap, currentIndex, meta){
   const progress = pdPageProgress();
   const progressLabel = CL('Roadmap progress','Yol haritası ilerlemesi','پیشرفت نقشه‌ی راه','Progreso de la ruta');
   const gated = spkGated(currentIndex);
+  const coachNow=feCoachStopCurrent(p,roadmap,currentIndex)>=0;
   const upcoming = [];
-  for(let i=currentIndex+(gated?0:1); i<roadmap.length && upcoming.length<2; i++){
+  for(let i=currentIndex+(gated||coachNow?0:1); i<roadmap.length && upcoming.length<2; i++){
     if(!isRoadmapNodeDone(roadmap[i])) upcoming.push(i);
   }
   const stops = upcoming.map((idx,k)=>{
@@ -22923,8 +22951,8 @@ function harbourRoad(p, roadmap, currentIndex, meta){
       <span class="stop-mark" aria-hidden="true">${harbourMapGlyph(isRadioNode(node) || ['media','song','listening'].includes(node.type) ? 'watch' : node.type==='game' ? (['dictation','spell','build'].includes(node.gameKind) ? 'practice' : 'game') : ['practice','grammar','writing','drill'].includes(node.type) ? 'practice' : 'book', info.ic || ICONS.book)}</span><b dir="auto">${esc(display)}</b></button>`;
   }).join('');
   const mapped = feOptionalPrototype().lessonTitle(item);
-  const heading = gated ? CL('Speaking Club','Konuşma Kulübü','باشگاه مکالمه','Club de conversación') : mapped || nodeTitle(item).replace(/^[^:]+:\s*/, '');
-  const kind = gated ? CL('Optional · Live speaking','İsteğe bağlı · Canlı konuşma','اختیاری · مکالمه‌ی زنده','Opcional · Conversación en directo') : mapped ? CL('LESSON','DERS','درس','LECCIÓN') : isRadioNode(item) ? 'FEschool Radio' : item.type==='grammar' && LANG==='tr' ? 'Dil bilgisi' : (meta[item.type]?.label || CL('Lesson','Ders','درس','Lección'));
+  const heading = coachNow ? CL('Coach','Coach','کوچ','Coach') : gated ? CL('Speaking Club','Konuşma Kulübü','باشگاه مکالمه','Club de conversación') : mapped || nodeTitle(item).replace(/^[^:]+:\s*/, '');
+  const kind = coachNow ? CL('Optional · Plus & Guided','İsteğe bağlı · Plus & Guided','اختیاری · Plus & Guided','Opcional · Plus & Guided') : gated ? CL('Optional · Live speaking','İsteğe bağlı · Canlı konuşma','اختیاری · مکالمه‌ی زنده','Opcional · Conversación en directo') : mapped ? CL('LESSON','DERS','درس','LECCIÓN') : isRadioNode(item) ? 'FEschool Radio' : item.type==='grammar' && LANG==='tr' ? 'Dil bilgisi' : (meta[item.type]?.label || CL('Lesson','Ders','درس','Lección'));
   const label = CL('Continue','Devam et','ادامه','Continuar');
   return `<img class="map-banner" src="art/fetown/hero-wide.webp" alt="">
     <header class="map-title"><div><p class="caption">${esc(subtitle)}</p><h2 class="display">${esc(theme)}</h2></div></header>
@@ -22940,7 +22968,7 @@ function harbourRoad(p, roadmap, currentIndex, meta){
     </div>
     <div class="harbour-stop-info" role="status" hidden></div>
     <section class="next-action">
-      <p class="caption">${esc(kind)}</p><h3 class="display" dir="auto">${esc(heading)}</h3>
+      <p class="caption">${esc(kind)}</p><h3 class="display" dir="auto">${esc(heading)}${coachNow?plusLabelStar()+(!['plus','guided'].includes(mbPlan())?ICONS.lock||'🔒':''):''}</h3>
       <button class="primary" data-action="harbour-current"><span class="glints" aria-hidden="true"></span><span class="continue-label">${label}</span></button>
     </section>
     <button class="harbour-full" data-action="harbour-full">${CL('Full roadmap','Tüm yol haritası','کل نقشه‌ی راه','Hoja de ruta completa')} ${ICONS.chev}</button>`;
@@ -22954,10 +22982,11 @@ function feRecoveredRoute(p, roadmap, currentIndex, meta){
   let rowIndex=0;
   const paid=['plus','guided'].includes(mbPlan());
   const lock=ICONS.lock||'🔒', check=ICONS.check||'✓';
+  const coachNow=feCoachStopCurrent(p,roadmap,currentIndex);
   const row=(title,sub,status,action,ic,extra='',img='')=>{
     // Reuse the pre-redesign alternating full-roadmap art/markup; no change to progression or actions.
-    const i=rowIndex++, current=status==='current', done=status==='done', locked=status==='locked';
-    const premium=status==='premium', clay=done?'check':locked?'lock':premium?'practice':ic===ICONS.play?'watch':'book';
+    const i=rowIndex++, current=status==='current'||status==='premium-current', done=status==='done', locked=status==='locked';
+    const premium=status==='premium'||status==='premium-current', clay=done?'check':locked?'lock':premium?'practice':ic===ICONS.play?'watch':'book';
     const flags=(done?' rm2-pin-done':'')+(current?' roadmap-pin-current':'');
     const pin='<div class="rm2-seam"><button type="button" class="rm2-seam-ic'+flags+'" '+action+' aria-label="'+esc(title)+'" '+(current?'aria-current="step"':'')+' style="width:60px;height:60px;border-radius:50%;border:4px solid #bcabc8;background:var(--bg-elevated);display:flex;align-items:center;justify-content:center;position:relative;padding:0;"><span class="clay-brand-icon clay-'+clay+'" aria-hidden="true"></span><span class="fe-old-glyph" aria-hidden="true">'+ic+'</span>'+(current?'<img class="fe-old-companion" src="'+esc(feGoalSrc(learnerCharKey()))+'" alt="">':'')+(premium&&!paid?'<i class="fe-old-premium-lock">'+lock+'</i>':'')+'</button></div>';
     const preview=extra.startsWith('<div class="fe-route-preview"');
@@ -22965,7 +22994,12 @@ function feRecoveredRoute(p, roadmap, currentIndex, meta){
     const html=harbourFullStep(i,Math.max(i+2,roadmap.length+2),pin,card);
     return preview?html.slice(0,-6)+extra+'</div>':html;
   };
-  const coachPreview=()=>'<div class="fe-route-preview" hidden>'+feCoachLockedMarkup(p,true)+'</div>';
+  const coachPreview=(boundary,active)=>{
+    const skip='<button type="button" class="fe-coach-dismiss" data-action="fe-coach-stop-skip" data-boundary="'+boundary+'">'+esc(CL('Skip','Atla','رد شدن','Omitir'))+'</button>';
+    if(!active)return '<div class="fe-route-preview" hidden>'+feCoachLockedMarkup(p,true)+'</div>';
+    const html=paid?'<section class="fe-coach-lock"><div class="fe-coach-lock-body"><div class="fe-coach-lock-actions"><button type="button" class="fe-coach-plan" data-action="fe-coach-stop-start" data-boundary="'+boundary+'">'+esc(CL('Open Coach','Coach’u aç','باز کردن کوچ','Abrir Coach'))+'</button>'+skip+'</div></div></section>':feCoachLockedMarkup(p,true).replace(/<button type="button" class="fe-coach-dismiss"[^>]*>[^<]*<\/button>/,skip);
+    return '<div class="fe-route-preview">'+html+'</div>';
+  };
   const callPreview='<div class="fe-route-preview" hidden><strong>'+esc(CL('Scenario Call','Senaryo görüşmesi','مکالمهٔ موقعیتی','Llamada de contexto'))+'</strong><small>'+esc(CL('Coming soon','Yakında','به‌زودی','Próximamente'))+'</small><button type="button" data-action="fe-route-preview">'+esc(CL('Close','Kapat','بستن','Cerrar'))+'</button></div>';
   const nodes=[];
   const unitStarts=[0], unitKinds=['grammar','vocab','dialogue','story','starter'];
@@ -22997,7 +23031,7 @@ function feRecoveredRoute(p, roadmap, currentIndex, meta){
       nodes.push(row(CL('Speaking Club','Konuşma Kulübü','باشگاه مکالمه','Club de conversación'),g?here:CL('Optional','İsteğe bağlı','اختیاری','Opcional'),g?'current':'open','data-action="spk-invite" data-pos="'+i+'"',ICONS.chat||ICONS.mic));
     }
     const done=isRoadmapNodeDone(n), locked=!done&&rmRequired(n)&&(i>currentIndex||spkGated(i))&&currentIndex>=0;
-    const current=!done&&!locked&&i===currentIndex;
+    const current=!done&&!locked&&i===currentIndex&&coachNow<0;
     const status=done?'done':locked?'locked':current?'current':'open';
     const mappedTitle=feOptionalPrototype().lessonTitle(n);
     const title=mappedTitle?mappedTitle:isRadioNode(n)?'FEschool Radio':(n.type==='dialogue'&&Object.prototype.hasOwnProperty.call(SL_ES_CONFIG,n.refId)?CL('Lesson','Ders','درس','Lección')+': '+nodeTitle(n).replace(/^[^:]+:\s*/,''):nodeTitle(n));
@@ -23006,7 +23040,8 @@ function feRecoveredRoute(p, roadmap, currentIndex, meta){
     const gameSkip=n.type==='game'&&current?'<button class="fe-route-skip" data-action="game-mark-done" data-ref-id="'+esc(n.refId)+'">'+esc(CL('Mark done','Tamamlandı say','انجام شد','Marcar como hecho'))+'</button>':'';
     nodes.push(row(title, current?here:'',status,action,done?check:current?ICONS.play:(isRadioNode(n)?ICONS.play:meta[n.type]?.ic||ICONS.book),gameSkip+feOptionalPrototype().card(roadmap,i,currentIndex),current?'art/roadmap-v2/fe-point.webp':''));
     if(!stOn && (i+1)%8===0 && i+1<roadmap.length){
-      nodes.push(row('Coach','Plus · Guided','premium',paid?'data-action="harbour-practice"':'data-action="fe-route-preview" aria-expanded="false"',plusLabelStar(),paid?'':coachPreview()));
+      const active=coachNow===i+1, action=active||!paid?'data-action="fe-route-preview" aria-expanded="'+active+'"':'data-action="harbour-practice"';
+      nodes.push(row('Coach','Plus · Guided',active?'premium-current':'premium',action,plusLabelStar(),active||!paid?coachPreview(i+1,active):''));
     }
   });
   if(!stOn) nodes.push(row(CL('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página'),'',reportDone?'done':allDone?'current':'locked',allDone?'data-action="open-page-report"':'data-action="roadmap-locked"',reportDone?check:ICONS.book));
@@ -23019,6 +23054,7 @@ function harbourPreviewStop(el){
   const rm=currentRoadmap(), i=Number(el.dataset.index), item=rm[i];
   if(!item || (el.dataset.nid && el.dataset.nid!==roadmapNodeId(item))) return;
   const cur=rm.findIndex(n=>rmRequired(n)&&!isRoadmapNodeDone(n));
+  if(i===cur&&feCoachStopCurrent(state.profile,rm,cur)>=0){harbourSwitch('full');return;}
   if(isRoadmapNodeDone(item)||!rmRequired(item)||i===cur&&!spkGated(i)) return openRoadmapNode(item);
   const info=document.querySelector('.harbour-stop-info');
   if(info){info.hidden=false;info.textContent=nodeTitle(item)+' — '+(spkGateHint()||CL('Finish the current step first.','Önce şu anki adımı tamamla.','اول مرحله‌ی فعلی را تمام کن.','Completa primero el paso actual.')); }
@@ -34675,6 +34711,21 @@ const SLANG_SCENES = [
   {register:'informal', text:{en:'Your flatmate is cooking. You come home.', tr:'Ev arkadaşın yemek yapıyor. Eve geliyorsun.', fa:'هم‌خانه‌ات دارد آشپزی می‌کند. تو می‌رسی خانه.', es:'Tu compañero de piso está cocinando. Llegas a casa.'}},
   {register:'informal', text:{en:'Your cousin shows you a funny video.', tr:'Kuzenin sana komik bir video gösteriyor.', fa:'پسرعمویت یک ویدیوی خنده‌دار نشانت می‌دهد.', es:'Tu prima te enseña un vídeo gracioso.'}}
 ];
+const SLANG_CONTEXTS = {"no biggie":[["A colleague apologizes for a minor mistake in a formal message. You want to reassure them.","Bir iş arkadaşın resmî bir mesajda küçük bir hata için özür diliyor. Onu rahatlatmak istiyorsun.","همکارت در پیامی رسمی بابت یک اشتباه کوچک عذرخواهی می‌کند. می‌خواهی خیالش را راحت کنی.","Un compañero se disculpa por un pequeño error en un mensaje formal. Quieres tranquilizarlo."],["Your friend texts: “Sorry, I broke your spare cup!” You want to reassure them.","Arkadaşın mesaj atıyor: “Üzgünüm, yedek bardağını kırdım!” Onu rahatlatmak istiyorsun.","دوستت پیام می‌دهد: «ببخشید، فنجان اضافه‌ات را شکستم!» می‌خواهی خیالش را راحت کنی.","Tu amigo escribe: «¡Perdón, rompí tu taza de repuesto!». Quieres tranquilizarlo."]],"no worries":[["A colleague apologizes for a five-minute delay. You want to reassure them in a professional conversation.","Bir iş arkadaşın beş dakika geciktiği için özür diliyor. Profesyonel bir konuşmada onu rahatlatmak istiyorsun.","همکارت بابت پنج دقیقه تأخیر عذرخواهی می‌کند. در گفت‌وگویی کاری می‌خواهی خیالش را راحت کنی.","Un compañero se disculpa por llegar cinco minutos tarde. Quieres tranquilizarlo en una conversación profesional."],["Your friend says: “Sorry, I’ll be five minutes late.” You want to reassure them.","Arkadaşın “Üzgünüm, beş dakika gecikeceğim” diyor. Onu rahatlatmak istiyorsun.","دوستت می‌گوید: «ببخشید، پنج دقیقه دیر می‌رسم.» می‌خواهی خیالش را راحت کنی.","Tu amigo dice: «Perdón, llegaré cinco minutos tarde». Quieres tranquilizarlo."]],"my bad":[["You sent a client the wrong file and need to apologize in a formal email.","Müşteriye yanlış dosyayı gönderdin; resmî bir e-postada özür dilemen gerekiyor.","فایل اشتباهی برای مشتری فرستادی و باید در ایمیلی رسمی عذرخواهی کنی.","Enviaste un archivo incorrecto a un cliente y debes disculparte en un correo formal."],["You forgot to call your friend back. You want to admit your mistake.","Arkadaşını geri aramayı unuttun. Hatanı kabul etmek istiyorsun.","فراموش کردی با دوستت تماس بگیری. می‌خواهی اشتباهت را بپذیری.","Olvidaste devolverle la llamada a un amigo. Quieres admitir tu error."]],"sounds good":[["A colleague proposes a meeting at ten. You want to agree in a professional chat.","İş arkadaşın saat onda toplantı öneriyor. İş sohbetinde kabul etmek istiyorsun.","همکارت جلسه‌ای برای ساعت ده پیشنهاد می‌دهد. می‌خواهی در گفت‌وگویی کاری موافقت کنی.","Un compañero propone reunirse a las diez. Quieres aceptar en una conversación profesional."],["Your friend suggests meeting at six. You like the plan.","Arkadaşın altıda buluşmayı öneriyor. Plan hoşuna gidiyor.","دوستت پیشنهاد می‌دهد ساعت شش همدیگر را ببینید. از پیشنهادش خوشت می‌آید.","Tu amigo propone quedar a las seis. Te gusta el plan."]],"no pasa nada":[["A colleague apologizes for a short delay. You want to reassure them in a professional chat.","Bir iş arkadaşın kısa bir gecikme için özür diliyor. İş sohbetinde onu rahatlatmak istiyorsun.","همکارت بابت کمی تأخیر عذرخواهی می‌کند. می‌خواهی در گفت‌وگویی کاری خیالش را راحت کنی.","Un compañero se disculpa por un pequeño retraso. Quieres tranquilizarlo en una conversación de trabajo."],["Your friend apologizes for arriving a little late. You want to reassure them.","Arkadaşın biraz geç kaldığı için özür diliyor. Onu rahatlatmak istiyorsun.","دوستت بابت کمی دیر رسیدن عذرخواهی می‌کند. می‌خواهی خیالش را راحت کنی.","Tu amigo se disculpa por llegar un poco tarde. Quieres tranquilizarlo."]],"vale":[["A colleague suggests meeting at eight. You want to agree in a professional chat.","Bir iş arkadaşın saat sekizde buluşmayı öneriyor. İş sohbetinde kabul etmek istiyorsun.","همکارت پیشنهاد می‌دهد ساعت هشت جلسه داشته باشید. می‌خواهی در گفت‌وگویی کاری موافقت کنی.","Un compañero propone reunirse a las ocho. Quieres aceptar en una conversación de trabajo."],["Your friend asks to meet at eight. You want to agree.","Arkadaşın sekizde buluşmak istiyor. Kabul etmek istiyorsun.","دوستت می‌پرسد ساعت هشت همدیگر را ببینید. می‌خواهی موافقت کنی.","Tu amigo propone quedar a las ocho. Quieres aceptar."]],"ni idea":[["A client asks where a missing document is. You need to say you do not know in a formal reply.","Müşteri kayıp belgenin nerede olduğunu soruyor. Resmî bir yanıtta bilmediğini söylemelisin.","مشتری می‌پرسد سند گمشده کجاست. باید در پاسخی رسمی بگویی نمی‌دانی.","Un cliente pregunta dónde está un documento perdido. Debes decir que no lo sabes en una respuesta formal."],["Your friend asks where Marcos is. You have absolutely no idea.","Arkadaşın Marcos’un nerede olduğunu soruyor. Hiçbir fikrin yok.","دوستت می‌پرسد مارکوس کجاست. اصلاً نمی‌دانی.","Tu amigo pregunta dónde está Marcos. No lo sabes en absoluto."]]};
+
+// Stored scene indices still identify the existing register slots; never display
+// the old unrelated situational text or change completion/reward bookkeeping.
+function slangSceneText(sc, card){
+  const formal = sc.register === 'formal';
+  const contextual = SLANG_CONTEXTS[String(card.word).toLowerCase()];
+  if(contextual) return L(...contextual[formal ? 0 : 1]);
+  const intent = trLine(card.meaning);
+  // All remaining cards use their own authored intent in an explicit setting.
+  // This is a tone/register exercise, not a random conversational guessing game.
+  return (formal
+    ? L('In a professional conversation, you want to express:','Bir iş konuşmasında şunu ifade etmek istiyorsun:','در یک گفت‌وگوی کاری می‌خواهی این مفهوم را بیان کنی:','En una conversación profesional quieres expresar:')
+    : L('In a casual conversation, you want to express:','Gündelik bir konuşmada şunu ifade etmek istiyorsun:','در یک گفت‌وگوی خودمانی می‌خواهی این مفهوم را بیان کنی:','En una conversación informal quieres expresar:')) + ' ' + intent;
+}
 function slangRegister(card){ return card && card.register === 'both' ? 'both' : 'casual'; }
 function slangSayOk(sc, card){ return !(sc.register === 'formal' && slangRegister(card) === 'casual'); }
 function slangSayRounds(s){
@@ -34694,12 +34745,18 @@ function slangSayState(s){
   return y;
 }
 // The plain line after a miss: names the scene, never scolds.
+
 function slangSayLine(sc, card, a){
-  const scene = trLine(sc.text);
-  if(sc.register === 'formal' && a === 'say') return L('Not here.','Burada değil.','اینجا نه.','Aquí no.') + ' ' + scene + ' ' + L('Keep this one for friends.','Bunu arkadaşlarına sakla.','این را برای دوستانت نگه دار.','Guárdala para los amigos.');
-  if(sc.register === 'formal') return L('This one works at work too.','Bu iş yerinde de olur.','این یکی سر کار هم جواب می‌دهد.','Esta también vale en el trabajo.') + ' ' + scene;
-  return L('It works here.','Burada olur.','اینجا جواب می‌دهد.','Aquí sí vale.') + ' ' + scene + ' ' + L('Go ahead and say it.','Rahatça söyle.','راحت بگو.','Dilo tranquilamente.');
+  const meaning = trLine(card.meaning);
+  const ok = slangSayOk(sc, card);
+  const reason = !ok
+    ? L('It is too informal for this setting.','Bu ortam için fazla samimi.','این عبارت برای این موقعیت بیش از حد خودمانی است.','Es demasiado informal para este contexto.')
+    : sc.register === 'formal'
+      ? L('This expression can also fit a professional conversation.','Bu ifade iş konuşmalarında da kullanılabilir.','این عبارت در گفت‌وگوی کاری هم مناسب است.','Esta expresión también puede encajar en una conversación profesional.')
+      : L('This expression fits a casual conversation.','Bu ifade gündelik konuşmaya uygun.','این عبارت برای گفت‌وگوی خودمانی مناسب است.','Esta expresión encaja en una conversación informal.');
+  return (ok ? L('Yes:','Evet:','بله:','Sí:') : L('Not here:','Burada değil:','اینجا نه:','Aquí no:')) + ' ' + meaning + ' ' + reason;
 }
+
 function slangSayHtml(s, inRounds){
   const y = slangSayState(s);
   if(y.done || !y.rounds.length) return null;
@@ -34709,9 +34766,9 @@ function slangSayHtml(s, inRounds){
   const last = y.i + 1 >= y.rounds.length;
   const why = a && (a === 'say') !== sayOk ? `<div class="game-why">${farinImg('mood-thinking')}<div dir="auto">${esc(slangSayLine(sc, card, a))}</div></div>` : '';
   const next = last ? L('Done','Tamam','تمام','Listo') : L('Next scene','Sonraki sahne','صحنه بعدی','Siguiente escena');
-  const play = `<p class="game-hint">${L('Would you say this here?','Bunu burada söyler miydin?','اینجا این را می‌گویی؟','¿Lo dirías aquí?')}</p>
+  const play = `<p class="game-hint">${L('Does this phrase fit the situation?','Bu ifade duruma uygun mu?','آیا این عبارت برای این موقعیت مناسب است؟','¿Encaja esta expresión en la situación?')}</p>
     <div class="game-card tight say-card">
-      <p class="say-scene" dir="auto">${esc(trLine(sc.text))}</p>
+      <p class="say-scene" dir="auto">${esc(slangSceneText(sc, card))}</p>
       <p class="game-sentence${String(card.word).length > 26 ? ' long' : ''}" dir="ltr">${esc(card.word)}</p>
     </div>
     <div class="game-opts say-opts">
@@ -40532,12 +40589,15 @@ const HANDLERS = {
     row.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded',String(opening)));
     if(!opening) row.querySelector('.fe-route-old-title')?.focus();
   },
+  'fe-coach-stop-skip'(el){feCoachStopDismiss(Number(el.dataset.boundary),false);},
+  'fe-coach-stop-start'(el){feCoachStopDismiss(Number(el.dataset.boundary),true);},
   'harbour-practice'(){ harbourSwitch('practice'); },
   'harbour-map'(){ harbourSwitch('map'); },
   'harbour-full'(){ harbourSwitch('full'); },
   'harbour-stop'(el){ harbourPreviewStop(el); },
   'harbour-current'(){
-    const next = currentRoadmap().find(n=>rmRequired(n) && !isRoadmapNodeDone(n));
+    const rm=currentRoadmap(),cur=rm.findIndex(n=>rmRequired(n)&&!isRoadmapNodeDone(n)),next=rm[cur];
+    if(feCoachStopCurrent(state.profile,rm,cur)>=0){harbourSwitch('full');return;}
     if(next) openRoadmapNode(next);
     else harbourSwitch('full');
   },

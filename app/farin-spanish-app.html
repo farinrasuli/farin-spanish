@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v163">
+<meta name="fe-app-release" content="farin-spanish-v164">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -5543,6 +5543,16 @@ html[lang=fa] .msg-harbour :is(.msg-h,.msg-new-btn){font-weight:550;line-height:
   width:29px;height:29px;padding:5px;border-radius:50%;background:var(--brand-lilac);color:var(--brand-violet);border-color:var(--brand-violet);
 }
 .harbour-home .harbour-tabs{gap:8px;align-items:center;border-bottom:1px solid var(--brand-line);padding-block:3px 8px}
+/* Keep the existing section switch accessible when Home automatically opens deep in the roadmap. */
+/* Home is a fixed shell; only the full town roadmap scrolls. */
+#app:has(.fe-route-track){height:100vh;height:100dvh;min-height:0;padding-bottom:0;overflow:hidden}
+.harbour-home:has(.fe-route-track){display:flex;flex-direction:column;height:calc(100vh - var(--fe-route-dock,72px));height:calc(100dvh - var(--fe-route-dock,72px));min-height:0}
+.harbour-home:has(.fe-route-track)>.topbar,.harbour-home:has(.fe-route-track)>.harbour-tabs{flex:none}
+.harbour-home:has(.fe-route-track)>.home-screen{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;padding-bottom:0}
+.harbour-home:has(.fe-route-track)>.home-screen>*:not(.fe-route-track){flex:none}
+#app .harbour-home .fe-route-track{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scroll-behavior:auto;scrollbar-width:thin;background-attachment:local;touch-action:pan-y}
+.harbour-home .fe-route-step{scroll-margin-block-start:5px}
+
 .harbour-home :is(.harbour-tabs,.harbour-filters) button{
   border:1px solid var(--brand-line);border-radius:999px;background:var(--brand-paper);padding-inline:clamp(10px,4cqw,18px);
 }
@@ -5766,6 +5776,10 @@ html[dir=rtl] .rm3-row .rm3-copy{direction:rtl}
 .harbour-home .fe-route-track{background:#f0eafb url('art/roadmap-v2/coast.webp') center 0/100% 730px repeat-y}
 .harbour-home .fe-route-unit summary{isolation:isolate;background:linear-gradient(90deg,#dce5f4b5 0%,#dce5f44d 37%,transparent 65%),url('art/roadmap-v2/cafe.webp') center/cover}
 .harbour-home .fe-route-unit[data-art="1"] summary{background-image:linear-gradient(90deg,#dce5f4b5 0%,#dce5f44d 37%,transparent 65%),url('art/roadmap-v2/tram.webp')}
+/* RTL cards place their titles over the right-hand side of the illustration. */
+html[dir=rtl] .harbour-home .fe-route-unit summary{background-image:linear-gradient(270deg,#e9e9f4f2 0%,#e9e9f4c9 33%,#e9e9f43d 60%,transparent 77%),url('art/roadmap-v2/cafe.webp')}
+html[dir=rtl] .harbour-home .fe-route-unit[data-art="1"] summary{background-image:linear-gradient(270deg,#e9e9f4f2 0%,#e9e9f4c9 33%,#e9e9f43d 60%,transparent 77%),url('art/roadmap-v2/tram.webp')}
+
 .harbour-home .fe-route-unit:first-of-type summary::after{content:'';position:absolute;pointer-events:none;left:7%;bottom:3%;width:clamp(48px,19vw,79px);height:clamp(48px,19vw,79px);background:url('art/fe/fe-p-idea-white.webp') center/contain no-repeat;z-index:-1}
 .harbour-home .fe-route-unit summary small{font-size:clamp(16px,5vw,20px)}
 .harbour-home .fe-route-unit summary strong{font-size:clamp(17px,5vw,22px)}
@@ -13181,7 +13195,8 @@ try{
   const index = fetch(TTS_AUDIO_BASE + 'manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ ttsClips = m; }).catch(()=>{});
   ttsClipsWait = Promise.race([index, new Promise(resolve=>setTimeout(resolve, 3000))]).then(()=>{ ttsClipsWait = null; });
 }catch(e){}
-try{ fetch(TTS_AUDIO_BASE + 'alt/manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ if(m && Object.keys(m).length){ ttsAlt = m; if(state.view === 'settings') render(); } }).catch(()=>{}); }catch(e){}
+let ttsRadioAltWait=null;
+try{const index=fetch(TTS_ALT_BASE + 'manifest.json').then(r=>r.ok ? r.json() : null).then(m=>{ if(m && Object.keys(m).length){ ttsAlt = m; if(state.view === 'settings') render(); } }).catch(()=>{}); ttsRadioAltWait=Promise.race([index,new Promise(r=>setTimeout(r,4000))]).then(()=>{ttsRadioAltWait=null;});}catch(e){}
 function ttsHasClip(text){ return !!(ttsClips && (ttsClips[ttsKey(text)] || ttsPlan(text).ok)); }
 function ttsBadge(code){
   clearTimeout(ttsBadgeTimer);
@@ -13289,6 +13304,52 @@ function ttsPlayRecording(key, main, want, text, rate, cb, opt){
 // cb = {end, error}; rate follows the old utterance rates (0.92 = normal).
 // opt.speed / opt.keep: a game's pace by level (Passport Desk, 2026-11-23): clips play at opt.speed (pitch kept) and a spliced line keeps at
 // most opt.keep seconds of the quiet each clip carries at its start and end. An explicit slow replay (rate <= 0.75) ignores both.
+// On Air uses recorded women only, including story readings. Never use a men's or device-voice fallback.
+// Each URL is tied to the manifest that identifies the recording's actual voice.
+function ttsRadioChoices(key){
+  const female = TTS_LANG.slice(0,2)==='es' ? ['d','l'] : ['b','e'], out=[];
+  const add=(code,src)=>{if(female.includes(code)&&!out.some(c=>c.src===src))out.push({code,src});};
+  add(ttsClips&&ttsClips[key],TTS_AUDIO_BASE+key+'.mp3');
+  add(ttsAlt&&ttsAlt[key],TTS_ALT_BASE+key+'.mp3');
+  female.filter(c=>TTS_CAST_NEW.includes(c)).forEach(c=>{if(ttsCastClips[c]&&ttsCastClips[c][key])add(c,TTS_CAST_BASE+c+'/'+key+'.mp3');});
+  return out;
+}
+function ttsSpeakRadioFemale(text,rate,cb,opt,waited){
+  const whole=ttsRadioChoices(ttsKey(text)), plan=whole.length?null:(ttsClips&&ttsPlan(text));
+  const parts=whole.length?[{clips:whole,pause:0}]:(plan&&plan.ok?plan.pieces.map(p=>({clips:ttsRadioChoices(p.k),pause:p.pause})):[]);
+  const complete=parts.length&&parts.every(p=>p.clips.length);
+  if(!complete&&!waited&&(ttsRadioAltWait||ttsCastWait)){
+    const tok=ttsSeqTok;Promise.allSettled([ttsRadioAltWait,ttsCastWait].filter(Boolean)).then(()=>{
+      if(tok===ttsSeqTok)ttsSpeakRadioFemale(text,rate,cb,opt,true);
+    });return;
+  }
+  if(!complete){ttsLast=null;ttsUnavailable();if(cb.error)cb.error();return;}
+  const tok=++ttsSeqTok;ttsLast={text,rate,cb,opt};ttsFixed=true;
+  const finish=ok=>{if(tok!==ttsSeqTok)return;ttsAudio=null;ttsBadge(null);if(ok){if(cb.end)cb.end();}else{ttsUnavailable();if(cb.error)cb.error();}};
+  const next=(i,j=0)=>{
+    if(tok!==ttsSeqTok)return;
+    if(i===parts.length){finish(true);return;}
+    const part=parts[i],clip=part.clips[j];
+    if(!clip){finish(false);return;}
+    const a=new Audio(clip.src);ttsAudio=a;a.playbackRate=ttsClipRate(rate,opt);a.preservesPitch=true;ttsBadge(clip.code);
+    const fail=err=>{
+      if(tok!==ttsSeqTok||ttsAudio!==a)return;
+      clearTimeout(ttsSeqTimer);ttsAudio=null;a.onended=a.onerror=a.onplaying=null;a.pause();
+      if(err&&err.name==='NotAllowedError'){finish(false);return;}
+      next(i,j+1);
+    };
+    ttsSeqTimer=setTimeout(fail,8000);
+    a.onplaying=()=>{if(ttsAudio===a)clearTimeout(ttsSeqTimer);};
+    a.onended=()=>{
+      if(tok!==ttsSeqTok||ttsAudio!==a)return;
+      clearTimeout(ttsSeqTimer);ttsAudio=null;a.onended=a.onerror=a.onplaying=null;
+      ttsSeqTimer=setTimeout(()=>next(i+1),i+1<parts.length?part.pause:0);
+    };
+    a.onerror=fail;
+    try{const p=a.play();if(p&&p.catch)p.catch(fail);}catch(e){fail(e);}
+  };
+  next(0);
+}
 function ttsSpeak(text, rate, cb, opt){
   cb = cb || {};
   ttsStop();
@@ -13298,6 +13359,7 @@ function ttsSpeak(text, rate, cb, opt){
   if(ttsFeHas(fe,text)){ ttsPlayFe(fe, ttsKey(text), text, rate, cb, opt); return; }
   if(fe && ttsFeWait){ const my=ttsSeqTok;ttsFeWait.then(()=>{if(ttsSeqTok===my)ttsSpeak(text,rate,cb,opt);});return; }
   if(!ttsClips&&ttsClipsWait){const my=ttsSeqTok;ttsClipsWait.then(()=>{if(ttsSeqTok===my)ttsSpeak(text,rate,cb,opt);});return;}
+  if(opt&&opt.radioFemale){ttsSpeakRadioFemale(text,rate,cb,opt);return;}
   // opt.only: this line in that main voice ('b' / 'g', 'd' / 'v') in every accent setting (a life course's dialogue: the speaker's gender)
   // or a character voice (Lucía for Vivir's women, 2026-12-06): her own clip when she has the line
   const only = opt && (TTS_ACCENTS.includes(opt.only) || TTS_CAST_NEW.includes(opt.only)) ? opt.only : '', sx = only ? '' : ttsSexOf(opt); ttsFixed = !!only;
@@ -20726,6 +20788,8 @@ function render(){
   lifeSync();   // life courses: Settle In / Vivir for a test (?settle=1, ?vivir=1, Farin's review password) or once live (Claude/tools/life)
   p5TrackHome();
   const screenHtml = screens[state.view] ? screens[state.view]() : screens['dashboard']();
+  const oldTownTrack=root.querySelector('.fe-route-track');
+  ui.feRouteScroll=oldTownTrack && ui.feRouteAnchor!==null ? oldTownTrack.scrollTop : null;
   root.innerHTML = courseWrapViewer(screenHtml);   // a reused viewer opened from a course lesson gets the lesson shell (Phase 0)
   courseAfterRender(root);
   if(typeof bbAfterRender === 'function') bbAfterRender();   // the 1-to-1 sheet survives a re-render of the same screen (2026-12-02)
@@ -20773,7 +20837,7 @@ function render(){
   root.classList.toggle('learner-dock', learnerDock);
   root.classList.toggle("harbour-active", !!root.querySelector(".harbour-home"));
   harbourMount(root);
-  if(!root.querySelector('.fe-route-track')) ui.feRouteAnchor = null;
+  if(!root.querySelector('.fe-route-track')) {ui.feRouteAnchor=null;ui.feRouteScroll=null;}
   if(state.view !== 'dashboard') hideCharTip(true);
   if(window.Theatre){ try{ Theatre.sync(state.view); if(Theatre.setSkin && THEATRE_QUICK_VIEWS.includes(state.view)) Theatre.setSkin(viewGameKind(state.view)); worldTick(); }catch(e){} }   // Game Theatre: leaving a game's views closes the full-screen stage; a quick round that became another game (Play again on the shelf) takes that game's world
   runPendingFx();
@@ -23612,7 +23676,7 @@ function renderDashboard(){
    finished circle fills, then the companion hops to the new current seam.
    ui.advanceFrom is transient (never saved): it is worked out by comparing the
    current index with the one this roadmap showed last time it was drawn. */
-const ui = {advanceFrom:null, rmLast:null, holdAdvance:false, rmScrollBusy:false, feRouteAnchor:null};
+const ui = {advanceFrom:null, rmLast:null, holdAdvance:false, rmScrollBusy:false, feRouteAnchor:null, feRouteScroll:null};
 /* Gamification v3 build 2 (M5 step 1, no new art): the companion carries the current
    journal cover (M2) and collects a pin for every finished level page (v2 pins). */
 function companionLevelPins(){ return finishedJournalLevels(); }
@@ -23670,30 +23734,40 @@ function runRoadmapAdvance(currentIndex, fromIdx){
 // card first and the following cards under it down the page; the finished cards sit above the current card inside the box, out of
 // view. Only ever called from a render (open, back, after a card), never while the learner scrolls. It does not move the page: go()
 // already puts it at the top when Home opens, and a redraw of Home while the learner is down the page keeps their place.
-// The full town roadmap uses document scrolling, not the retired inner roadmap box.
-// Settle only on Home entry or real active-stop change. A same-step repaint must
-// never pull a learner away from finished or future cards they are browsing.
+// Keep Home chrome fixed and move only the town's scroll pane.
+// Reuse the internal scroll position across same-step repaints; navigation and
+// genuine progress changes deliberately bring the next lesson to the top.
+function feTownRouteFit(track){
+  const dock=document.querySelector('.bottomnav'), home=track.closest('.harbour-home');
+  const h=dock?.getBoundingClientRect().height;
+  if(home&&h>0)home.style.setProperty('--fe-route-dock',Math.ceil(h)+'px');
+}
 function roadmapSettleHome(smooth){
   if(state.view !== 'dashboard') return false;
   const track=document.querySelector('.fe-route-track');
   if(track){
+    feTownRouteFit(track);
     const pin=track.querySelector('.fe-route-pin[aria-current="step"]');
     const end=track.querySelector('.fe-route-end button[data-action="advance-roadmap-level"], .fe-route-end button[data-action="start-shuffle"]');
     const anchor=pin?.closest('.fe-route-step') || end;
     if(!anchor) return false;
     const key=[roadmapLevelKey(),pin?.dataset.nid || pin?.dataset.action || end?.dataset.action,pin?.dataset.index || pin?.dataset.pos || 'end'].join('|');
-    if(ui.feRouteAnchor===key) return true;
-    if(document.querySelector('.celebrate-overlay')) return false;
-    ui.feRouteAnchor=key;
-    const rect=anchor.getBoundingClientRect();
-    const top=24, bottom=window.innerHeight-98;
-    // Keep an already-visible current stop and the Home header in place.
-    if(rect.top<top || rect.bottom>bottom){
-      anchor.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'});
+    const same=ui.feRouteAnchor===key;
+    if(document.querySelector('.celebrate-overlay,#fe-native-optional-overlay')) return false;
+    const offset=Math.max(0,anchor.getBoundingClientRect().top-track.getBoundingClientRect().top+track.scrollTop-5);
+    const normalEnd=track.scrollHeight-track.clientHeight-(parseFloat(track.style.paddingBottom)||0);
+    // Allow the final few route nodes to sit at the top even when there is little content below.
+    track.style.paddingBottom=Math.max(0,Math.ceil(offset-normalEnd))+'px';
+    if(same){
+      if(ui.feRouteScroll!==null){track.scrollTop=ui.feRouteScroll;ui.feRouteScroll=null;}
+      return true;
     }
+    ui.feRouteAnchor=key;ui.feRouteScroll=null;
+    window.scrollTo(0,0);
+    track.scrollTop=offset;
     return true;
   }
-  ui.feRouteAnchor=null;
+  ui.feRouteAnchor=null;ui.feRouteScroll=null;
   roadmapBoxSettle(smooth);
   return true;
 }
@@ -23755,7 +23829,7 @@ function roadmapBoxSettle(smooth){
   roadmapBoxScrollTo(box, box._rmHidden || 0, smooth);
   return true;
 }
-window.addEventListener('resize', ()=>{ if(state.view === 'dashboard' && !ui.rmScrollBusy) roadmapBoxFit(); });
+window.addEventListener('resize', ()=>{ if(state.view === 'dashboard' && !ui.rmScrollBusy){const track=document.querySelector('.fe-route-track');if(track)feTownRouteFit(track);else roadmapBoxFit();} });
 // A phone can resume Home with the browser's previously restored scroll position.
 // Re-center only when the app actually returns to the foreground, not on normal redraws.
 function feRouteResume(){
@@ -39734,7 +39808,7 @@ function theatreExit(){
    their nodes, Cozy Chores and Case Closed play the old way. Set GAMES_V2_LIVE.radio / .mystery / .chores to true (both apps) to put that game live; bump GAMES_VER
    whenever a games/ engine changes. (var, not const: SHELF_GAMES reads the flag earlier in the file.) */
 // (GAMES_V2_LIVE, the per-game switch, is declared above SHELF_GAMES)
-var GAMES_VER = '35';   // Roadmap comprehension turns
+var GAMES_VER = '36';   // Roadmap comprehension turns
 var g2Flag = null, g2Game = null, g2KeepNow = null, g2Pending = null;
 var G2_KINDS = ['chores', 'mystery', 'radio'];
 var G2_COZY = {A1:'movein', A2:'cake', B1:'bouquet', B2:'laundry', C1:'party'};   // the anchor project per level (Cozy GDD 0)
@@ -39781,6 +39855,7 @@ function g2LoadFiles(dir, files){
 }
 // narr: Mini Radio's story readings (the host reads a story: narration, in the accent's voice as before)
 function g2Voice(kind, who, narr){
+  if(kind==='radio')return {fe:'bella',sex:'f',radioFemale:true};
   // own recordings: the radio hosts are Bella (a) and George (b); Open House's Mr Dunn is not Harbour Files' Mrs Dunn
   const fe = (narr || !who) ? '' : kind === 'radio' ? (who === 'b' ? 'george' : 'bella') : (kind === 'chores' && who === 'dunn') ? 'mrdunn' : (kind === 'chores' || kind === 'mystery') ? who : '';
   const sx = !narr && (((G2_SEX_LANG[TTS_LANG.slice(0, 2)] || {})[kind] || {})[who] || (G2_SEX[kind] || {})[who]);
@@ -39849,14 +39924,14 @@ function g2Host(key, narr){
     // ttsSpeak drops the callback of a line it interrupts, and an engine may be awaiting that line: settle it, or the game waits for ever.
     // The timer is a backstop for a voice that never reports its end.
     speak:(t, o)=>new Promise(res=>{
-      if(g2Pending) g2Pending();
+      if(g2Pending) g2Pending(false);
       if(o && o.interrupt) stopAllSpeech();
       let tm = null;
-      const end = ()=>{ clearTimeout(tm); if(g2Pending === end) g2Pending = null; res(); };
+      const end = (ok=true)=>{ clearTimeout(tm); if(g2Pending === end) g2Pending = null; res(key==='radio'?ok:undefined); };
       end.drop = ()=>{ clearTimeout(tm); if(g2Pending === end) g2Pending = null; };
       g2Pending = end;
-      tm = setTimeout(end, 4000 + 900 * String(t || '').split(/\s+/).length);
-      try{ ttsSpeak(t, o && o.rate, {end, error:end}, Object.assign({natural:true}, g2Voice(key, o && o.who, narr))); /* Mini Radio, Case Closed, Cozy Chores: natural clips only, never the device voice (card lUQiLMLJ) */ if(!t) end(); }catch(e){ end(); }
+      tm = setTimeout(()=>end(false), 4000 + 900 * String(t || '').split(/\s+/).length);
+      try{ ttsSpeak(t, o && o.rate, {end:()=>end(true), error:()=>end(false)}, Object.assign({natural:true}, g2Voice(key, o && o.who, narr))); /* Mini Radio, Case Closed, Cozy Chores: natural clips only, never the device voice (card lUQiLMLJ) */ if(!t) end(); }catch(e){ end(); }
     }),
     stopSpeech:()=>{ stopAllSpeech(); if(g2Pending) g2Pending.drop(); },   // not settled: a skip resolves itself, and after leaving the game nothing may resume
     sfx:n=>{ if(['tick','correct','reveal','combo','flip','stamp'].includes(n)){ sfx(n); return true; } return false; },

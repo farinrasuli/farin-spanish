@@ -141,8 +141,8 @@ function airOff(){ var A = G && G.air; if(!A) return; G.air = null; clearInterva
 function speak(text, who, rate){
   if(!G || !text) return Promise.resolve();
   var g = G, p;
-  try{ p = g.host.speak ? g.host.speak(text, {lang:g.lang, who:who || 'a', rate:rate || g.ep.rate, interrupt:true}) : fallbackSpeak(text, rate || g.ep.rate); }catch(e){ p = null; }
-  return Promise.resolve(p).catch(function(){});
+  try{ p = g.host.speak ? g.host.speak(text, {lang:g.lang, who:who || 'a', rate:rate || g.ep.rate, interrupt:true}) : fallbackSpeak(text, rate || g.ep.rate); }catch(e){ p = false; }
+  return Promise.resolve(p).catch(function(){return false;});
 }
 function fallbackSpeak(text, rate){
   return new Promise(function(res){
@@ -220,13 +220,14 @@ function playLines(a, b, prefix){
   g.range = [a, b]; g.playing = true; paintPlay();
   return (async function(){
     try{
-      if(prefix){ pulse(); await speak(prefix, 'a'); }
+      if(prefix){ pulse(); if(await speak(prefix, 'a')===false){g.resumeAt=a;return false;} }
       for(var i = Math.max(a, g.resumeAt != null && g.resumeAt >= a && g.resumeAt <= b ? g.resumeAt : a); i <= b; i++){
         if(tok !== g.tok || g.dead) return false;
         g.cursor = i; pulse(); markRead(i);
         var l = g.ep.lines[i];
         if(g.onLine) try{ g.onLine(i, 'start'); }catch(e){}
-        await speak(l.text, l.who);
+        if(await speak(l.text, l.who)===false){if(tok===g.tok)g.resumeAt=i;return false;}
+        if(tok!==g.tok||g.dead)return false;
         if(g.onLine) try{ g.onLine(i, 'end'); }catch(e){}
       }
       if(tok !== g.tok || g.dead) return false;

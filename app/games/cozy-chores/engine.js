@@ -36,7 +36,7 @@
 'use strict';
 if(window.CozyChores) return;
 var W = window, D = document;
-var VERSION = '0.7.2';   // 0.7.2 2026-12-03 (Farin: the lemonade stir "nothing moves at all"; "consider a skip button"): a ring fills around the stirring place as the learner stirs, a Skip chip after 8 s; 0.7.1 2026-12-03 (Farin: the free-line mic "says mic didnt connect"): when Google's speech check can't be reached ('network'), the app's cloud ear records the line and its worker (fe-stt) writes it down; the mic shows wherever the app can record; stirring goes on after Captain's moment without lifting the finger, and a press anywhere on the pot counts (Farin: "in the lemon part I can't do anything"); the lemonade pot redrawn without the giant wave (plate-party-pot-close ?v=hf3); 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
+var VERSION = '0.7.3';   // 0.7.2 2026-12-03 (Farin: the lemonade stir "nothing moves at all"; "consider a skip button"): a ring fills around the stirring place as the learner stirs, a Skip chip after 8 s; 0.7.1 2026-12-03 (Farin: the free-line mic "says mic didnt connect"): when Google's speech check can't be reached ('network'), the app's cloud ear records the line and its worker (fe-stt) writes it down; the mic shows wherever the app can record; stirring goes on after Captain's moment without lifting the finger, and a press anywhere on the pot counts (Farin: "in the lemon part I can't do anything"); the lemonade pot redrawn without the giant wave (plate-party-pot-close ?v=hf3); 0.7.0 2026-12-02 (Farin: "the tapping on things flow is so confusing and not working smoothly ... the user can be frustrated"): what can be touched glows from the start, a tap on the wrong place shows where to go at once, hints at 6 / 18 / 35 s (were 25 / 60), taps during a tap's animation queue instead of vanishing; 0.6.2 2026-11-26: the free line's microphone (one at a time, tap to stop, says why when it can't listen); 0.6.1 2026-11-19: the ask chips' pictures at their own shape (contain); 0.6.0 2026-11-16 Games 2.0 phase 1: tap to hear, Jot it down, the folded note + gold corners, 25 / 60 s hints, precision sparkle, light + room beds
 var ABORT = {abort:true};
 var G = null;                       // the running game (one at a time, like chStage in the app)
 var SPRING = 'cubic-bezier(.34,1.56,.64,1)';
@@ -1386,30 +1386,100 @@ function onPress(node, fns){
   // fns: start(e) -> false to refuse, move(e, d), end(e, tap)
   var st = null;
   var down = function(e){
-    if(!G || G.dead || (e.button != null && e.button > 0)) return;
+    if(!G || G.dead || st || e.isPrimary === false || (e.button != null && e.button > 0)) return;
     if(fns.start && fns.start(e) === false) return;
     e.preventDefault();
-    st = {id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), moved:false};
+    st = {id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), moved:false, tol:e.pointerType === 'touch' || e.pointerType === 'pen' ? 15 : 8};
     try{ node.setPointerCapture(e.pointerId); }catch(err){}
   };
   var move = function(e){
     if(!st || e.pointerId !== st.id) return;
     var dx = e.clientX - st.x, dy = e.clientY - st.y;
-    if(!st.moved && dx * dx + dy * dy > 64) st.moved = true;
+    if(!st.moved && dx * dx + dy * dy > st.tol * st.tol) st.moved = true;
     if(fns.move) fns.move(e, {x:dx, y:dy, moved:st.moved});
   };
   var up = function(e){
     if(!st || e.pointerId !== st.id) return;
-    var tap = !st.moved && Date.now() - st.t < 600;
+    var cancelled=e.type==='pointercancel';
+    var tap = !cancelled && !st.moved && Math.hypot(e.clientX-st.x,e.clientY-st.y)<=st.tol && Date.now() - st.t < (st.tol>8?900:600);
     st = null;
     try{ node.releasePointerCapture(e.pointerId); }catch(err){}
-    if(fns.end) fns.end(e, tap);
+    if(fns.end) fns.end(e, tap, cancelled);
   };
   node.addEventListener('pointerdown', down);
   node.addEventListener('pointermove', move);
   node.addEventListener('pointerup', up);
   node.addEventListener('pointercancel', up);
   return function(){ node.removeEventListener('pointerdown', down); node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up); };
+}
+// A touch is recognised on release even on WebViews that do not emit a reliable
+// click. Screen-space hit tolerance is used only around currently enabled targets.
+// A native compatibility click from that same physical tap is swallowed once.
+function installSceneTapRouter(g){
+  var routes = new Map(), press = null, last = null, frame = g.frame;
+  function usable(r){ return G === g && !g.dead && routes.get(r.node) === r && r.node.isConnected && !r.node.classList.contains('oh-gone') && r.active(); }
+  function direct(target){
+    if(target && target.closest && target.closest('.oh-curio')) return null;
+    for(var r of routes.values()) if(usable(r) && r.node.contains(target)) return r;
+    return null;
+  }
+  function pointRoute(e){
+    var hit = direct(e.target); if(hit) return hit;
+    // Never steal an existing button, a text/curio interaction or a drag handle.
+    if(e.target && e.target.closest && e.target.closest('button, .oh-curio, .oh-grab, .oh-holdme, .oh-turnme, .oh-labelled, .oh-anchor')) return null;
+    var x=e.clientX, y=e.clientY, tol=(e.pointerType==='touch'||e.pointerType==='pen'||e.sourceCapabilities?.firesTouchEvents)?12:0;
+    var fr=rect(frame); if(!inside({x:x,y:y},fr,0)) return null;
+    var best=null, bd=Infinity, tied=false;
+    for(var r of routes.values()){
+      if(!usable(r)) continue;
+      var boxes=[r.node].concat(r.aliases||[]);
+      var cost=Infinity;
+      boxes.forEach(function(n){
+        if(!n || !n.isConnected || n.classList.contains('oh-gone')) return;
+        var b=rect(n); if(b.width<2 || b.height<2) return;
+        var dx=Math.max(b.left-x,0,x-b.right), dy=Math.max(b.top-y,0,y-b.bottom);
+        var d=Math.hypot(dx,dy); if(d<=tol) cost=Math.min(cost,d);
+      });
+      if(cost<bd){ best=r; bd=cost; tied=false; }
+      else if(cost===bd && isFinite(cost)) tied=true;
+    }
+    return tied?null:best;
+  }
+  frame.addEventListener('pointerdown',function(e){
+    if(G!==g || g.dead || e.isPrimary===false || e.button>0) return;
+    if(e.pointerType!=='touch' && e.pointerType!=='pen'){ last=null; return; }
+    if(press) return;
+    var route=pointRoute(e); if(!route) return;
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,route:route,moved:false,time:Date.now()};
+    e.preventDefault(); e.stopPropagation();
+    try{frame.setPointerCapture(e.pointerId);}catch(err){}
+  },true);
+  frame.addEventListener('pointermove',function(e){
+    if(!press || press.id!==e.pointerId) return;
+    if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>18) press.moved=true;
+    e.preventDefault(); e.stopPropagation();
+  },true);
+  function release(e,cancel){
+    if(!press || press.id!==e.pointerId) return;
+    var p=press; press=null;
+    last={x:e.clientX,y:e.clientY,t:Date.now()};
+    e.preventDefault(); e.stopPropagation();
+    try{frame.releasePointerCapture(e.pointerId);}catch(err){}
+    if(!cancel && !p.moved && Date.now()-p.time<1000 && Math.hypot(e.clientX-p.x,e.clientY-p.y)<=18 && usable(p.route)) p.route.handler(e);
+  }
+  frame.addEventListener('pointerup',function(e){release(e,false);},true);
+  frame.addEventListener('pointercancel',function(e){release(e,true);},true);
+  frame.addEventListener('click',function(e){
+    if(G!==g || g.dead) return;
+    if(last && e.detail!==0 && Date.now()-last.t<650 && Math.hypot(e.clientX-last.x,e.clientY-last.y)<=25){last=null;e.preventDefault();e.stopImmediatePropagation();return;}
+    if(e.detail===0 || direct(e.target)) return; // native button/keyboard/direct clicks keep their ordinary handler
+    var route=pointRoute(e); if(route){e.preventDefault();e.stopPropagation();route.handler(e);}
+  },true);
+  return function(node,handler,active,aliases){
+    var r={node:node,handler:handler,active:active,aliases:aliases}; routes.set(node,r);
+    node.addEventListener('click',handler);
+    return function(){routes.delete(node);node.removeEventListener('click',handler);};
+  };
 }
 function liftOn(n){
   n.classList.add('oh-lifted');
@@ -1506,8 +1576,10 @@ GESTURE.tap = function(g){
         if(need[t] <= 0) node.classList.remove('oh-tapme');
         if(mine >= total) finish();
       };
-      node.addEventListener('click', h);
-      offs.push(function(){ node.removeEventListener('click', h); node.classList.remove('oh-tapme'); });
+      var boxMatch=/^tape([1-9][0-9]*)$/.exec(t);
+      var alias=H(t) && (L(t) || (boxMatch && L('box'+boxMatch[1])));
+      var unbind=G.bindSceneTap(node,h,function(){return need[t]>0 && n<total;},alias?[alias]:[]);
+      offs.push(function(){ unbind(); node.classList.remove('oh-tapme'); });
     });
     if(total <= 0) return finish();
     function finish(){ hn.stop(); offs.forEach(function(f){ f(); }); cue(null); done(); }
@@ -1578,8 +1650,9 @@ GESTURE['drag-to'] = function(g){
       var off = onPress(n, {
         start:function(){ if(n.dataset.done || n.classList.contains('oh-gone')) return false; if(G.hold){ notYet(n); return false; } cutLine(); if(!remaining().length) return false; G.dragging = true; liftOn(n); sfx('lift'); if(g.speakWord && G.band === 'A1' && n.dataset.item){ speak(objWord(n.dataset.item), {interrupt:true}); } },
         move:function(e, d){ moveBy(n, d); },
-        end:function(e, tap){
+        end:function(e, tap, cancelled){
           G.dragging = false;
+          if(cancelled){ liftOff(n,z); springBack(n); return; }
           if(tap){ n.style.transform = ''; liftOff(n, z); select(id); return; }
           var c = center(rect(n)), tol = tolPx();
           // the closest target the drop is within tolerance of; CZ4: within 1.5 x tolerance it still glides home
@@ -1596,8 +1669,8 @@ GESTURE['drag-to'] = function(g){
     targets.forEach(function(t){
       var tapT = function(e){ if(sel){ e.stopPropagation(); var id = sel; select(null); var n = shot.L[id]; drop(id, n.style.zIndex, t.id); } };
       t.node.classList.add('oh-droptarget');
-      t.node.addEventListener('click', tapT);
-      offs.push(function(){ t.node.removeEventListener('click', tapT); t.node.classList.remove('oh-droptarget'); });
+      var unbind=G.bindSceneTap(t.node,tapT,function(){return !!sel;});
+      offs.push(function(){ unbind(); t.node.classList.remove('oh-droptarget'); });
     });
     function select(id){
       if(sel && shot.L[sel]) shot.L[sel].classList.remove('oh-selected');
@@ -1930,8 +2003,9 @@ GESTURE['turn-dial'] = function(g){
         a = clamp(a, g.arc[0], g.arc[1]);
         setI(Math.round((a - g.arc[0]) / (g.arc[1] - g.arc[0]) * steps));
       },
-      end:function(e, tap){
+      end:function(e, tap, cancelled){
         drag = false;
+        if(cancelled) return;
         if(tap && hn.guide){ setI(i + (ti > i ? 1 : -1)); if(i === ti) release(); return; }   // the guide: each tap moves one detent toward the target
         if(!tap) release();
       }
@@ -2125,8 +2199,9 @@ GESTURE.place = function(g){
             if(gd && !src.blocked && cond(gd.if, {drag:src.def.id}) && dist({x:e.clientX, y:e.clientY}, startPt) > 40){ stopped = true; hn.wrong(); guardHit(src, piece); piece = null; }
           }
         },
-        end:function(e, tap){
+        end:function(e, tap, cancelled){
           G.dragging = false;
+          if(cancelled){ if(piece){piece.remove();piece=null;} return; }
           if(stopped) return;
           if(tap){
             if(src.blocked){ sfx('tick'); fx(n, [{transform:'none'}, {transform:'translateX(-3%)'}, {transform:'translateX(3%)'}, {transform:'none'}], {duration:260}); return; }
@@ -2146,7 +2221,7 @@ GESTURE.place = function(g){
     });
     function selSrc(src){ sel = src; srcs.forEach(function(s){ if(s.node) s.node.classList.toggle('oh-selected', s === src); }); sfx('lift'); }
     dots.forEach(function(d, i){
-      d.addEventListener('click', function(e){
+      var unbind=G.bindSceneTap(d,function(e){
         e.stopPropagation();
         if(finished) return;
         if(G.hold){ notYet(d); return; }
@@ -2154,7 +2229,8 @@ GESTURE.place = function(g){
         if(!sel || sel.blocked || full(sel)) sel = srcs.filter(function(s){ return !s.blocked && !full(s); })[0] || sel;
         if(sel.def.guard && !sel.blocked && cond(sel.def.guard.if, {drag:sel.def.id})){ guardHit(sel, null); return; }
         put(i, sel);
-      });
+      },function(){return !finished && !d.classList.contains('oh-full');});
+      offs.push(unbind);
     });
     // the guide (h45): each tap anywhere places an item on the nearest free anchor
     var guideTap = function(e){
@@ -3209,6 +3285,7 @@ function build(box){
   var modal = el('div', 'oh-modal');
   root.appendChild(head); root.appendChild(cell); root.appendChild(dock); root.appendChild(noteBtn); root.appendChild(noteCard); root.appendChild(modal);
   G.head = head; G.strip = head.firstChild; G.cell = cell; G.frame = frame; G.uiLayer = uiL; G.flashEl = flashEl; G.over = over;
+  G.bindSceneTap=installSceneTapRouter(G);
   G.dock = dock; G.say = dock.querySelector('.oh-say'); G.cueEl = dock.querySelector('.oh-cue'); G.ctl = dock.querySelector('.oh-ctl');
   G.noteBtn = noteBtn; G.noteCard = noteCard; G.modal = modal;
   G.ctl.addEventListener('scroll', moreFade, {passive:true});

@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v162';   // Roadmap game variety and story decisions
+const CACHE = 'farin-spanish-v163';   // Roadmap game variety and story decisions
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -294,8 +294,8 @@ const REQUIRED_RELEASE_ART = [
   }
 ];
 const EXPECTED_TITLE = '<title>Farin Spanish</title>';
-const REQUIRED_SHELL_SIZE = 7776693;
-const REQUIRED_SHELL_SHA256 = '3b16aa019dfcc9c65aae7d968ff63a366baaeb30787aef548e8b4fc54f8d4767';
+const REQUIRED_SHELL_SIZE = 7788407;
+const REQUIRED_SHELL_SHA256 = 'b908a4df8e795c6c9f75debc2f651832dd99bf5053d2b3fd586b7780eb821d82';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {
@@ -414,7 +414,7 @@ self.addEventListener('activate', (e) => {
     // and clips whenever one of them updated (found 2026-10-14, AlgNvFej).
     caches.keys().then((keys) => Promise.all(
       keys.filter((k) => k !== CACHE && k.indexOf(CACHE_PREFIX) === 0 && /^farin-(english|spanish)-v\d+$/.test(k)).map((k) => caches.delete(k))
-    )).then(() => self.clients.claim())
+    )).then(() => self.clients.claim()).then(() => tellPageUpdated().catch(() => {}))
   );
 });
 
@@ -474,7 +474,7 @@ function staleWhileRevalidate(e) {
 // windows, so the page reloads the next time the learner comes back to it on Home (2026-11-11, farin-app). Same text = no message.
 function tellPageUpdated() {
   return self.clients.matchAll({ type: 'window' }).then((list) => list.forEach((cl) => {
-    if (cl.url.split(/[?#]/)[0] === PAGE_URL) cl.postMessage({ type: 'farin-page-updated' });
+    if (cl.url.split(/[?#]/)[0] === PAGE_URL) cl.postMessage({ type: 'farin-page-updated', release: CACHE });
   }));
 }
 

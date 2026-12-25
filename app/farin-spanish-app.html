@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v164">
+<meta name="fe-app-release" content="farin-spanish-v165">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -110,6 +110,28 @@ button.fe-native-optional-open{display:block;border:1px solid #d8cbe9;border-rad
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png" type="image/png">
+<style id="fe-original-roadmap-visual">
+/* Only the Home roadmap uses the original clay route and seasonal background. */
+#app .harbour-home .fe-old-roadmap{padding:10px 12px 0;border-radius:22px;border:1px solid #d6c6e0;isolation:isolate;background:linear-gradient(180deg,rgba(248,242,250,.72),rgba(253,251,248,.85)),url("art/brand-clay-v1/map.webp") center top/100% auto repeat-y,var(--bg-elevated);background-attachment:scroll;overflow-y:auto;overflow-x:hidden}
+#app .harbour-home .fe-old-roadmap[data-season="christmas"]{background-image:linear-gradient(180deg,rgba(248,242,250,.66),rgba(253,251,248,.82)),url("art/brand-clay-v1/map-christmas.webp")}
+#app .harbour-home .fe-old-roadmap .rm3-row{min-height:96px;scroll-margin-block-start:5px}
+#app .harbour-home .fe-old-roadmap .roadmap-study{border:0;font:inherit;color:inherit;cursor:pointer}
+#app .harbour-home .fe-old-roadmap .rm3-row.locked .rm3-copy{opacity:.72}
+#app .harbour-home .fe-old-roadmap .fe-old-sub{font-size:.68rem;color:var(--ink-soft)}
+#app .harbour-home .fe-old-roadmap .fe-old-glyph svg{width:24px;height:24px}
+body.clay-brand-ready .fe-old-roadmap .fe-old-glyph{display:none}
+#app .harbour-home .fe-old-roadmap .fe-old-companion{display:block;width:52px;height:52px;position:absolute;object-fit:contain;inset:0;margin:auto;filter:drop-shadow(0 3px 4px #62428755)}
+#app .harbour-home .fe-old-roadmap .current .rm2-seam-ic:after{content:"✦";position:absolute;right:-11px;top:-8px;color:#ffc35c;text-shadow:0 0 7px #fff3ac;font-size:23px}
+#app .harbour-home .fe-old-roadmap .fe-old-star{color:#d48041}
+#app .harbour-home .fe-old-roadmap .fe-old-premium-lock{position:absolute;right:-3px;bottom:-4px;width:23px;height:23px;border-radius:50%;background:#fffaf4;color:#67578a;display:grid;place-items:center}
+#app .harbour-home .fe-old-roadmap .fe-old-premium-lock svg{width:16px;height:16px}
+#app .harbour-home .fe-old-roadmap .fe-route-unit{margin:8px 6%;border:1px solid #d6c6e0;box-shadow:none;background:var(--bg-elevated);border-radius:16px}
+#app .harbour-home .fe-old-roadmap .fe-route-unit summary{min-height:52px;padding:12px;background:none;color:var(--ink);border-radius:16px}
+#app .harbour-home .fe-old-roadmap .fe-route-unit summary strong{font-size:15px}
+#app .harbour-home .fe-old-roadmap .fe-route-unit summary small{font-size:11px;color:var(--ink-soft)}
+#app .harbour-home .fe-old-roadmap .rm3-row>.fe-route-preview{grid-column:1/-1;z-index:3}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #app .harbour-home .fe-old-roadmap{background-image:linear-gradient(180deg,#31263bc4,#31263bdf),url("art/brand-clay-v1/map.webp")}:root:not([data-theme=light]) #app .harbour-home .fe-old-roadmap[data-season=christmas]{background-image:linear-gradient(180deg,#31263bc4,#31263bdf),url("art/brand-clay-v1/map-christmas.webp")}}
+</style>
 <script>
 (function setSeasonalLauncherIcon(){
   const now = new Date();
@@ -22930,9 +22952,15 @@ function feRecoveredRoute(p, roadmap, currentIndex, meta){
   const paid=['plus','guided'].includes(mbPlan());
   const lock=ICONS.lock||'🔒', check=ICONS.check||'✓';
   const row=(title,sub,status,action,ic,extra='',img='')=>{
-    const left=(rowIndex++%2===0), x=left?34:66;
-    const d='M50 0 C50 24 '+x+' 22 '+x+' 50 C'+x+' 78 50 76 50 100';
-    return `<div class="fe-route-step" data-side="${left?'left':'right'}" data-status="${status}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" class="fe-route-link" aria-hidden="true"><path d="${d}"/></svg><div class="fe-route-step-inner"><button type="button" class="fe-route-pin pin-${status}" ${action} aria-label="${esc(title)}" ${status==='current'?'aria-current="step"':''}>${ic}${(status==='locked'||status==='premium'&&!paid)?'<i class="pin-mini-lock">'+lock+'</i>':''}</button><div class="fe-route-copy"><button type="button" dir="auto" class="fe-route-title" ${action}>${esc(title)}</button>${sub?'<small>'+esc(sub)+'</small>':''}${extra.startsWith('<div class="fe-route-preview"')?'':extra}</div></div>${extra.startsWith('<div class="fe-route-preview"')?extra:''}${img?'<img class="fe-route-fe" src="'+esc(img)+'" alt="" loading="lazy">':''}</div>`;
+    // Reuse the pre-redesign alternating full-roadmap art/markup; no change to progression or actions.
+    const i=rowIndex++, current=status==='current', done=status==='done', locked=status==='locked';
+    const premium=status==='premium', clay=done?'check':locked?'lock':premium?'practice':ic===ICONS.play?'watch':'book';
+    const flags=(done?' rm2-pin-done':'')+(current?' roadmap-pin-current':'');
+    const pin='<div class="rm2-seam"><button type="button" class="rm2-seam-ic'+flags+'" '+action+' aria-label="'+esc(title)+'" '+(current?'aria-current="step"':'')+' style="width:60px;height:60px;border-radius:50%;border:4px solid #bcabc8;background:var(--bg-elevated);display:flex;align-items:center;justify-content:center;position:relative;padding:0;"><span class="clay-brand-icon clay-'+clay+'" aria-hidden="true"></span><span class="fe-old-glyph" aria-hidden="true">'+ic+'</span>'+(current?'<img class="fe-old-companion" src="'+esc(feGoalSrc(learnerCharKey()))+'" alt="">':'')+(premium&&!paid?'<i class="fe-old-premium-lock">'+lock+'</i>':'')+'</button></div>';
+    const preview=extra.startsWith('<div class="fe-route-preview"');
+    const card='<div class="rm2-node'+(locked?' rm2-node-locked':'')+'"><button type="button" class="roadmap-study fe-route-old-title" dir="auto" '+action+'><div class="rm2-title">'+esc(title)+(premium?' <span class="fe-old-star">★</span>':'')+'</div></button>'+(sub&&!current?'<small class="fe-old-sub">'+esc(sub)+'</small>':'')+(preview?'':extra)+'</div>';
+    const html=harbourFullStep(i,Math.max(i+2,roadmap.length+2),pin,card);
+    return preview?html.slice(0,-6)+extra+'</div>':html;
   };
   const coachPreview=()=>'<div class="fe-route-preview" hidden>'+feCoachLockedMarkup(p,true)+'</div>';
   const callPreview='<div class="fe-route-preview" hidden><strong>'+esc(CL('Scenario Call','Senaryo görüşmesi','مکالمهٔ موقعیتی','Llamada de contexto'))+'</strong><small>'+esc(CL('Coming soon','Yakında','به‌زودی','Próximamente'))+'</small><button type="button" data-action="fe-route-preview">'+esc(CL('Close','Kapat','بستن','Cerrar'))+'</button></div>';
@@ -22981,7 +23009,7 @@ function feRecoveredRoute(p, roadmap, currentIndex, meta){
   if(!stOn) nodes.push(row(CL('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página'),'',reportDone?'done':allDone?'current':'locked',allDone?'data-action="open-page-report"':'data-action="roadmap-locked"',reportDone?check:ICONS.book));
   const completion=allDone&&!stOn?'<button class="btn btn-primary" data-action="open-page-complete">'+esc(CL('Page complete','Sayfa tamam','صفحه کامل شد','Página completa'))+'</button>':'';
   const end=allDone?(p.pathDone?'<button class="btn btn-primary" data-action="start-shuffle" data-mode="due" data-else="warm">'+esc(CL('Review mix','Tekrar','مرور','Repaso'))+'</button>':'<button class="btn btn-primary" data-action="advance-roadmap-level">'+esc(stOn?CL('Start A1','A1’e başla','A1 را شروع کن','Empezar A1'):continueLabel(p))+'</button>'):'';
-  return `<div class="map-progress"><b class="pd-stage">${pdStageHtml(progress.lv)}</b><div class="pd-bar" role="progressbar" aria-label="${esc(pdStageName(progress.lv))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.pct}"><i style="width:${progress.pct}%;" aria-hidden="true"></i></div></div><div class="fe-route-track"><div class="harbour-stop-info" role="status" hidden></div>${nodes.join('')}<div class="fe-route-end">${completion}${end}<button class="btn btn-ghost" data-action="retake-diagnostic">${esc(CL('Redo my diagnostic','Testimi yeniden yap','دوباره انجام‌دادن آزمون','Repetir mi diagnóstico'))}</button></div></div>`;
+  return `<div class="map-progress"><b class="pd-stage">${pdStageHtml(progress.lv)}</b><div class="pd-bar" role="progressbar" aria-label="${esc(pdStageName(progress.lv))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.pct}"><i style="width:${progress.pct}%;" aria-hidden="true"></i></div></div><div class="fe-route-track rm3-box fe-old-roadmap" data-season="${harbourSeason(new Date())}"><div class="harbour-stop-info" role="status" hidden></div>${nodes.join('')}<div class="fe-route-end">${completion}${end}<button class="btn btn-ghost" data-action="retake-diagnostic">${esc(CL('Redo my diagnostic','Testimi yeniden yap','دوباره انجام‌دادن آزمون','Repetir mi diagnóstico'))}</button></div></div>`;
 }
 
 function harbourPreviewStop(el){
@@ -23747,9 +23775,9 @@ function roadmapSettleHome(smooth){
   const track=document.querySelector('.fe-route-track');
   if(track){
     feTownRouteFit(track);
-    const pin=track.querySelector('.fe-route-pin[aria-current="step"]');
+    const pin=track.querySelector('.rm2-seam-ic[aria-current="step"]');
     const end=track.querySelector('.fe-route-end button[data-action="advance-roadmap-level"], .fe-route-end button[data-action="start-shuffle"]');
-    const anchor=pin?.closest('.fe-route-step') || end;
+    const anchor=pin?.closest('.rm3-row') || end;
     if(!anchor) return false;
     const key=[roadmapLevelKey(),pin?.dataset.nid || pin?.dataset.action || end?.dataset.action,pin?.dataset.index || pin?.dataset.pos || 'end'].join('|');
     const same=ui.feRouteAnchor===key;
@@ -40481,18 +40509,18 @@ const HANDLERS = {
     if(state.view!=='courses-home') go('courses-home');
   },
   'fe-route-preview'(el){
-    const row=el.closest('.fe-route-step'), panel=row?.querySelector('.fe-route-preview');
+    const row=el.closest('.rm3-row'), panel=row?.querySelector('.fe-route-preview');
     if(!panel)return;
     const opening=panel.hidden;
     if(opening){
       row.closest('.fe-route-track')?.querySelectorAll('.fe-route-preview:not([hidden])').forEach(other=>{
         if(other===panel)return;other.hidden=true;
-        other.closest('.fe-route-step')?.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));
+        other.closest('.rm3-row')?.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'));
       });
     }
     panel.hidden=!opening;
     row.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded',String(opening)));
-    if(!opening) row.querySelector('.fe-route-title')?.focus();
+    if(!opening) row.querySelector('.fe-route-old-title')?.focus();
   },
   'harbour-practice'(){ harbourSwitch('practice'); },
   'harbour-map'(){ harbourSwitch('map'); },
@@ -54276,6 +54304,9 @@ function adminLoadAll(){
   const u = firebase.auth().currentUser, uid = (u && (u.uid || u.email)) || 'admin';
   if(adminLoadedFor === uid) return;
   adminLoadedFor = uid;
+  // The authenticated dashboard must open even when the first network read is slow.
+  // It already labels unloaded totals and never writes missing data.
+  renderAdminPage();
   // One required read first. If the quota is exhausted, do not launch every collection query.
   const version = adminDirectoryVersion;
   adminSeenLoad().then(()=>{
@@ -58419,7 +58450,7 @@ if(location.hash === '#admin'){
     songHashOpen();
     bootBackEntry();   // the phone's Back from the screen it opened on stays in the app
   }
-  try{ window.addEventListener('hashchange', songHashOpen); }catch(e){}
+  try{ window.addEventListener('hashchange', function(){ if(location.hash === '#admin') location.reload(); else songHashOpen(); }); }catch(e){}
   // The initial loader is already gone; show the rendered screen without a second splash.
   scheduleCharTips(6000);
   clubRefresh();

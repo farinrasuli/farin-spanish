@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v161">
+<meta name="fe-app-release" content="farin-spanish-v162">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -13503,6 +13503,7 @@ function pushHistoryEntry(){
   try{ history.pushState({t:Date.now()}, ''); }catch(e){}
 }
 function go(view, params){
+  ui.feRouteAnchor = null; // explicit navigation may reset the page scroll
   pendingCourseRoundOpen = null;
   resetConfirmPending = false;
   stopAllSpeech();   // every navigation stops whatever is speaking (Farin, card n4NxuH0f)
@@ -13520,6 +13521,7 @@ function go(view, params){
 function backTap(){ if(!navHistory.length){ goBack(); return; } try{ history.back(); }catch(e){ goBack(); } }
 function bootBackEntry(){ if(!navHistory.length && ['dashboard','courses-home','student-club','messages','diagnostic-intro'].indexOf(state.view) === -1) pushHistoryEntry(); }
 function goBack(){
+  ui.feRouteAnchor = null;
   pendingCourseRoundOpen = null;
   resetConfirmPending = false;
   stopAllSpeech();
@@ -20665,6 +20667,7 @@ function render(){
   root.classList.toggle('learner-dock', learnerDock);
   root.classList.toggle("harbour-active", !!root.querySelector(".harbour-home"));
   harbourMount(root);
+  if(!root.querySelector('.fe-route-track')) ui.feRouteAnchor = null;
   if(state.view !== 'dashboard') hideCharTip(true);
   if(window.Theatre){ try{ Theatre.sync(state.view); if(Theatre.setSkin && THEATRE_QUICK_VIEWS.includes(state.view)) Theatre.setSkin(viewGameKind(state.view)); worldTick(); }catch(e){} }   // Game Theatre: leaving a game's views closes the full-screen stage; a quick round that became another game (Play again on the shelf) takes that game's world
   runPendingFx();
@@ -22611,6 +22614,7 @@ function harbourPanel(){
 }
 
 function harbourSwitch(panel){
+  ui.feRouteAnchor = null;
   if(state.view === 'courses-home'){
     go('dashboard',{harbour:panel});
     return;
@@ -23508,7 +23512,7 @@ function renderDashboard(){
    finished circle fills, then the companion hops to the new current seam.
    ui.advanceFrom is transient (never saved): it is worked out by comparing the
    current index with the one this roadmap showed last time it was drawn. */
-const ui = {advanceFrom:null, rmLast:null, holdAdvance:false, rmScrollBusy:false};
+const ui = {advanceFrom:null, rmLast:null, holdAdvance:false, rmScrollBusy:false, feRouteAnchor:null};
 /* Gamification v3 build 2 (M5 step 1, no new art): the companion carries the current
    journal cover (M2) and collects a pin for every finished level page (v2 pins). */
 function companionLevelPins(){ return finishedJournalLevels(); }
@@ -23566,8 +23570,30 @@ function runRoadmapAdvance(currentIndex, fromIdx){
 // card first and the following cards under it down the page; the finished cards sit above the current card inside the box, out of
 // view. Only ever called from a render (open, back, after a card), never while the learner scrolls. It does not move the page: go()
 // already puts it at the top when Home opens, and a redraw of Home while the learner is down the page keeps their place.
+// The full town roadmap uses document scrolling, not the retired inner roadmap box.
+// Settle only on Home entry or real active-stop change. A same-step repaint must
+// never pull a learner away from finished or future cards they are browsing.
 function roadmapSettleHome(smooth){
   if(state.view !== 'dashboard') return false;
+  const track=document.querySelector('.fe-route-track');
+  if(track){
+    const pin=track.querySelector('.fe-route-pin[aria-current="step"]');
+    const end=track.querySelector('.fe-route-end button[data-action="advance-roadmap-level"], .fe-route-end button[data-action="start-shuffle"]');
+    const anchor=pin?.closest('.fe-route-step') || end;
+    if(!anchor) return false;
+    const key=[roadmapLevelKey(),pin?.dataset.nid || pin?.dataset.action || end?.dataset.action,pin?.dataset.index || pin?.dataset.pos || 'end'].join('|');
+    if(ui.feRouteAnchor===key) return true;
+    if(document.querySelector('.celebrate-overlay')) return false;
+    ui.feRouteAnchor=key;
+    const rect=anchor.getBoundingClientRect();
+    const top=24, bottom=window.innerHeight-98;
+    // Keep an already-visible current stop and the Home header in place.
+    if(rect.top<top || rect.bottom>bottom){
+      anchor.scrollIntoView({block:'center', inline:'nearest', behavior:'instant'});
+    }
+    return true;
+  }
+  ui.feRouteAnchor=null;
   roadmapBoxSettle(smooth);
   return true;
 }

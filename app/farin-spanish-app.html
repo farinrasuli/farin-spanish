@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v173">
+<meta name="fe-app-release" content="farin-spanish-v174">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -19125,8 +19125,27 @@ const ROAD_REPLIES={
  en:[[1,'Where are you from?','I am from Bristol.'],[1,'Who is at the door?','My sister is at the door.'],[1,'Are you ready?','Yes, I am ready.']],
  es:[[1,'¿De dónde eres?','Soy de Sevilla.'],[2,'¿Dónde estás?','Estoy en el mercado.'],[7,'¿Tienes hambre?','Sí, tengo mucha hambre.'],[1,'¿Qué eres, médico o profesor?','Soy profesor de inglés.']]
 };
+// Unit reinforcement review pilot: mapped A1.1 immigration, actual Build It roadmap activity only.
+const FE_ROAD_BUILD_UNIT={"g-A1-2":["¡Ya estamos en casa!","Estoy muy contento.","¿Dónde está la madre?","Está en la cocina.","¿Dónde están los abuelos?","Están en el salón."],"g-A1-3":["¿Tienes una foto de tu familia?","Está en el libro.","¿Esta es la hermana de Deniz?","¿Quién es la hija de Ali?","Aquí hay una mesa.","Tengo un paraguas."],"g-A1-9":["¿Cómo te llamas?","¿Dónde vive Deniz?","¿Quién es el padre?","¿Quién es la hija?","¿Cuánto cuesta el billete de autobús?","¿Cuándo empieza la clase?"],"g-A1-4":["Los abuelos tienen dos cajas grandes.","Aquí hay dos libros nuevos.","Mira: tres lápices rojos.","Hay tres flores bonitas para el balcón.","Las cajas pequeñas están aquí.","Los libros nuevos están aquí."]};
+function feRoadBuildFocus(round,ref){
+  if(!round || !Array.isArray(round.items) || !round.items.length || round.index !== 0 || round.finished || state.courseReturn || !ref || !state.profile || state.profile.level!=='A1' || state.profile.levelStage===2) return false;
+  const nodes=state.roadmap || [], hits=nodes.map((n,i)=>n.type==='game'&&n.gameKind==='build'&&n.refId===ref?i:-1).filter(i=>i>=0);
+  if(hits.length!==1)return false;
+  const n=nodes.slice(0,hits[0]).reverse().find(n=>n.type==='grammar');
+  if(!n || n.goal!=='immigration' || !profileGoalKeys(state.profile).includes('immigration') || !(state.progress.completedTraps||[]).includes(n.refId) || !feOptionalPrototype().lessonTitle(n))return false;
+  const bank=FE_ROAD_BUILD_UNIT[n.refId];if(!bank||bank.length<round.items.length)return false;
+  const brave=gameBrave('build'),items=[];
+  for(const sentence of bank.slice(0,round.items.length)){
+    const slots=buildSlots({sentence,word:''});if(!slots||slots.length<3||slots.length>9||slots.some(s=>!s.w||!/^[\p{L}\p{N}][\p{L}\p{N}'’\-]*$/u.test(s.w)))return false;
+    const full=slots.map((s,i)=>({...s,fixed:i===0&&!brave,ok:false}));
+    const tiles=shuffle(full.filter(s=>!s.fixed).map(s=>({t:s.w,used:false})));
+    items.push({itemId:n.refId,field:'practice',variant:n.goal,sentence,slots:full,tiles,placed:full.map(()=>null),misses:0,hinted:false,solved:false,showRule:false});
+  }
+  round.items.splice(0,round.items.length,...items);return true;
+}
 function roadBuild(round,ref){
   if(!round || !ref || state.courseReturn) return round;
+  const focused=feRoadBuildFocus(round,ref);
   const n=roadVisit('build',ref),lv=state.profile.level,es=TTS_LANG.startsWith('es');
   if(n<2) return round;
   const fix=it=>{
@@ -19139,7 +19158,7 @@ function roadBuild(round,ref){
     [it.mix[pair[0]],it.mix[pair[1]]]=[it.mix[pair[1]],it.mix[pair[0]]];
     it.mode='fix';
   };
-  if(n===2){round.items.forEach(fix);return round;}
+  if(n===2 || focused){round.items.forEach(fix);return round;}
   const reply=n>=4;
   const bank=reply ? (lv==='A1'?ROAD_REPLIES[es?'es':'en']:[]) : (es?ROAD_BUILD_ES:ROAD_BUILD_EN)[lv]||[];
   const entries=shuffle(bank.filter(x=>(state.progress.completedTraps||[]).includes('g-'+lv+'-'+x[0])));

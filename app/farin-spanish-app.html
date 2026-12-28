@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v185">
+<meta name="fe-app-release" content="farin-spanish-v186">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -32844,10 +32844,11 @@ function pathBuildRound(level, ch, free){
 // choice in the arc (both saved: replay from the first); the first chapter then offers "Read chapter {b}".
 function pathRoundForRef(refId){
   const r = pathRefParts(refId); if(!r) return null;
-  let ch = r.ch;
-  if(r.chB !== r.ch){ const done = pathArcChoices(r.level); if(done[r.ch] && !done[r.chB]) ch = r.chB; }
-  const round = pathBuildRound(r.level, ch, false);
-  if(round && ch < r.chB && pathChapter(r.level, r.chB)) round.next = r.chB;
+  const complete=ycRoadmapCardDone(refId),bound=ycEligible(refId)?ycCardOf(refId):null;
+  let ch=bound?bound.ch[0]:r.ch;
+  if(!bound&&!complete&&r.chB!==r.ch){const done=pathArcChoices(r.level);if(done[r.ch]&&!done[r.chB])ch=r.chB;}
+  const round=pathBuildRound(r.level,ch,complete);
+  if(round){round.roadmapReplay=complete;if(!bound&&!complete&&ch<r.chB&&pathChapter(r.level,r.chB))round.next=r.chB;}
   return round;
 }
 // Games shelf: replay a chapter already played (latest arc), fresh choices, nothing saved.
@@ -33062,44 +33063,29 @@ function ycBorrows(refId){ const r = pathRefParts(refId); return !!r && r.level 
    replays one chapter (1, 2, … 6, round again), still completing. A card from the 2-chapter builds: an open one plays the chapter
    the learner is in (a saved run) or its next unplayed one, then completes; a finished one replays its last chapter. */
 function ycCard(refId){ const c = ycCardOf(refId); return c ? c.ch.slice() : null; }
+function ycRoadmapCardDone(refId){
+  if((state.progress.completedGames||[]).includes(refId))return true;
+  const n=(state.roadmap||[]).find(x=>x?.type==='game'&&x.gameKind==='path'&&x.refId===refId);
+  return !!(n&&state.progress.roadmapChecked?.[roadmapNodeId(n)]);
+}
 function ycCardOf(refId){
-  const r = pathRefParts(refId); if(!r) return null;
-  const own = r.level === 'A1', alb = ycAlbumLevelOf(refId), f = ycFreeOf(alb) || {}, cards = (f.cards && typeof f.cards === 'object') ? f.cards : {};
-  const c = cards[refId], chs = own ? ycPathView().choices : ycShelfView(alb).choices;
-  if(c && Array.isArray(c.ch) && c.ch.length === 1) return c;
-  // a card done before it had a chapter on this album's save (an A2 card played with the borrowed A1 album until 2026-11-13): it replays
-  // chapter 1, so it never takes a chapter from the cards still to come
-  const pair = c && Array.isArray(c.ch) && c.ch.length ? c.ch : (own ? (r.chB !== r.ch ? [r.ch, r.chB] : [r.ch]) : [1]);
-  const doneCard = (c && c.finished) || (!c && (state.progress.completedGames || []).indexOf(refId) >= 0);
-  if(doneCard && pair) return {ch:[pair[pair.length - 1]], replay:true, finished:true};
-  const run = own ? pathState().ycRun : f.run;
-  if(run && run.ch >= 1 && run.ch <= PATH_CH && !chs[run.ch]) return {ch:[run.ch], replay:false};   // the chapter the learner is in
-  const held = new Set();
-  Object.keys(cards).forEach(id=>{ const x = cards[id]; if(id !== refId && x && !x.finished && !x.replay && Array.isArray(x.ch)) x.ch.forEach(n=>{ if(!chs[n]) held.add(n); }); });
-  for(let n = 1; n <= PATH_CH; n++) if(!chs[n] && !held.has(n)) return {ch:[n], replay:false};
-  const rp = f.rp >= 1 && f.rp <= PATH_CH ? f.rp : 1;
-  return {ch:[rp], replay:true};
+  const r=pathRefParts(refId);if(!r)return null;
+  const own=r.level==='A1',alb=ycAlbumLevelOf(refId),f=ycFreeOf(alb)||{},cards=f.cards&&typeof f.cards==='object'?f.cards:{};
+  const c=cards[refId],chs=own?ycPathView().choices:ycShelfView(alb).choices;
+  const valid=n=>Number.isInteger(n)&&n>=1&&n<=PATH_CH&&(n===r.ch||n===r.chB);
+  const held=Array.isArray(c?.ch)?c.ch.filter(valid):[];
+  const finished=!!(c?.finished||ycRoadmapCardDone(refId));
+  // A saved assignment is valid only when it names this card’s intended chapter(s), never a chapter taken from the global next pool.
+  // Without one legitimate stored chapter, legacy pairs consistently start at their first named chapter.
+  const chapter=held.length===1?held[0]:r.ch;
+  return Object.assign({},c||{},{ch:[chapter],replay:!!(finished||(held.length===1&&c?.replay)||chs[chapter]),finished,done:Array.isArray(c?.done)?c.done.slice():[]});
 }
 function ycBorrowCard(refId){ return ycCardOf(refId); }
 /* The chapter a Your Call card will play, for its title (2026-11-13: "the title can differ from what plays"). Resolved at render time
    in page order: a card that holds a chapter (taken, under way, done) shows it; the open cards after it take the next unplayed
    chapters in turn, as they will when the learner reaches them. Read-only. */
 function ycTitleChapter(it){
-  const rm = currentRoadmap(), virt = new Set();
-  for(const n of rm){
-    if(!n || n.type !== 'game' || n.gameKind !== 'path' || !ycEligible(n.refId)) continue;
-    const c = ycCardOf(n.refId); if(!c) continue;
-    const alb = ycAlbumLevelOf(n.refId), cards = (ycFreeOf(alb) || {}).cards || {};
-    const held = !!(c.finished || (cards[n.refId] && Array.isArray(cards[n.refId].ch) && cards[n.refId].ch.length === 1));
-    let ch = c.ch[0];
-    if(!held && !c.replay && virt.has(alb + ch)){
-      const r = pathRefParts(n.refId), chs = (r && r.level === 'A1' ? ycPathView() : ycShelfView(alb)).choices;
-      for(let m = 1; m <= PATH_CH; m++) if(!chs[m] && !virt.has(alb + m)){ ch = m; break; }
-    }
-    if(!held) virt.add(alb + ch);
-    if(n === it || n.refId === it.refId) return ch;
-  }
-  const c = ycCardOf(it.refId); return c ? c.ch[0] : 0;
+  const c=it&&ycCardOf(it.refId);return c?c.ch[0]:0;
 }
 function ycFreeRec(level){
   const pr = state.progress, lv = level || ycShelfLevel();
@@ -33111,8 +33097,13 @@ function ycFreeRec(level){
 }
 // the card opens: its pair is kept on the save, so it stays the same until the card is done
 function ycBorrowAssign(refId){
-  const f = ycFreeRec(ycAlbumLevelOf(refId)), c = f.cards[refId];
-  if(!c || !Array.isArray(c.ch) || c.ch.length !== 1){ f.cards[refId] = Object.assign({done:[]}, ycCardOf(refId)); if(!Array.isArray(f.cards[refId].done)) f.cards[refId].done = []; save(); }
+  const f=ycFreeRec(ycAlbumLevelOf(refId)),prior=f.cards[refId],resolved=ycCardOf(refId);
+  if(!resolved)return null;
+  if(!prior||!Array.isArray(prior.ch)||prior.ch.length!==1||prior.ch[0]!==resolved.ch[0]||!!prior.finished!==resolved.finished||!!prior.replay!==resolved.replay){
+    // Preserve all prior fields and per-card notes; only normalize the chapter binding/replay metadata.
+    const legacy=prior&&Array.isArray(prior.ch)&&prior.ch.some(n=>n!==resolved.ch[0])?{legacyCh:Array.isArray(prior.legacyCh)?prior.legacyCh.slice():prior.ch.slice()}:{};
+    f.cards[refId]=Object.assign({},prior||{},legacy,resolved);save();
+  }
   return f.cards[refId];
 }
 // a chapter of an A1-album card at A1 played to its end: the card notes it (a replay card leaves the saved arc as it is)
@@ -33145,7 +33136,7 @@ function ycBorrowCommit(refId, res){
     const r = pathRefParts(refId), pr = state.progress;
     if(r && r.level === res.level){ if(!pr.srs) pr.srs = {}; if(!pr.srs[res.souvenir.id]){ const e = pr.srs[res.souvenir.id] = {kind:'vocab', box:0, hi:0, vi:0}; srsSetBox(e, 0); } }
   }
-  f.run = null; f.date = todayISO();
+  if(f.run&&(f.run.roadmapRefId===refId||(!f.run.roadmapRefId&&f.run.ch===res.ch)))f.run=null; f.date=todayISO();
   save();
 }
 function ycBorrowDone(refId){
@@ -33209,20 +33200,20 @@ function ycCommit(res){
 function ycExtra(ds, handler){
   if(ds.kind !== 'path') return Promise.resolve({});
   const shelf = handler === 'shelf-play';
-  if(!shelf && !ycEligible(ds.refId)) return Promise.resolve({});
+  if(!shelf){ycPending=null;if(!ycEligible(ds.refId))return Promise.resolve({});}
   return ycLoadAlbum(shelf ? 'A1' : ycAlbumLevelOf(ds.refId)).then(C=>{
     if(shelf) return ycShelfPoster();   // Games shelf: the comic for every learner (ycShelf)
     const card = ycCard(ds.refId);
     if(!ycReadyFor(ds.refId)) return {};
     const borrow = ycBorrows(ds.refId), alb = ycAlbumLevelOf(ds.refId), view = borrow ? ()=>ycShelfView(alb) : ycPathView;   // not A1: the album's shared save
     return YourCall.poster(C, view(), {ui:LANG, card, muted:()=>sfxMuted,   // muted: the poster's sea bed follows the sound toggle
-      onChapter:(n, o)=>{ ycPending = {n, replay:!!(o && o.replay)}; Theatre.play(); },
+      onChapter:(n, o)=>{ if(!card.includes(n))return;ycPending = {n, refId:ds.refId, replay:false}; Theatre.play(); },
       onAlbum:()=>YourCall.album({root:(window.Theatre && Theatre.stageEl()) || document.body, content:C, path:view(), ui:LANG})})
-      .then(cfg=>Object.assign(ycBorrowNotes(cfg, card), borrow ? {level:C.level} : {}, {onClose:()=>{ if(ycGame){ ycGame.destroy(); ycGame = null; } try{ YourCall.hush(); }catch(e){} }}));
+      .then(cfg=>{const result=ycBorrowNotes(cfg,card);for(const it of result.strip||[])if(!card.includes(it.n)){it.state='locked';it.onTap=null;it.note=L('Open this chapter from its own roadmap card.','Bu bölümü kendi yol haritası kartından aç.','این فصل را از کارت خودش در نقشه راه باز کن.','Abre este capítulo desde su propia tarjeta de la ruta.');}return Object.assign(result,borrow?{level:C.level}:{},{onClose:()=>{if(ycGame){ycGame.destroy();ycGame=null;}try{YourCall.hush();}catch(e){}}});});
   }).catch(()=>({}));
 }
 function ycStart(params){
-  if(!params.free){ if(!ycBorrows(params.refId)) ycBegin('A1'); ycBorrowAssign(params.refId); }   // the card's one chapter
+  if(!params.free){const bound=ycBorrowAssign(params.refId);if(!bound)return;if(!ycBorrows(params.refId)&&!bound.finished&&!bound.replay)ycBegin('A1');}   // replay never replaces the learner's current arc
   go('game-yc', Object.assign({round:{level:'A1', ch:0, finished:false}}, params));
 }
 /* Games shelf (2026-11-12, Farin could not find the new Your Call): the comic album for every learner at any level, as free play.
@@ -33350,15 +33341,12 @@ function ycMount(){
   const shelf = !!(vp.free && vp.shelf);   // Games shelf: free play on its own record (ycShelf); progress.path is not read or written
   const borrow = !vp.free && ycBorrows(vp.refId);   // not A1's own card: the album's shared comic save, never progress.path
   const bc = vp.free ? null : ycBorrowAssign(vp.refId);   // the card's one chapter (any level), kept on the card until it is done
-  const p = (shelf || borrow) ? null : pathState(), card = vp.free ? [pend ? pend.n : ((shelf && ycShelfNext()) || 1)] : (pend && pend.replay ? [pend.n] : bc.ch.slice());
-  const chs = borrow ? ycShelfView(alb).choices : (p ? p.choices : []);
-  const played = n=>bc && bc.replay ? (bc.done || []).indexOf(n) >= 0 : !!chs[n];   // a replay pair counts what this card replayed
-  const replay = !!vp.free || !!(pend && pend.replay);
-  let startCh = pend ? pend.n : (vp.free ? card[0] : (card.every(played) ? card[0] : card.find(n=>!played(n))));
-  // chapter flow (UI0ejg05): never start after an unplayed earlier chapter of the same step (the strip used to open chapter 2 first)
-  if(pend && !replay && card.includes(pend.n)){ const first = card.find(n=>!played(n)); if(first && first < pend.n) startCh = first; }
-  const run = borrow ? (ycFreeOf(alb) || {}).run : (p && p.ycRun);
-  const resume = !replay && run && card.includes(run.ch) ? run : null;
+  if(!vp.free&&!bc)return;
+  const p=(shelf||borrow)?null:pathState(),card=vp.free?[pend?pend.n:((shelf&&ycShelfNext())||1)]:bc.ch.slice();
+  // Only the current roadmap card owns its chapter; a stale strip tap cannot redirect it.
+  const replay=!!vp.free||ycRoadmapCardDone(vp.refId),startCh=card[0];
+  const run=borrow?(ycFreeOf(alb)||{}).run:(p&&p.ycRun);
+  const resume=!replay&&!bc?.replay&&run&&card.includes(run.ch)&&(!run.roadmapRefId||run.roadmapRefId===vp.refId)?run:null;
   // autoReturn (2026-11-12): the chapter's end screen holds ~3.5 s with a quiet countdown (a tap goes sooner), then back to the roadmap / Games
   ycGame = YourCall.start({root, content:C, ui:LANG, brave:gameBrave('path'), chapters:card, start:startCh, mode:replay ? 'replay' : 'card', resume, theatre:window.Theatre || null,
     autoReturn:{ms:3500, to:vp.shelf ? 'games' : 'map'},
@@ -33366,8 +33354,8 @@ function ycMount(){
       // o.sex ('f' | 'm'): a character's line in its gender (ttsCastPick, 2026-11-23); without it, the accent's / narrator's voice as before
       speak:(t, o)=>new Promise(ok=>{ try{ ttsSpeak(t, o && o.rate ? o.rate * 0.92 : 0.92, {end:ok, error:ok}, o && (o.sex === 'f' || o.sex === 'm') ? {sex:o.sex} : null); }catch(e){ ok(); } }),
       stopSpeech:stopAllSpeech, muted:()=>sfxMuted, readAloud:ycReadAloud, reduced:reducedMotion, path:shelf ? ycShelfView : (borrow ? ()=>ycShelfView(alb) : ycPathView),
-      saveRun:shelf ? null : (borrow ? r=>{ ycFreeRec(alb).run = r; save(); } : r=>{ pathState().ycRun = r; save(); }),
-      commit:shelf ? null : (borrow ? res=>ycBorrowCommit(vp.refId, res) : (bc && bc.replay ? res=>{ ycCardNote(vp.refId, res.ch); save(); } : res=>{ ycCommit(res); ycCardNote(vp.refId, res.ch); save(); }))},
+      saveRun:replay||bc?.replay?null:(borrow?r=>{const f=ycFreeRec(alb);if(r)f.run=Object.assign({},r,{roadmapRefId:vp.refId});else if(f.run&&(f.run.roadmapRefId===vp.refId||(!f.run.roadmapRefId&&f.run.ch===startCh)))f.run=null;save();}:r=>{const a=pathState();if(r)a.ycRun=Object.assign({},r,{roadmapRefId:vp.refId});else if(a.ycRun&&(a.ycRun.roadmapRefId===vp.refId||(!a.ycRun.roadmapRefId&&a.ycRun.ch===startCh)))a.ycRun=null;save();}),
+      commit:replay?null:(borrow?res=>ycBorrowCommit(vp.refId,res):(bc&&bc.replay?res=>{ycCardNote(vp.refId,res.ch);save();}:res=>{ycCommit(res);ycCardNote(vp.refId,res.ch);save();}))},
     roadRead:!vp.free && !replay && !resume && roadVisitOnly(vp.refId,'path') ? n=>roadPrompt(roadChapter(vp.refId,n)) : null,
     onChapterDone:shelf ? ycShelfSave : null,
     onPause:()=>{ ycGame = null; backToRoadmap(); },
@@ -33511,9 +33499,9 @@ function pathFreeBind(){
 }
 function pathFinish(vp, round){
   round.finished = true; round.finishedAt = Date.now();
-  if(!vp.free) pathCommit(round);
-  // a chapter pair completes its roadmap card only after its second chapter (rotation v3)
-  if(vp.free || !round.next) markGameComplete(vp.refId);
+  if(!vp.free&&!round.roadmapReplay)pathCommit(round);
+  // Existing unfinished legacy pair behavior is preserved; replay never changes the saved arc or completion.
+  if(!round.roadmapReplay&&(vp.free||!round.next))markGameComplete(vp.refId);
   save(); render();
 }
 // One handler for the screen's taps: next beat, pick an option, translation toggle, a glossed word.
@@ -40052,7 +40040,8 @@ const CASE_SEASONS = {A1:['a1-where-is-captain','a1-wrong-coat'], A2:['a2-regatt
 // a Harbour Files card opens the episode its refId names (mystery-<L>-s<N>-e<k>, 2026-11-30); an older mystery-<L>-s<N>-p<d> step: the Nth
 // of those on the page opens episode N of the level's season (caseStepEpOn). A solved card tapped again replays the same one.
 function caseEpisodeForStep(refId){
-  const x = caseStepEpOn(currentRoadmap(), refId);
+  const rm=currentRoadmap();if(!rm.some(n=>n?.type==='game'&&n.gameKind==='mystery'&&n.refId===refId))return null;
+  const x=caseStepEpOn(rm,refId);
   return x ? ((CASE_SEASONS[x.level] || [])[x.ep - 1] || null) : null;
 }
 // the shelf replays a solved episode only (none solved: Case Closed v2 stays off the shelf)
@@ -40178,7 +40167,7 @@ function g2Prep(ds){
     p = !project ? Promise.reject(new Error('no delivered cozy project')) : g2LoadFiles('cozy-chores', ['chores.css', 'engine.js']).then(()=>CozyChores.load({appRoot:'', project})).then(data=>({project, data}));
   } else if(kind === 'mystery'){
     p = g2LoadFiles('case-closed', ['case.css', 'engine.js']).then(()=>{
-        const episode = free ? caseShelfEpisode() : (caseEpisodeForStep(ds.refId) || CaseClosed.episodeFor(level, g2Host('mystery').loadCases()));
+        const episode=free?caseShelfEpisode():caseEpisodeForStep(ds.refId);
         if(!episode) throw new Error('no solved case for the shelf');
         return CaseClosed.load({appRoot:'', episode}); })
       .then(data=>{ try{ if(CaseClosed.warm) CaseClosed.warm(data, '', 4); }catch(e){} return {data}; });   // its first 4 pictures, in play order (the rest when it starts)

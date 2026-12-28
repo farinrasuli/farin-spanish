@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v185';   // Private lessons, memberships and learner review
+const CACHE = 'farin-spanish-v186';   // Private lessons, memberships and learner review
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -294,8 +294,8 @@ const REQUIRED_RELEASE_ART = [
   }
 ];
 const EXPECTED_TITLE = '<title>Farin Spanish</title>';
-const REQUIRED_SHELL_SIZE = 7748798;
-const REQUIRED_SHELL_SHA256 = '9b5485bd338346a6df9565b09f432e2af82d72a47b930b302bc0db4d7d722be1';
+const REQUIRED_SHELL_SIZE = 7748732;
+const REQUIRED_SHELL_SHA256 = 'e75f024842a334ec2ee15dbe92be6d5b4471adc96fa6a10d26ff6b9602f6dd5d';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {
@@ -544,7 +544,7 @@ async function optionalVerifiedBytes(res,a,network){
   if(!res||res.status!==200||!res.body||(network&&(res.redirected||res.url!==a.url)))throw Error('Optional HTTP mismatch');
   const type=(res.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
   if(type!==a.mime)throw Error('Optional MIME mismatch');
-  if(!Number.isSafeInteger(a.size)||a.size<1||a.size>(a.mime==='application/json'?128*1024:220*1024))throw Error('Optional size cap');
+  if(!Number.isSafeInteger(a.size)||a.size<1||a.size>(a.mime==='application/json'?128*1024:512*1024))throw Error('Optional size cap');
   const reader=res.body.getReader(), out=new Uint8Array(a.size);let at=0;
   try{
     for(;;){
@@ -572,7 +572,7 @@ async function optionalSaveBounded(cache,key,response){
       const suffix=u.startsWith(keyPrefix)?u.slice(keyPrefix.length):'';
       const m=/^[a-f0-9]{64}-([1-9][0-9]*)\.(json|webp)$/.exec(suffix);
       const size=m&&Number(m[1]);
-      if(!m||!Number.isSafeInteger(size)||size>(m[2]==='json'?128*1024:220*1024)){
+      if(!m||!Number.isSafeInteger(size)||size>(m[2]==='json'?128*1024:512*1024)){
         if(!await cache.delete(r))throw Error('Optional cache cleanup failed');continue;
       }
       if(r.url===key)continue;

@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v199">
+<meta name="fe-app-release" content="farin-spanish-v200">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -23306,11 +23306,11 @@ function plusLabelStar(){
 
 
 function feCoachLockedMarkup(p,route=false){
-  const line=CL('I’m your personal coach. I spot your mistakes and practise with you.','Ben senin kişisel koçunum. Hatalarını fark eder, seninle birlikte pratik yaparım.','من کوچ شخصی تو هستم. اشتباهاتت را پیدا می‌کنم و با هم تمرین می‌کنیم.','Soy tu coach personal. Detecto tus errores y practico contigo.');
+  const line=CL('Hi, I’m FE, your personal coach. Let’s work on the areas you find tricky!','Merhaba, ben FE, kişisel koçunum. Zorlandığın konular üzerinde birlikte çalışalım!','سلام، من فی، کوچ شخصی تو هستم. بیا روی بخش‌هایی که برات سختن با هم کار کنیم!','¡Hola, soy FE, tu coach personal. Trabajemos en lo que más te cuesta!');
   const label=esc(CL('Coach','Coach','کوچ','Coach'));
   const close=route?'<button type="button" class="fe-coach-dismiss" data-action="fe-route-preview">'+esc(CL('Skip','Atla','رد شدن','Omitir'))+'</button>':'';
   const cta=!mbBazaar()?'<button type="button" class="fe-coach-plan" data-action="mb-open">'+esc(CL('See plans','Paketleri gör','مشاهدهٔ پلن‌ها','Ver planes'))+'</button>':'';
-  return '<section class="fe-coach-lock" aria-label="'+label+'"><div class="fe-coach-scene"><img class="fe-coach-avatar" src="art/fe/coach-poses/patient.webp" alt="" aria-hidden="true"><div class="fe-coach-bubble">'+esc(line)+'</div></div><div class="fe-coach-lock-body"><div class="fe-coach-lock-tag">'+plusLabelStar()+' '+label+' · <bdi>Plus &amp; Guided</bdi></div>'+(cta||close?'<div class="fe-coach-lock-actions">'+cta+close+'</div>':'')+'</div></section>';
+  return '<section class="fe-coach-lock" aria-label="'+label+'"><div class="fe-coach-scene"><img class="fe-coach-avatar" src="art/fe/coach-poses/patient.webp" alt="" aria-hidden="true"><div class="fe-coach-bubble">'+esc(line)+'</div></div><div class="fe-coach-lock-body"><div class="fe-coach-lock-tag">'+plusLabelStar()+' <span aria-hidden="true">🔒</span> '+label+' · <bdi>Plus &amp; Guided</bdi></div>'+(cta||close?'<div class="fe-coach-lock-actions">'+cta+close+'</div>':'')+'</div></section>';
 }
 
 function harbourForYou(p){
@@ -23394,10 +23394,23 @@ function harbourRoad(p, roadmap, currentIndex, meta){
   const progressLabel = CL('Roadmap progress','Yol haritası ilerlemesi','پیشرفت نقشه‌ی راه','Progreso de la ruta');
   const coachNow=feCoachStopCurrent(p,roadmap,currentIndex)>=0;
   const upcoming = [];
+  const coachEnabled=!(typeof starterOn==='function'&&starterOn(p));
+  const paid=['plus','guided'].includes(mbPlan());
   for(let i=currentIndex+(coachNow?0:1); i<roadmap.length && upcoming.length<2; i++){
+    // The full roadmap inserts an optional Coach before every eighth-indexed
+    // raw node; reflect that same future stop in Home, without adding progress.
+    if(coachEnabled && i>currentIndex && i%8===0 && !feCoachStopSeen(feCoachStopKey(p,roadmap,i))){
+      upcoming.push({coach:i});
+      if(upcoming.length===2)break;
+    }
     if(!isRoadmapNodeDone(roadmap[i])) upcoming.push(i);
   }
   const stops = upcoming.map((idx,k)=>{
+    if(typeof idx==='object'){
+      const label=CL('Coach · Plus & Guided','Coach · Plus & Guided','کوچ · Plus & Guided','Coach · Plus & Guided');
+      const lock=paid?'':'<span class="map-coach-lock" aria-hidden="true">🔒</span>';
+      return `<button class="map-stop ${k===0?'hobbies':'listen'} map-coach-upcoming" data-action="roadmap-locked" data-coach-boundary="${idx.coach}" aria-label="${esc(label)}"><span class="stop-mark" aria-hidden="true">${harbourMapGlyph('practice',ICONS.book)}</span><b dir="auto">${esc(CL('Coach','Coach','کوچ','Coach'))} ${plusLabelStar()}${lock}</b></button>`;
+    }
     const node = roadmap[idx];
     const info = meta[node.type] || {ic:ICONS.book,label:CL('Lesson','Ders','درس','Lección')};
     const name = feOptionalPrototype().lessonTitle(node) || nodeTitle(node);

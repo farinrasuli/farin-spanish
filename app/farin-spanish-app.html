@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v209">
+<meta name="fe-app-release" content="farin-spanish-v210">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -13718,9 +13718,7 @@ function claimLogin(name, password, code){
     }).then(doc=>{
       const d = doc.exists ? (doc.data() || {}) : {};
       if(d.loginFor && d.loginFor !== code && !d.revoked) return {status:'taken'};
-      // Since 2026-11-15 the login doc keeps the password too, so the admin can show it (Farin: "their password that they chose").
-      // A get needs this doc's id, which is made from this very name + password; only the admin's LIST of progress sees every login.
-      return ref.set({kind:'login', app:LOGIN_APP, loginFor:code, revoked:false, savedAt:Date.now(), loginName:String(name || '').trim(), pass:String(password)},
+      return ref.set({kind:'login', app:LOGIN_APP, loginFor:code, revoked:false, savedAt:Date.now(), loginName:String(name || '').trim()},
         {createOnly:!doc.exists, matchTime:doc.updateTime, requireAck:true})
         .then(()=>({status:'ok', id})).catch(err=>{
           if(err.code === 'ALREADY_EXISTS' || err.code === 'FAILED_PRECONDITION') return {status:'taken'};
@@ -41398,14 +41396,11 @@ const HANDLERS = {
     if(name.length < 2 || !password){ state.viewParams = {mode:'password', name, pwError:'wrong'}; render(); return; }
     if(typeof firebase === 'undefined'){ state.viewParams = {mode:'password', name, pwError:'network'}; render(); return; }
     farinPwBusy = true; state.viewParams = {mode:'password', name}; render();
-    let loginId = '';
     loginDocId(name, password)
-      .then(id=>{ loginId = id; return firebase.firestore().collection('progress').doc(id).get(); })
+      .then(id=>firebase.firestore().collection('progress').doc(id).get())
       .then(doc=>{
         const d = doc.exists ? (doc.data() || {}) : {};
         if(!d.loginFor || d.revoked || d.app !== LOGIN_APP) return false;
-        // a login made before 2026-11-15 kept no password: add it now, so the admin's Users list can show it
-        if(d.pass !== password) firebase.firestore().collection('progress').doc(loginId).set({pass:password, loginName:name}, {merge:true}).catch(()=>{});
         farinPwBusy = false;
         return restoreFromCode(d.loginFor);
       })
@@ -55736,7 +55731,7 @@ function adminLoginsIndex(docs){
   docs.forEach(d=>{
     if(d.id.indexOf(LOGIN_DOC_PREFIX) !== 0 || d.kind !== 'login' || !d.loginFor || d.revoked) return;
     const o = m[d.loginFor];
-    if(!o || (Number(d.savedAt) || 0) > (Number(o.savedAt) || 0)) m[d.loginFor] = d;
+    if(!o || (Number(d.savedAt) || 0) > (Number(o.savedAt) || 0)) m[d.loginFor] = {app:d.app, savedAt:d.savedAt, loginName:d.loginName};
   });
   return m;
 }
@@ -55744,14 +55739,12 @@ function adminPersonLogin(p){
   return p.accounts.map(u=>adminLoginsByCode[u.id]).filter(d=>d && (d.app || 'en') === p.app)
     .sort((a, b)=>(Number(b.savedAt) || 0) - (Number(a.savedAt) || 0))[0] || null;
 }
-function adminPersonPassword(p){
+function adminPersonLoginStatus(p){
   const d = adminPersonLogin(p);
-  if(d && d.pass) return {pass:String(d.pass), name:String(d.loginName || '')};
-  if(d) return {note:'Not saved yet · shows after their next login'};   // a login made before 2026-11-15
-  if(p.hasLogin) return {note:'Login not found'};
-  return {note:p.accounts.some(u=>u.profile.passwordPending) ? 'Not saved (they were offline)' : 'No password'};
+  return d ? {configured:true, note:'Configured', name:String(d.loginName || '')}
+    : {configured:false, note:p.hasLogin ? 'Needs checking' : 'Not configured'};
 }
-function adminPasswordHtml(p){ const pw = adminPersonPassword(p); return pw.pass ? `<code>${esc(pw.pass)}</code>` : `<span style="color:var(--ink-faint); font-weight:600;">${esc(pw.note)}</span>`; }
+function adminLoginStatusHtml(p){ return '<span style="color:var(--ink-faint); font-weight:600;">' + esc(adminPersonLoginStatus(p).note) + '</span>'; }
 function adminPersonPhone(p){ const u = p.contact || p.accounts.find(o=>o.profile.contactPhone); return (u && u.profile.contactPhone) || ''; }
 function adminDateTime(ms){ return ms ? new Date(Number(ms)).toLocaleString('en-GB', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—'; }
 function adminPersonLastPlayed(p){
@@ -55771,12 +55764,12 @@ function adminUserCopy(el){
   else window.prompt('Copy:', v);
 }
 function adminUserFactsHtml(p){
-  const pw = adminPersonPassword(p), phone = adminPersonPhone(p), more = p.accounts.length - 1;
+  const login = adminPersonLoginStatus(p), phone = adminPersonPhone(p), more = p.accounts.length - 1;
   const faint = s=>`<i class="ap-ufaint">${esc(s)}</i>`;
-  const as = pw.pass && pw.name && normalizeLoginName(pw.name) !== normalizeLoginName(p.profile.name) ? ' ' + faint('logs in as “' + pw.name + '”') : '';
+  const as = login.configured && login.name && normalizeLoginName(login.name) !== normalizeLoginName(p.profile.name) ? ' ' + faint('logs in as “' + login.name + '”') : '';
   const wa = phone ? ` <a class="ap-wa" href="${esc(waLinkTo(phone, 'Hi ' + (p.profile.name || '') + '! This is your Farin English teacher.'))}" target="_blank" rel="noopener">WhatsApp</a> <a class="ap-wa" href="${esc(tgLinkTo(phone, 'Hi ' + (p.profile.name || '') + '! This is your Farin English teacher.'))}" target="_blank" rel="noopener">Telegram</a>` : '';   // Telegram too (2026-11-19)
   return `<div class="ap-ufacts">
-      <div><span>Password</span><b>${pw.pass ? adminCopyBtn(pw.pass, '<code>' + esc(pw.pass) + '</code>') + as : faint(pw.note)}</b></div>
+      <div><span>Login setup</span><b>${faint(login.note) + as}</b></div>
       <div><span>Recovery code</span><b>${adminCopyBtn(p.id, '<code>' + esc(p.id) + '</code>')}${more ? ' ' + faint('+' + more + ' older') : ''}</b></div>
       <div><span>Number</span><b>${phone ? adminCopyBtn(phone, '<bdi dir="ltr">' + esc(phone) + '</bdi>') + wa : faint('No number')}</b></div>
     </div>`;
@@ -55853,7 +55846,7 @@ function loadAdminUsers(changesOnly){
     if(version !== adminDirectoryVersion) return;
     adminUsersHidden = (hiddenDoc.exists && (hiddenDoc.data() || {}).hidden) || [];
     const docs = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id}));
-    const logins = since ? adminLoginsByCode : adminLoginsIndex(docs);   // the name + password logins: the Users card shows each learner's password
+    const logins = since ? adminLoginsByCode : adminLoginsIndex(docs); // login status metadata only
     const users = docs
       .filter(u=>u.id.indexOf(LOGIN_DOC_PREFIX) !== 0 && u.id.indexOf(REVIEW_DOC_PREFIX) !== 0 && u.kind !== 'login' && u.kind !== 'waitlist' && u.profile)
       .map(u=>{
@@ -56214,7 +56207,7 @@ function renderAdminUserProfile(p){
     ${adminSrcProfileHtml(p)}
     ${sec('Account', 'Login and records', `<div class="ap-card">
       ${kv('Password login', p.loginNames.length ? '✓ as ' + p.loginNames.map(n=>'“' + esc(n) + '”').join(', ') : pf.passwordPending ? 'pending (offline when set)' : '—')}
-      ${kv('Password', adminPasswordHtml(p))}
+      ${kv('Login setup', adminLoginStatusHtml(p))}
       ${pf.clubCode ? kv('1-to-1 pass', esc(pf.clubCode)) : ''}
       ${kv('Joined', p.joined ? adminDate(p.joined) : faint('before tracking'))}
       ${kv('Recovery code', `<code>${esc(u.id)}</code>${many ? ' ' + faint('newest') : ''}`)}

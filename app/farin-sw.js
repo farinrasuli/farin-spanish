@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v216';   // Private lessons, memberships and learner review
+const CACHE = 'farin-spanish-v217';   // Private lessons, memberships and learner review
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -37,7 +37,7 @@ const PATH_RE = /\/path\/[^/?#]+\.webp$/;
 const APP_ART_PRECACHE = [
   'art/brand-clay-v1/fe-unit-knit-fill-v1.svg', // optional verified C roadmap art
   'art/brand-clay-v1/fe-unit-knit-track-v1.svg', // optional verified C roadmap art
-  'art/brand-clay-v1/fe-unit-road-icons-v1.webp', // optional verified C roadmap art
+  'art/brand-clay-v1/fe-unit-road-icons-v2.webp', // optional verified C roadmap art
   'art/brand-clay-v1/fe-unit-star-v1.svg', // optional verified C roadmap art
 
   'art/brand-clay-v1/fe-bus-splash-town-v3.webp',   // optional verified visual warm cache
@@ -223,8 +223,8 @@ const REQUIRED_RELEASE_ART = [
   }
 ];
 const EXPECTED_TITLE = '<title>FEschool</title>';
-const REQUIRED_SHELL_SIZE = 9753347;
-const REQUIRED_SHELL_SHA256 = '97a9f18ef925864ac2625e25ab8a7461a32c94761762ee6b87255dd3c2780922';
+const REQUIRED_SHELL_SIZE = 9758954;
+const REQUIRED_SHELL_SHA256 = '1b68bb36814430da04accb0c7e8c2b736ebd5ff91b21db845fab9189a5d652c1';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {
@@ -345,9 +345,9 @@ const OPTIONAL_VISUAL_ART = [
     "mime": "image/svg+xml"
   },
   {
-    "path": "art/brand-clay-v1/fe-unit-road-icons-v1.webp",
-    "size": 15076,
-    "sha256": "6be5526f8f11338f962637c305794c924ac43e34ab443c2f1be34ff8a2fce46a",
+    "path": "art/brand-clay-v1/fe-unit-road-icons-v2.webp",
+    "size": 189516,
+    "sha256": "1876c980de005929f19a7dc0771a3e53910025a9ddac804d3271643c2f2dcaac",
     "mime": "image/webp"
   },
   {

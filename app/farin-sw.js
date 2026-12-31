@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v210';   // Private lessons, memberships and learner review
+const CACHE = 'farin-spanish-v215';   // Private lessons, memberships and learner review
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -7,94 +7,8 @@ const PAGE_URL = self.registration.scope;
    shares; home2, home3, home4, the bakery, the flower shop and the building (live 2026-10-14). Add a
    room's files here when it opens or changes (and bump CACHE); the fetch rule below still caches any
    chores/*.webp on first use. */
-const ART_PRECACHE = [
-  'chores/plate-home1.webp',
-  'chores/co-char.webp',
-  'chores/co-f1-chairFront.webp',
-  'chores/co-f1-dishesClean.webp',
-  'chores/co-f1-dishesDirty.webp',
-  'chores/co-f1-lamp.webp',
-  'chores/co-f1-plantHappy.webp',
-  'chores/co-f1-plantSad.webp',
-  'chores/co-f1-shopping.webp',
-  'chores/co-f1-tableMess.webp',
-  'chores/co-f1-toys.webp',
-  'chores/co-f1-toysBasket.webp',
-  'chores/co-f1-valance.webp',
-  'chores/co-f1-view.webp',
-  'chores/co-puff.webp',
-  'chores/co-f2-basket.webp',
-  'chores/co-f2-bedEnd.webp',
-  'chores/co-f2-bedMade.webp',
-  'chores/co-f2-bedMessy.webp',
-  'chores/co-f2-binEmpty.webp',
-  'chores/co-f2-binFull.webp',
-  'chores/co-f2-books.webp',
-  'chores/co-f2-booksShelf.webp',
-  'chores/co-f2-clothes.webp',
-  'chores/co-f2-curtainsClosed.webp',
-  'chores/plate-home2.webp',
-  'chores/co-f3-blanketFolded.webp',
-  'chores/co-f3-blanketMessy.webp',
-  'chores/co-f3-bowl.webp',
-  'chores/co-f3-catHappy.webp',
-  'chores/co-f3-catHungry.webp',
-  'chores/co-f3-fire.webp',
-  'chores/co-f3-papers.webp',
-  'chores/co-f3-papersStack.webp',
-  'chores/co-f3-plantHappy.webp',
-  'chores/co-f3-plantSad.webp',
-  'chores/co-f3-sweepings.webp',
-  'chores/plate-home3.webp',
-  'chores/co-f4-balloons.webp',
-  'chores/co-f4-chairFront.webp',
-  'chores/co-f4-cups.webp',
-  'chores/co-f4-footprints.webp',
-  'chores/co-f4-lamp.webp',
-  'chores/co-f4-lights.webp',
-  'chores/co-f4-lightsGlow.webp',
-  'chores/co-f4-puddle.webp',
-  'chores/co-f4-spill.webp',
-  'chores/co-f4-tableFront.webp',
-  'chores/co-f4-towels.webp',
-  'chores/co-f4-towelsHung.webp',
-  'chores/co-f4-tray.webp',
-  'chores/co-f4-view.webp',
-  'chores/co-f4-windowClosed.webp',
-  'chores/co-f4-windowOpen.webp',
-  'chores/plate-home4.webp',
-  'chores/co-fl-bouquet.webp',
-  'chores/co-fl-flowersFresh.webp',
-  'chores/co-fl-flowersWilted.webp',
-  'chores/co-fl-hanging.webp',
-  'chores/co-fl-petals.webp',
-  'chores/co-fl-signClosed.webp',
-  'chores/co-fl-signOpen.webp',
-  'chores/co-fl-stemsLong.webp',
-  'chores/co-fl-stemsTrimmed.webp',
-  'chores/co-fl-tableFront.webp',
-  'chores/plate-flowers.webp',
-  'chores/co-bk-bulb.webp',
-  'chores/co-bk-dough.webp',
-  'chores/co-bk-doughKneaded.webp',
-  'chores/co-bk-flour.webp',
-  'chores/co-bk-loaves.webp',
-  'chores/co-bk-ovenGlow.webp',
-  'chores/co-bk-shutter.webp',
-  'chores/co-bk-traysClean.webp',
-  'chores/co-bk-traysDirty.webp',
-  'chores/plate-bakery.webp',
-  'chores/co-ext-awnings.webp',
-  'chores/co-win-bakery.webp',
-  'chores/co-win-flowers.webp',
-  'chores/co-win-home1.webp',
-  'chores/co-win-home2.webp',
-  'chores/co-win-home3-tv.webp',
-  'chores/co-win-home3.webp',
-  'chores/co-win-home4.webp',
-  'chores/plate-facade.webp'
-];
-const ART_RE = /\/chores\/[^/?#]+\.webp$/;
+const ART_PRECACHE = [];  // retired: no Open House art warmup
+const ART_RE = /$^/;  // retired legacy game art; leave generic shared assets unchanged
 /* Your Call (Story Path) painted scenes (Trello AlgNvFej, live 2026-10-14): path/<file>.webp, one town per app
    under the same file names. Chapter 1 (both scenes + its four outcome swaps, 13 files) is precached at install
    so the first chapter opens offline; chapters 2-6 are cached on first use (the app preloads a chapter's files
@@ -121,6 +35,9 @@ const PATH_RE = /\/path\/[^/?#]+\.webp$/;
    install so they show offline even before a screen first used them. One request per file, so a missing file
    never blocks the rest. The bigger menu icons stay cache-on-first-use (IMG_RE below). */
 const APP_ART_PRECACHE = [
+  'art/brand-clay-v1/fe-bus-splash-ahead-v1.webp',   // decorative FE bus startup art (optional warm cache)
+  'art/brand-clay-v1/fe-bus-splash-texture-v1.svg',   // decorative FE bus startup art (optional warm cache)
+  'art/brand-clay-v1/fe-bus-splash-wave-v1.webp',   // decorative FE bus startup art (optional warm cache)
   'art/brand-clay-v1/map.webp',
   'art/brand-clay-v1/map-christmas.webp', 'art/brand-clay-v1/icons.webp',
   'fonts/fredoka-latin.woff2',
@@ -294,8 +211,8 @@ const REQUIRED_RELEASE_ART = [
   }
 ];
 const EXPECTED_TITLE = '<title>Farin Spanish</title>';
-const REQUIRED_SHELL_SIZE = 9615806;
-const REQUIRED_SHELL_SHA256 = '82c9f34249b6fcdfa060fc60466b2c6d248596cbc478958a53e89369739281df';
+const REQUIRED_SHELL_SIZE = 9632305;
+const REQUIRED_SHELL_SHA256 = '3851294882880aeeeab6471949bba42df77e00ebdf8bad75b0846ec7de9c5a44';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {

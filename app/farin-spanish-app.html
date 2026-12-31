@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v210">
+<meta name="fe-app-release" content="farin-spanish-v215">
 <title>Farin Spanish</title>
 <style id="fe-degree-optional-css">
 .fe-degree-practice{margin:12px 0;padding:14px 16px;border:1px solid #ded7f4;background:#faf8ff;border-radius:16px;color:#30234b;max-width:100%;box-sizing:border-box;font-size:14px;line-height:1.45}
@@ -6028,6 +6028,29 @@ html[dir=rtl] .harbour-home .fe-route-unit[data-art="1"] summary{background-imag
   @media (prefers-reduced-motion: reduce){ .fe-boot-bar span{animation:none; left:30%;} }
   .fe-boot-retry{margin-top:6px; border:0; border-radius:999px; padding:12px 26px; background:var(--accent); color:var(--accent-ink); font:inherit; font-size:15px; font-weight:800; cursor:pointer;}
   .fe-boot [hidden]{display:none !important;}
+/* FEschool bus splash: visual-only, starts immediately, never awaits playback/asset decode. */
+.fe-splash-bus-boot,.fe-splash-bus-overlay{background-color:#ddbee9;background-image:url('art/brand-clay-v1/fe-bus-splash-texture-v1.svg'),radial-gradient(ellipse at 48% 19%,#f0e2f6 0%,#ddc0eb 51%,#bf94d5 100%);background-size:190px,cover;background-blend-mode:soft-light,normal;background-repeat:repeat,no-repeat;color:#542b76;isolation:isolate}
+.fe-splash-bus-boot{overflow:auto;box-sizing:border-box}
+.fe-splash-bus-brand{position:relative;display:grid;justify-items:center;gap:0;width:min(88vw,350px);flex:none;user-select:none;pointer-events:none}
+.fe-splash-welcome{font-family:'Fredoka','Nunito',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#592b7c;font-size:clamp(34px,10vw,52px);line-height:1.08;letter-spacing:-.025em;font-weight:700;text-shadow:0 2px 0 #f6eaffb5;text-align:center;direction:ltr;unicode-bidi:isolate}
+.fe-splash-road{position:relative;width:100%;height:clamp(116px,39vw,174px);overflow:visible;direction:ltr}
+.fe-splash-bus-vehicle{position:absolute;width:72%;max-width:246px;height:100%;left:50%;bottom:0;transform:translateX(-50%);animation:fe-splash-drive 2.15s ease-in-out both;isolation:isolate}
+.fe-splash-bus-vehicle::before{content:'';position:absolute;left:15%;right:14%;bottom:11%;height:5%;border-radius:50%;background:#71518f25;filter:blur(2px);pointer-events:none}
+.fe-splash-bus-body{position:absolute;inset:0;animation:fe-splash-bump 2.15s ease-in-out both}
+.fe-splash-bus-body img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.fe-splash-bus-body img[hidden]{display:none!important}
+.fe-splash-bus-wave{opacity:0;animation:fe-splash-wave 2.15s steps(1,end) both}
+.fe-splash-bus-ahead{opacity:1;animation:fe-splash-ahead 2.15s steps(1,end) both}
+.fe-splash-bus-body.fe-splash-no-wave .fe-splash-bus-ahead,.fe-splash-bus-body.fe-splash-no-ahead .fe-splash-bus-wave{animation:none!important;opacity:1}
+.fe-splash-road .sparkle{animation-duration:2.6s;pointer-events:none}
+@keyframes fe-splash-drive{0%{transform:translateX(calc(-50% - 34px))}34%,67%{transform:translateX(-50%)}100%{transform:translateX(calc(-50% + 28px))}}
+@keyframes fe-splash-bump{0%,16%,34%,67%,83%,100%{transform:translateY(0)}8%,25%,75%,92%{transform:translateY(-2px)}}
+@keyframes fe-splash-wave{0%,36%{opacity:0}39%,58%{opacity:1}62%,100%{opacity:0}}
+@keyframes fe-splash-ahead{0%,36%{opacity:1}39%,58%{opacity:0}62%,100%{opacity:1}}
+/* Preserve existing translated status and retry; only smaller secondary buddy on very short screens. */
+@media(max-height:520px){.fe-splash-bus-boot{padding:12px;gap:8px}.fe-splash-bus-brand{width:min(78vw,270px)}.fe-splash-welcome{font-size:clamp(30px,8vw,40px)}.fe-splash-road{height:110px}.fe-splash-bus-boot .wb-char{width:72px;height:72px}}
+@media(prefers-reduced-motion:reduce){.fe-splash-bus-brand *,.fe-splash-bus-vehicle,.fe-splash-bus-body,.fe-splash-road .sparkle{animation:none!important}.fe-splash-bus-vehicle{transform:translateX(-50%)}.fe-splash-bus-wave{opacity:0}.fe-splash-bus-ahead{opacity:1}.fe-splash-bus-body.fe-splash-no-ahead .fe-splash-bus-wave{opacity:1}}
+
 </style>
 <style id="fe-scenario-style">
 body.fe-scenario-active{overflow:hidden}
@@ -6189,8 +6212,110 @@ body.fe-scenario-active{overflow:hidden}
 .rl-page .sl-recap-explain{line-height:1.55;font-size:.95rem;overflow-wrap:anywhere;margin:8px 0 6px}
 .rl-page .sl-recap summary:focus-visible{outline:2px solid #7652bd;outline-offset:3px;border-radius:5px}
 </style>
-<div id="app"><div id="fe-boot" class="fe-boot" role="status" aria-live="polite">
-  <img class="fe-boot-logo" src="logo-fe-cutout.png" alt="Farin Spanish" width="120" height="120">
+<style id="fe-placement-clay-skin">
+/* FEschool clay onboarding: isolated existing learner flow, no JS/data changes. */
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)){
+  --ob-powder:#f1e4f6; --ob-powder2:#e1cce9; --ob-ink:#39234d; --ob-deep:#592b7c;
+  --ob-muted:#5e4d6c; --ob-line:#c9afd8; --ob-white:#fffaf7; --ob-orange:#b45424;
+  --ob-green:#16764b; --ob-mint:#e1f4e9;
+  --ob-shadow:0 3px 0 #dcc9e4,0 8px 18px -13px #592b7c;
+  --ob-clay:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%22320%22%20viewBox%3D%220%200%20320%20320%22%3E%3Cdefs%3E%3Cfilter%20id%3D%22clay%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.095%22%20numOctaves%3D%224%22%20seed%3D%2217%22%20stitchTiles%3D%22stitch%22%20result%3D%22material%22%2F%3E%3CfeDiffuseLighting%20in%3D%22material%22%20lighting-color%3D%22%23fff%22%20surfaceScale%3D%223.2%22%20diffuseConstant%3D%22.88%22%20result%3D%22light%22%3E%3CfeDistantLight%20azimuth%3D%22225%22%20elevation%3D%2236%22%2F%3E%3C%2FfeDiffuseLighting%3E%3CfeColorMatrix%20in%3D%22light%22%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3CfeComponentTransfer%3E%3CfeFuncR%20type%3D%22linear%22%20slope%3D%22.7%22%20intercept%3D%22.12%22%2F%3E%3CfeFuncG%20type%3D%22linear%22%20slope%3D%22.7%22%20intercept%3D%22.12%22%2F%3E%3CfeFuncB%20type%3D%22linear%22%20slope%3D%22.7%22%20intercept%3D%22.12%22%2F%3E%3C%2FfeComponentTransfer%3E%3C%2Ffilter%3E%3Cfilter%20id%3D%22grain%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.62%22%20numOctaves%3D%223%22%20seed%3D%2222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22saturate%22%20values%3D%220%22%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D%22320%22%20height%3D%22320%22%20filter%3D%22url%28%23clay%29%22%2F%3E%3Crect%20width%3D%22320%22%20height%3D%22320%22%20filter%3D%22url%28%23grain%29%22%20opacity%3D%22.21%22%2F%3E%3C%2Fsvg%3E%0A");
+  --bg:var(--ob-powder);--bg-elevated:var(--ob-white);--bg-sunken:var(--ob-powder2);
+  --ink:var(--ob-ink);--ink-soft:var(--ob-muted);--ink-faint:var(--ob-muted);
+  --border:var(--ob-line);--border-soft:var(--ob-line);
+  --fs-purple:var(--ob-deep);--fs-purple-ink:var(--ob-deep);--fs-purple-soft:var(--ob-powder2);
+  --fs-purple-2:#83539f;--fs-orange:var(--ob-orange);--fs-orange-ink:var(--ob-orange);
+  --fs-green:var(--ob-green);--fs-sel:var(--ob-mint);--fs-cta-ink:#fff;
+  box-sizing:border-box;color-scheme:light;min-height:100vh;min-height:100dvh;color:var(--ob-ink);
+  background:linear-gradient(140deg,rgba(255,255,255,.66),rgba(231,210,239,.8)),var(--ob-clay) 0 0/250px 250px,var(--ob-powder);
+}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) :is(.onb-h1,.onb-h2,.onb-q,.onb-wt,.farin-hi p b){color:var(--ob-deep);overflow-wrap:anywhere;line-height:1.26}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) :is(.onb-sub,.onb-wp,.farin-hi p,.field-hint){color:var(--ob-muted);line-height:1.65}
+.onb-q-scr .q-progress{gap:5px;padding-block-start:18px}
+.onb-q-scr .q-progress i{height:7px;background:#d8c2e0;box-shadow:inset 0 1px 3px #a685b555;border-radius:20px}
+.onb-q-scr .q-progress i.done{background:linear-gradient(180deg,#29945f,var(--ob-green));box-shadow:0 1px 2px #16764b55}
+.onb-q-scr .onb-nav :is(.back,.lang-pill){min-height:44px;background:var(--ob-white);border:1px solid var(--ob-line);color:var(--ob-deep);border-radius:999px;box-shadow:var(--ob-shadow);padding-inline:12px}
+.onb-q-scr .onb-eb{color:var(--ob-deep);font-weight:850}
+.onb-lang:not(.lsh) .farin-hi{padding:18px 12px 24px;border:1px solid #c9afd8;border-radius:28px;background:radial-gradient(ellipse at 30% 0,white,transparent 58%),linear-gradient(140deg,#f9f0fb,#e5ceee);box-shadow:var(--ob-shadow)}
+.onb-lang:not(.lsh) .farin-hi-img{max-width:100%;object-fit:contain}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-opt{
+  min-height:56px;background:linear-gradient(150deg,#fff,#fffaf7);border:1.5px solid var(--ob-line);
+  border-radius:20px;color:var(--ob-ink);box-shadow:var(--ob-shadow);padding:14px 15px;
+}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-ot b{font-size:clamp(15px,3.8vw,17px);line-height:1.42;white-space:normal;overflow-wrap:anywhere}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-ot small{font-size:14px;line-height:1.5;overflow-wrap:anywhere;color:var(--ob-muted)}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) :is(.fs-gic,.onb-lv){background:linear-gradient(150deg,#f4e9fa,#e2cbe9);color:var(--ob-deep);box-shadow:inset 0 1px 0 #fff,0 2px 0 #c9afd8}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-chk{border-color:#9c80ad;background:var(--ob-white)}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-opt.on{border:2px solid var(--ob-green);background:linear-gradient(150deg,#fff,#e1f4e9);box-shadow:0 3px 0 #c1e0cf,0 8px 16px -12px #16764b}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-opt.on .fs-chk{border-color:var(--ob-green);background:var(--ob-green);box-shadow:inset 0 0 0 4px var(--ob-white)}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-opt.on .fs-chk.multi{box-shadow:none}
+.onb-q-scr .onb-grid .fs-opt{position:relative;min-height:66px;padding:12px;gap:8px}
+.onb-q-scr .onb-grid .fs-ot b{font-size:14px}
+.onb-q-scr .onb-grid .fs-opt.on .fs-chk.multi{display:grid;position:absolute;inset-block-start:-6px;inset-inline-end:-5px;width:18px;height:18px;border:1px solid var(--ob-white)}
+.onb-q-scr .onb-grid .fs-opt.on .fs-chk.multi::after{content:"";width:7px;height:4px;border:solid white;border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-1px)}
+:is(.onb-q-scr,.onb-lang:not(.lsh)) .fs-opt:disabled{opacity:.68}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) .onb-foot{background:linear-gradient(to top,#f1e4f6 76%,transparent)}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) .btn.btn-primary{
+  min-height:52px;color:white;background:linear-gradient(170deg,rgba(255,255,255,.12),transparent 46%),linear-gradient(180deg,var(--ob-orange),#a9471b);border:1px solid #943b18;
+  border-radius:19px;box-shadow:inset 0 1px 1px #ffffff42,0 4px 0 #873c1a,0 9px 16px -12px #873c1a;font-size:16px;font-weight:800;
+}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) .btn.btn-primary:disabled{opacity:1;background:#e3d3e8;border-color:#c3a9d0;color:#685473;box-shadow:none}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) .onb-login{min-height:44px;color:var(--ob-deep)}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) :is(button,input,a,select):focus-visible{outline:3px solid var(--ob-deep);outline-offset:3px}
+.onb-acct :is(.name-input,.pw-field input){min-height:48px;background:var(--ob-white);border-color:var(--ob-line);color:var(--ob-ink)}
+.onb-acct .field-label{color:var(--ob-deep);font-size:14px}
+.onb-acct .unlock-error{background:#fff0eb;color:#8e2c1f}
+.onb-welcome .onb-wcard{border:1.5px solid var(--ob-line);background:radial-gradient(ellipse at 50% 10%,#ffffff 0,transparent 68%),linear-gradient(145deg,#fffaf7,#e9d8f0);box-shadow:0 4px 0 #d9c5e1,0 12px 24px -16px #592b7c}
+.onb-intro .oi-hero,.onb-build .rb-gather{background:linear-gradient(150deg,rgba(106,57,139,.75),rgba(83,38,116,.83)),var(--ob-clay) center/220px 220px,#592b7c;border:1px solid #78508e;box-shadow:0 4px 0 #bd9ccd,0 14px 24px -16px #592b7c}
+.onb-intro .oi-you,.onb-build .rb-core{color:var(--ob-deep);background:linear-gradient(140deg,#fff,#f8eef9);box-shadow:0 4px 0 #c9afd8,0 11px 22px -12px #39234d}
+.onb-intro .oi-chip,.onb-build .rb-chip{color:var(--ob-ink);background:var(--ob-white);box-shadow:0 3px 0 #dac4e3,0 7px 12px -8px #39234d}
+.onb-build .rb-bar i{background:linear-gradient(90deg,var(--ob-deep),var(--ob-orange))}
+html[dir=rtl] .onb-build .rb-bar i{background:linear-gradient(270deg,var(--ob-deep),var(--ob-orange))}
+.onb-build .rb-skip{min-height:44px;background:var(--ob-white);color:var(--ob-deep)}
+html[lang=fa] :is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)){font-family:Vazirmatn,Nunito,sans-serif;letter-spacing:0;line-height:1.65}
+html[lang=fa] :is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) :is(.onb-h1,.onb-h2,.onb-q,.onb-wt,.farin-hi p b,.oi-you,.rb-core,.onb-lv){font-family:Vazirmatn,Nunito,sans-serif;letter-spacing:0;line-height:1.55}
+@media(max-width:350px){
+  .onb-q-scr .onb-grid{grid-template-columns:1fr}
+  .onb-q-scr .screen,.onb-lang:not(.lsh) .screen{padding-inline:16px}
+  .onb-q-scr .onb-foot,.onb-lang:not(.lsh) .onb-foot{padding-inline:16px}
+  .onb-intro .oi-chip{font-size:11px;padding-inline:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.onb-q-scr:not(.onb-build),.onb-lang:not(.lsh)) .fs-opt{transition:none}
+}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) .wordmark{color:var(--ob-deep)}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) .wordmark span{color:var(--ob-orange)}
+.onb-build .rb-card:not(.rb-white):not(.rb-orange):not(.rb-poster){background:linear-gradient(150deg,#83539f,#592b7c)}
+/* Language switch sheet only when invoked within an onboarding screen; other app overlays unchanged. */
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) ~ .lsh-wrap .lsh.onb-lang{
+  color:#39234d;background:linear-gradient(145deg,#fffaf7,#f1e4f6);
+  --bg:#f1e4f6;--bg-elevated:#fffaf7;--ink:#39234d;--ink-soft:#5e4d6c;
+  --border:#c9afd8;--border-soft:#c9afd8;--fs-purple:#592b7c;--fs-purple-ink:#592b7c;--fs-sel:#e1f4e9;
+}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) ~ .lsh-wrap .lsh.onb-lang .fs-opt{
+  min-height:56px;border-radius:20px;box-shadow:0 3px 0 #dcc9e4
+}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) ~ .lsh-wrap .lsh.onb-lang .fs-opt.on{border-color:#16764b}
+:is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) ~ .lsh-wrap .lsh.onb-lang .fs-opt.on .fs-chk{border-color:#16764b;background:#16764b}
+html[lang=fa] :is(.onb-q-scr,.onb-welcome,.onb-lang:not(.lsh)) ~ .lsh-wrap .lsh.onb-lang :is(.onb-h1,.onb-q,.fs-ot){font-family:Vazirmatn,Nunito,sans-serif;line-height:1.55;letter-spacing:0}
+</style>
+
+<div id="app"><div id="fe-boot" class="fe-boot fe-splash-bus-boot" role="status" aria-live="polite">
+  <div class="fe-splash-bus-brand">
+  <div class="fe-splash-welcome" lang="en" dir="ltr">Welcome!</div>
+  <div class="fe-splash-road" aria-hidden="true">
+    <span class="sparkle" style="top:7%;left:10%;color:#df914e;animation-delay:0s;"></span>
+    <span class="sparkle" style="bottom:11%;right:7%;left:auto;width:6px;height:6px;color:#9161b9;animation-delay:.5s;"></span>
+    <span class="sparkle" style="top:18%;right:9%;left:auto;width:5px;height:5px;color:#df914e;animation-delay:1s;"></span>
+    <span class="sparkle" style="bottom:8%;left:13%;width:5px;height:5px;color:#9161b9;animation-delay:1.4s;"></span>
+    <span class="sparkle" style="top:46%;left:3%;width:6px;height:6px;color:#fff4bb;animation-delay:.3s;"></span>
+    <span class="sparkle" style="top:0;right:30%;left:auto;width:5px;height:5px;color:#fff4bb;animation-delay:1.8s;"></span>
+    <div class="fe-splash-bus-vehicle"><div class="fe-splash-bus-body">
+      <img class="fe-splash-bus-ahead" src="art/brand-clay-v1/fe-bus-splash-ahead-v1.webp" width="512" height="384" alt="" decoding="async" onerror="this.hidden=true;this.parentNode.classList.add('fe-splash-no-ahead')">
+      <img class="fe-splash-bus-wave" src="art/brand-clay-v1/fe-bus-splash-wave-v1.webp" width="512" height="384" alt="" decoding="async" fetchpriority="low" onerror="this.hidden=true;this.parentNode.classList.add('fe-splash-no-wave')">
+    </div></div>
+  </div>
+</div>
   <div class="fe-boot-bar" id="fe-boot-bar"><span></span></div>
   <div class="wb"><div class="cute-bubble" dir="auto"><span id="fe-boot-msg"></span><span class="fe-boot-note" id="fe-boot-note" hidden></span></div><img class="wb-char" id="fe-boot-char" alt="" width="116" height="116"></div>
   <button type="button" class="fe-boot-retry" id="fe-boot-retry" hidden onclick="location.reload()"></button>
@@ -13806,6 +13931,7 @@ function pushHistoryEntry(){
   try{ history.pushState({t:Date.now()}, ''); }catch(e){}
 }
 function go(view, params){
+  if(feRetiredOpenHouseView(view,params)){ view='dashboard'; params={}; }
   if(['student-club-join','my-groups','speaking-club','spk-pay','spk-group','spk-invite'].includes(view)){ view='dashboard'; params={}; }
   ui.feRouteAnchor = null; // explicit navigation may reset the page scroll
   pendingCourseRoundOpen = null;
@@ -14711,6 +14837,7 @@ function checkBadges(){
    Idempotent, mirrors the completedTraps/completedVocabSets/completedStories
    pattern used everywhere else content completion is tracked by stable id. */
 function markGameComplete(refId){
+  if(feRetiredOpenHouseRef(refId))return;
   if(!refId) return;
   state.progress.lastGameAt = Date.now();
   if(!state.progress.completedGames) state.progress.completedGames = [];
@@ -14736,6 +14863,7 @@ function gameBaseXp(refId){
    progress.xp any more and it is never shown; the field stays so old saves load.
    This still counts perfect rounds (badges read perfectGameRounds). */
 function scoreGameCompletion(refId, isPerfect){
+  if(feRetiredOpenHouseRef(refId))return;
   if(isPerfect) state.progress.perfectGameRounds = (state.progress.perfectGameRounds||0) + 1;
   return 0;
 }
@@ -16276,7 +16404,13 @@ function songRoadmapNode(s){ return {type:'song', refId:s.id, goal:null, title:L
 // bonus card. It is never the open step, never locked, and a page is complete without it.
 function isRadioNode(n){ return n.type==='media' && n.refId.startsWith('fe-radio-'); }
 // Radio is a required listening step; songs remain optional.
-function rmRequired(n){ return n.type !== 'song'; }
+// FE Open House retirement: preserve saved progress and stable route IDs; never award completion for a retired card.
+function feRetiredOpenHouseRef(ref){ return typeof ref==='string' && /^(?:chores(?:-|$)|shelf-chores$)/.test(ref); }
+function feRetiredOpenHouseKind(kind,ref){ return kind==='chores'||feRetiredOpenHouseRef(ref); }
+function feRetiredOpenHouseNode(n){ return !!n&&n.type==='game'&&feRetiredOpenHouseKind(n.gameKind,n.refId); }
+function feRetiredOpenHouseRoadmap(rm){ return Array.isArray(rm)?rm.filter(n=>!feRetiredOpenHouseNode(n)):rm; }
+function feRetiredOpenHouseView(view,params){ return view==='game-chores-building'||view==='game-chores-room'||(typeof view==='string'&&view.startsWith('game-')&&feRetiredOpenHouseKind(params?.g2,params?.refId)); }
+function rmRequired(n){ return n.type !== 'song' && !feRetiredOpenHouseNode(n); }
 function songHeard(id){ const sh = state.progress && state.progress.songsHeard; return Array.isArray(sh) && sh.includes(id); }
 // Saved roadmaps (and goal-edit merges), Farin OngcvWIs 2026-10-22: every page gets its song once. Right after Writing
 // when nothing after Writing is done; otherwise right after the open step (the first unfinished node), or after the last
@@ -17320,7 +17454,7 @@ function roadmapStorySteps(items, o){
   // Open House (2026-11-30): two cards a page, each its own project in the refId (chores-<L>-s<N>-<project>): cozyStepProjects past the
   // page's own and the level's played ones. A new page names all its cards in page order (the rotation's card too, so the level's own
   // project comes first); a saved page only its new ones (a saved card keeps the project it opens).
-  if(doKind('chores')){
+  if(false && doKind('chores')){  // retained legacy routing code is no longer reachable
     const tgtC = storyStepTarget('chores', p, st, items), isC = it => isG(it) && it.gameKind === 'chores';
     const keep = o.saved ? items.filter(isC) : [], mine = [];
     while(cnt('chores') < tgtC){ const at = bestApart('chores'); if(!at) break; const n = card('chores', ''); items.splice(at.i, at.rep ? 1 : 0, n); mine.push(n); added++; }
@@ -17731,7 +17865,7 @@ function buildRoadmap(profile){
     seenNodeKeys[baseKey] = (seenNodeKeys[baseKey]||0) + 1;
     if(seenNodeKeys[baseKey] > 1) it.occ = seenNodeKeys[baseKey];
   });
-  return items.map((it,idx)=>Object.assign({n:idx+1}, it));
+  return feRetiredOpenHouseRoadmap(items).map((it,idx)=>Object.assign({n:idx+1}, it));
 }
 /* Roadmap 2.0 engine groundwork: a stable, position-independent id for a roadmap
    item. type+refId already uniquely identifies the underlying content (a grammar
@@ -17785,7 +17919,7 @@ const PATH_FALLBACK = {
    dimmed name with a lock and is never picked. Add a place id there once its painted files are in
    chores/ (and in farin-sw.js). */
 const PATH_LIVE = true;
-const CHORES_LIVE = true;
+const CHORES_LIVE = false;
 const CHORES_OPEN = ['home1', 'home2', 'home3', 'home4', 'bakery', 'flowers'];
 const GAME_STANDIN = {};
 function pathLevelLive(level){ return PATH_LIVE && typeof STORY_PATH !== 'undefined' && !!(STORY_PATH.lane && STORY_PATH.lane[level]); }
@@ -18646,7 +18780,7 @@ function gameKindForPosition(level, stage, pos){
   const s = 's' + (stage === 2 ? 2 : 1);
   let kind = (GAME_ROTATION[level] || GAME_ROTATION.A1)[s][pos];
   if(kind === 'path' && !pathLevelLive(level)) kind = (PATH_FALLBACK[level] || PATH_FALLBACK.A1)[s][pos === 0 ? 0 : 1];
-  if(kind === 'chores' && !(CHORES_LIVE && CHORES_OPEN.length)) kind = (level === 'A1' || level === 'A2') ? 'bingo' : 'build';
+  if(kind === 'chores') return null;  // leave the retired rotation slot empty; partner games use the existing plan
   if(kind && GAME_STANDIN[kind]) kind = GAME_STANDIN[kind];
   return kind || null;
 }
@@ -21497,6 +21631,7 @@ const FESkillReview=(()=>{
 }
 
 function render(){
+  if(feRetiredOpenHouseView(state.view,state.viewParams)){ state.view=state.profile?.completedDiagnostic?'dashboard':'diagnostic-intro'; state.viewParams={}; }
   feOptionalPrototype().reset();
   slRangeStop();
   stopRadioWatch();
@@ -22972,16 +23107,22 @@ function miniSparkles(){
 function showSplash(){
   try{
     const wrap = document.createElement('div');
-    wrap.className = 'splash-overlay';
-    wrap.innerHTML = `<div class="splash-logo-wrap">
-      <span class="sparkle" style="top:4px; left:6px; color:var(--clay-orange-deep); animation-delay:0s;"></span>
-      <span class="sparkle" style="bottom:10px; right:2px; left:auto; width:6px; height:6px; color:var(--clay-lavender-deep); animation-delay:.5s;"></span>
-      <span class="sparkle" style="top:22px; right:-6px; left:auto; width:5px; height:5px; color:var(--clay-orange-deep); animation-delay:1s;"></span>
-      <span class="sparkle" style="bottom:-4px; left:22px; width:5px; height:5px; color:var(--clay-lavender-deep); animation-delay:1.4s;"></span>
-      <span class="sparkle" style="top:40%; left:-10px; width:6px; height:6px; color:#ffc93c; animation-delay:.3s;"></span>
-      <span class="sparkle" style="top:-8px; right:34%; left:auto; width:5px; height:5px; color:#ffc93c; animation-delay:1.8s;"></span>
-      <img src="logo-fe-cutout.png" alt="Farin Spanish">
-    </div>`;
+    wrap.className = 'splash-overlay fe-splash-bus-overlay';
+    wrap.innerHTML = `<div class="fe-splash-bus-brand">
+  <div class="fe-splash-welcome" lang="en" dir="ltr">Welcome!</div>
+  <div class="fe-splash-road" aria-hidden="true">
+    <span class="sparkle" style="top:7%;left:10%;color:#df914e;animation-delay:0s;"></span>
+    <span class="sparkle" style="bottom:11%;right:7%;left:auto;width:6px;height:6px;color:#9161b9;animation-delay:.5s;"></span>
+    <span class="sparkle" style="top:18%;right:9%;left:auto;width:5px;height:5px;color:#df914e;animation-delay:1s;"></span>
+    <span class="sparkle" style="bottom:8%;left:13%;width:5px;height:5px;color:#9161b9;animation-delay:1.4s;"></span>
+    <span class="sparkle" style="top:46%;left:3%;width:6px;height:6px;color:#fff4bb;animation-delay:.3s;"></span>
+    <span class="sparkle" style="top:0;right:30%;left:auto;width:5px;height:5px;color:#fff4bb;animation-delay:1.8s;"></span>
+    <div class="fe-splash-bus-vehicle"><div class="fe-splash-bus-body">
+      <img class="fe-splash-bus-ahead" src="art/brand-clay-v1/fe-bus-splash-ahead-v1.webp" width="512" height="384" alt="" decoding="async" onerror="this.hidden=true;this.parentNode.classList.add('fe-splash-no-ahead')">
+      <img class="fe-splash-bus-wave" src="art/brand-clay-v1/fe-bus-splash-wave-v1.webp" width="512" height="384" alt="" decoding="async" fetchpriority="low" onerror="this.hidden=true;this.parentNode.classList.add('fe-splash-no-wave')">
+    </div></div>
+  </div>
+</div>`;
     document.body.appendChild(wrap);
     setTimeout(()=>{ wrap.classList.add('hide'); }, 2300);
     setTimeout(()=>{ wrap.remove(); }, 2850);
@@ -28520,8 +28661,8 @@ function fallbackGameSet(minCards){
 /* Games v2 go-live switch, one per game (farin-gamification build queue 2026-11-05: Mini Radio can ship before the Cozy and Case Closed art).
    Declared here, before SHELF_GAMES reads it (a var declared further down is still undefined at this point, so flipping it there never reached the shelf).
    radio = the Mini Radio node (position 7, the 8-position stage) + its shelf entry; mystery = Case Closed v2; chores = Cozy Chores v2. All false = the app as before. */
-var GAMES_V2_LIVE = {radio:true, mystery:true, chores:true};   // radio on for learners 2026-11-10 (Farin: switch on any game that is done); Harbour Files (mystery) on 2026-11-14 (Farin: "harbour files shouldn't be paused", all 276 art pieces in, Trello ywQm2cpH)
-const SHELF_GAMES = ['path','order','desk','mystery','cross','spell','bingo','match','dictation','build','trap','hunt','echo','chores'];
+var GAMES_V2_LIVE = {radio:true, mystery:true, chores:false};   // radio on for learners 2026-11-10 (Farin: switch on any game that is done); Harbour Files (mystery) on 2026-11-14 (Farin: "harbour files shouldn't be paused", all 276 art pieces in, Trello ywQm2cpH)
+const SHELF_GAMES = ['path','order','desk','mystery','cross','spell','bingo','match','dictation','build','trap','hunt','echo'];
 if(g2KindLive('radio')) SHELF_GAMES.push('radio');   // Mini Radio on the shelf only with games v2 on
 const SHELF_ART = {path:{ic:'book', c:'var(--cat-story)'}, order:{ic:'chat', c:'var(--cat-gram)'}, desk:{ic:'suitcase', c:'var(--clay-sky)'}, mystery:{ic:'search', c:'var(--cat-story)'}, cross:{ic:'cards', c:'var(--cat-voc)'}, spell:{ic:'star', c:'var(--clay-lavender-deep)'}, bingo:{ic:'headphones', c:'var(--cat-voc)'}, match:{ic:'cards', c:'var(--cat-review)'}, dictation:{ic:'headphones', c:'var(--cat-lis)'}, build:{ic:'dumbbell', c:'var(--cat-gram)'}, trap:{ic:'bolt', c:'var(--clay-coral)'}, hunt:{ic:'search', c:'var(--cat-story)'}, echo:{ic:'mic', c:'var(--cat-lis)'}, chores:{ic:'home', c:'var(--clay-sky)'}, radio:{ic:'headphones', c:'var(--cat-lis)'}};
 // The game kind a completedGames refId stands for (vocab games end in -kind, the rest start with kind-).
@@ -34328,6 +34469,8 @@ function chCarry(vp){ const p = {refId:vp.refId, goal:vp.goal}; if(vp.free) p.fr
 // A chores node or the Games shelf: while one place is open, straight into it at the learner's
 // level; with more open, the building, where the learner picks an open window.
 function chStart(params){
+  return; // historical direct start is retired; no completion or media load
+
   const open = chOpenLocs();
   if(open.length === 1){ go('game-chores-room', Object.assign(chCarry(params), {round:chNewRound(open[0].id)})); return; }
   go('game-chores-building', params);
@@ -35253,6 +35396,7 @@ function boxList(){
    saved before this fix are covered too: ensureRoadmapBox() used to put both cards right at the current step there. */
 function boxHasWords(){ return boxList().some(e=>boxCard(e)); }
 function roadmapShown(rm){
+  rm=feRetiredOpenHouseRoadmap(rm);   // presentation only; keep original stored nodes and completion
   if(!rm || !rm.some(n=>n.type==='box') || !state.progress) return rm;
   const bd = state.progress.boxDone || (state.progress.boxDone = {});
   if(!boxHasWords()){
@@ -39701,8 +39845,7 @@ const screens = {
   'game-yc': renderGameYc,
   'game-hunt': renderGameHunt,
   'game-echo': renderGameEcho,
-  'game-chores-building': renderGameChoresBuilding,
-  'game-chores-room': renderGameChoresRoom,
+  // Open House views retired; original renderer bodies retained for stable historical records.
   'souvenir-shuffle': renderShuffle,
   'stage-check': renderStageCheckIntro,
   'roadmap-report': renderRoadmapReport,
@@ -40198,8 +40341,8 @@ let gcBubble = null, gcBubbleTimer = null;
 // (games/theatre/skins.js: palette, backdrop, corner props), with the companion on screen and "Leave the game?" while a round runs.
 const THEATRE_QUICK = ['match','build','cross','order','desk','spell','bingo','hunt','echo','dictation','trap'];
 const THEATRE_QUICK_VIEWS = THEATRE_QUICK.map(k=>'game-' + k);
-const THEATRE_KINDS = ['path','chores','mystery','radio'].concat(THEATRE_QUICK);
-const THEATRE_VIEWS = ['game-path','game-yc','game-chores-building','game-chores-room','game-mystery','game-v2'].concat(THEATRE_QUICK_VIEWS);
+const THEATRE_KINDS = ['path','mystery','radio'].concat(THEATRE_QUICK);
+const THEATRE_VIEWS = ['game-path','game-yc','game-mystery','game-v2'].concat(THEATRE_QUICK_VIEWS);
 const THEATRE_VER = '33';   // 33: smoother start: the poster waits for its picture, no hidden 4:5 plate download, Play dissolves into the drawn game (2026-12-02); was   // 32: Build It + Magic Words in their 9:16 3D rooms (build-full / spell-full), the 3D lighthouse (-hf, new tier lines, opaque unpainted ghost over the bench model) and doors (-hf), the 3D medallion, plaque and garden (2026-11-26); 31: the 9:16 3D rooms for nine worlds (plate *-full.webp, fit, people / Captain re-placed, Word Rush's porthole fog, the end over the booth full screen) (2026-11-26); 30: full-page art (Theatre 1.4: posters cover the screen with <kind>-full.webp, worlds edge to edge, w.fit) (2026-11-26); 29: Passport Desk in the 3D booth (officer in the window, traveller on the pier, desk-booth ?v=hf1) (2026-11-26); 28: the 3D posters of the quick games and Mini Radio (games/posters/<kind>-3d.webp), cards ?v=3 (2026-11-26); 27: Captain in 3D (spots moved, the café spots back; 2026-11-26); 26: card posters with ?v= in skins.js (2026-11-26); 25: Passport Desk's 3D poster (games/posters/desk-3d.webp) and the new 3D roadmap cards (Open House / Harbour Files posters: GAMES_VER 13); 24: Order Up!'s 3D poster (games/posters/order-3d.webp); 23: Order Up! full-body 3D cast + café plate (Higgsfield, farin-e9), world.css v2; 22: Order Up! cozy pass (skins.js order: wood panel, warm glow, café sounds, world.css; 2026-11-25); 21: Magic Words v2 (the hall of doors: skins.js spell world, plate mw-hall, bed, wide plate as the sides); 20: Story Hunt's wide opening / closing shot, Word Rush's end beat in the band + short-screen fit + clean card pile, Theatre 1.2.5; 19: worlds art (Story Hunt strip, Word Rush porthole, Mini Cross + Build It posters, Order Up! re-rolls, traveller 1), Theatre 1.2.4; 18: Passport Desk re-review (captions on the art, the HUD strip, the end over the booth, the horn, Theatre.quiet), Theatre 1.2.3; 17: text direction in the fa UI (Latin-script lines left to right), the companion line clear of x; 16: Games 2.0 step 5 part 4 (sound spots: gulls + the library clock; Passport Desk's traveller behind the booth counter; Trap Dash lanes); 15: Games 2.0 step 4 (Brave switch, boss beat, Captain); 14: the world art wiring + Sam's balloon waits for his picture (2026-11-16)
 // World Kit switch (worlds SPEC 4.14): one flag per quick game, on once its art and checks pass (Farin 11-10: switch on what is done).
 // ?worlds=1 previews every world in this browser (?worlds=0 switches the preview off). Off = the game plays over its poster's soft backdrop.
@@ -40212,7 +40355,7 @@ var WORLDS_LIVE = {order:true, bingo:true, cross:true, build:true, echo:true, de
 // The Brave switch (Games 2.0 SPEC 5.5): progress.brave[kind] (old saves have none = Normal). The poster shows "Normal · Brave" once the
 // learner has finished that game (gamesMet). BRAVE_KINDS = the games whose Brave rules exist: the four engines read host.brave() (their own
 // rules: film frames, Moss's pins, hints, replays); each quick game joins as its own Brave rules ship (SPEC sections 10-20).
-const BRAVE_KINDS = ['path', 'mystery', 'chores', 'radio', 'order', 'bingo', 'build', 'echo', 'match', 'dictation', 'desk', 'hunt', 'cross'];
+const BRAVE_KINDS = ['path', 'mystery', 'radio', 'order', 'bingo', 'build', 'echo', 'match', 'dictation', 'desk', 'hunt', 'cross'];
 function gameBrave(kind){ return !!(((state.progress && state.progress.brave) || {})[kind]); }
 function braveOpt(kind){
   if(!BRAVE_KINDS.includes(kind) || !gamesMet().has(kind)) return null;
@@ -40577,7 +40720,7 @@ function theatreExit(){
 // (GAMES_V2_LIVE, the per-game switch, is declared above SHELF_GAMES)
 var GAMES_VER = '36';   // Roadmap comprehension turns
 var g2Flag = null, g2Game = null, g2KeepNow = null, g2Pending = null;
-var G2_KINDS = ['chores', 'mystery', 'radio'];
+var G2_KINDS = ['mystery', 'radio'];
 var G2_COZY = {A1:'movein', A2:'cake', B1:'bouquet', B2:'laundry', C1:'party'};   // the anchor project per level (Cozy GDD 0)
 // a fixed natural voice per character: 0 = female (Bella / Daniela), 1 = male (George / Dave); radio speakers a / b
 var G2_VOICE = {a:0, b:1, bell:0, okafor:0, ada:0, leyla:0, rosa:0, hana:0, priya:0, lena:0, moss:0, ines:0, edie:0, mum:0,
@@ -40599,7 +40742,7 @@ var G2_SEX = {
 var G2_SEX_LANG = {es:{chores:{removals:'m'}}};   // the removals firm's Sandra (EN) is Paco in Spanish
 // gamesV2On() = the v2 roadmap shape (8 positions per stage, the Mini Radio slot): on when Mini Radio is live, or with ?games2=1.
 function gamesV2On(){ return g2KindLive('radio'); }
-function g2KindLive(kind){ return !!(GAMES_V2_LIVE && GAMES_V2_LIVE[kind]) || g2DevOn(); }
+function g2KindLive(kind){ return !feRetiredOpenHouseKind(kind) && (!!(GAMES_V2_LIVE && GAMES_V2_LIVE[kind]) || g2DevOn()); }
 function g2DevOn(){
   if(g2Flag == null){
     try{
@@ -40759,6 +40902,7 @@ function renderGameV2(){ return (window.Theatre && Theatre.isOpen()) ? '<div></d
 let g2Pre = null;
 function g2PrepKey(ds){ return [ds.kind, ds.refId || '', ds.free ? 1 : 0, ds.shelf ? 1 : 0].join('|'); }
 function g2Prep(ds){
+  if(feRetiredOpenHouseKind(ds?.kind,ds?.refId)) return Promise.reject(new Error('retired game'));
   const key = g2PrepKey(ds);
   if(g2Pre && g2Pre.key === key) return g2Pre.p;
   const kind = ds.kind, free = !!ds.free;
@@ -40789,6 +40933,7 @@ function g2Prefetch(kind, ds, handler){
   try{ g2Prep(d); }catch(e){}
 }
 function g2Start(ds){
+  if(feRetiredOpenHouseKind(ds?.kind,ds?.refId))return;
   const kind = ds.kind, free = !!ds.free;
   // the step's own level (refId), not the profile's: a step keeps its chapter after a level change (UI0ejg05)
   const level = (!free && (/-(A1|A2|B1|B2|C1)-/.exec(String(ds.refId || '')) || [])[1]) || (state.profile && state.profile.level) || 'A1';
@@ -40836,6 +40981,7 @@ function g2Start(ds){
   }).catch(fallback);
 }
 function g2Done(kind, ds, res){
+  if(feRetiredOpenHouseKind(kind,ds?.refId))return;
   g2Game = null;
   if(!ds.free && ds.refId){ scoreGameCompletion(ds.refId, !!res.perfect); markGameComplete(ds.refId); }
   if(state.viewParams) state.viewParams.round = {finished:true, v2keep:res.keep || null};
@@ -42388,6 +42534,7 @@ const HANDLERS = {
   'toggle-read-aloud'(){ state.profile.readAloud = !readAloud(); save(); render(); },   // Games 2.0 SPEC 5.2, default off
   'shelf-play'(el){
     const kind = el.dataset.kind;
+    if(feRetiredOpenHouseKind(kind,el.dataset.refId))return;
     if(theatreGate(el, 'shelf-play')) return;   // Game Theatre (shelf entries too)
     if(g2Applies(kind)){ g2Start({kind, refId:'shelf-'+kind, goal:'', free:'1', shelf:'1', setId:''}); return; }   // games v2 (flag)
     hideCharTip(true); gcBubble = null;
@@ -42431,6 +42578,7 @@ const HANDLERS = {
   },
   'start-game'(el){
     const kind = el.dataset.kind;
+    if(feRetiredOpenHouseKind(kind,el.dataset.refId))return;
     if(kind === 'path' && ycAskEdition(el)) return;   // the old A1 story in progress: "New edition" or "Continue the old story", asked once
     if(theatreGate(el, 'start-game')) return;   // Game Theatre: scenario games open full screen behind their poster
     if(g2Applies(kind) && !el.dataset.nov2){ g2Start(el.dataset); return; }   // games v2 behind GAMES_V2_LIVE (off live)

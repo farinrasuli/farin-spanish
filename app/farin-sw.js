@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v215';   // Private lessons, memberships and learner review
+const CACHE = 'farin-spanish-v216';   // Private lessons, memberships and learner review
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -35,6 +35,18 @@ const PATH_RE = /\/path\/[^/?#]+\.webp$/;
    install so they show offline even before a screen first used them. One request per file, so a missing file
    never blocks the rest. The bigger menu icons stay cache-on-first-use (IMG_RE below). */
 const APP_ART_PRECACHE = [
+  'art/brand-clay-v1/fe-unit-knit-fill-v1.svg', // optional verified C roadmap art
+  'art/brand-clay-v1/fe-unit-knit-track-v1.svg', // optional verified C roadmap art
+  'art/brand-clay-v1/fe-unit-road-icons-v1.webp', // optional verified C roadmap art
+  'art/brand-clay-v1/fe-unit-star-v1.svg', // optional verified C roadmap art
+
+  'art/brand-clay-v1/fe-bus-splash-town-v3.webp',   // optional verified visual warm cache
+  'art/fe/teaching/fe-clay-teacher-portrait.webp',   // optional verified visual warm cache
+  'icon-clay-2027-180.png',   // optional verified visual warm cache
+  'icon-clay-2027-192.png',   // optional verified visual warm cache
+  'icon-clay-2027-512.png',   // optional verified visual warm cache
+  'icon-clay-2027-maskable-512.png',   // optional verified visual warm cache
+
   'art/brand-clay-v1/fe-bus-splash-ahead-v1.webp',   // decorative FE bus startup art (optional warm cache)
   'art/brand-clay-v1/fe-bus-splash-texture-v1.svg',   // decorative FE bus startup art (optional warm cache)
   'art/brand-clay-v1/fe-bus-splash-wave-v1.webp',   // decorative FE bus startup art (optional warm cache)
@@ -210,9 +222,9 @@ const REQUIRED_RELEASE_ART = [
     "sha256": "805d32e3fea61fa6f1b9d3436a39a0b31bdfb8de46bc40c33695ceabed696725"
   }
 ];
-const EXPECTED_TITLE = '<title>Farin Spanish</title>';
-const REQUIRED_SHELL_SIZE = 9632305;
-const REQUIRED_SHELL_SHA256 = '3851294882880aeeeab6471949bba42df77e00ebdf8bad75b0846ec7de9c5a44';
+const EXPECTED_TITLE = '<title>FEschool</title>';
+const REQUIRED_SHELL_SIZE = 9753347;
+const REQUIRED_SHELL_SHA256 = '97a9f18ef925864ac2625e25ab8a7461a32c94761762ee6b87255dd3c2780922';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {
@@ -283,6 +295,81 @@ async function requiredArtCacheFirst(asset) {
     return response;
   } catch (_) { return Response.error(); }
 }
+const OPTIONAL_VISUAL_ART = [
+  {
+    "path": "art/brand-clay-v1/fe-bus-splash-town-v3.webp",
+    "size": 76346,
+    "sha256": "0f3b4f86a6758bbcc201201737772856ca1e40ea3f9826d6a23d190114c67ce9",
+    "mime": "image/webp"
+  },
+  {
+    "path": "art/fe/teaching/fe-clay-teacher-portrait.webp",
+    "size": 93262,
+    "sha256": "8e7e51a6dd59fc9894fe28e190b2a530c8fd7cc27b32c022eb973bd099c23db0",
+    "mime": "image/webp"
+  },
+  {
+    "path": "icon-clay-2027-180.png",
+    "size": 28415,
+    "sha256": "400917703ea798b032f77b39e43ae0d757073a3ee18fb37767fb81ef64301403",
+    "mime": "image/png"
+  },
+  {
+    "path": "icon-clay-2027-192.png",
+    "size": 31895,
+    "sha256": "ecda7813c55dadeff2dd36ea3af99a208ec559d94b279c4b6ca15a8ad85435da",
+    "mime": "image/png"
+  },
+  {
+    "path": "icon-clay-2027-512.png",
+    "size": 224721,
+    "sha256": "2eebc47f8a97e04691b54989587df6d117865658d41233297e57385998f6cf47",
+    "mime": "image/png"
+  },
+  {
+    "path": "icon-clay-2027-maskable-512.png",
+    "size": 174099,
+    "sha256": "99b6e27d6116b5d6db66a66f2df99a9723434417240e1980d6e755148a689268",
+    "mime": "image/png"
+  },
+  {
+    "path": "art/brand-clay-v1/fe-unit-knit-fill-v1.svg",
+    "size": 921,
+    "sha256": "ba14eda5d01825e46f1951d4b845d442545ed7900865eb71d3a6840155c975ae",
+    "mime": "image/svg+xml"
+  },
+  {
+    "path": "art/brand-clay-v1/fe-unit-knit-track-v1.svg",
+    "size": 921,
+    "sha256": "ae5ee262f4227a7c17c56590f38c79d76caeba7de85ddd94e4a5164979be9a2e",
+    "mime": "image/svg+xml"
+  },
+  {
+    "path": "art/brand-clay-v1/fe-unit-road-icons-v1.webp",
+    "size": 15076,
+    "sha256": "6be5526f8f11338f962637c305794c924ac43e34ab443c2f1be34ff8a2fce46a",
+    "mime": "image/webp"
+  },
+  {
+    "path": "art/brand-clay-v1/fe-unit-star-v1.svg",
+    "size": 1601,
+    "sha256": "40328a6450f4a68b8bbf2ff9fdec01f817ea173071fe921e64ea1a9a4c44ad0a",
+    "mime": "image/svg+xml"
+  }
+];
+
+async function validOptionalVisual(response,url,signal) {
+  const asset=OPTIONAL_VISUAL_ART.find(a=>new URL(a.path,PAGE_URL).href===url);
+  if(!asset)return true;
+  if(signal.aborted||response.status!==200||response.redirected||response.url!==url||
+    (response.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase()!==asset.mime)return false;
+  try {
+    const bytes=await response.clone().arrayBuffer();
+    if(signal.aborted||bytes.byteLength!==asset.size)return false;
+    const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    return !signal.aborted&&digest===asset.sha256;
+  }catch(_){return false;}
+}
 // Optional files must not indefinitely delay a fully verified main shell.
 async function warmOptionalReleaseAssets(cache, groups) {
   const urls = [...new Set(groups.flat().map(path=>new URL(path,PAGE_URL).href))];
@@ -297,7 +384,7 @@ async function warmOptionalReleaseAssets(cache, groups) {
           if(await cache.match(url)) continue;
           if(controller.signal.aborted) return;
           const response = await fetch(new Request(url,{cache:'no-cache',signal:controller.signal}));
-          if(response.ok && !controller.signal.aborted) await cache.put(url,response);
+          if(response.ok && !controller.signal.aborted && await validOptionalVisual(response,url,controller.signal)) await cache.put(url,response);
         } catch (_) {}
       }
     }));
@@ -591,7 +678,7 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = {body: e.data ? e.data.text() : ''}; }
   const rtl = /[؀-ۿ]/.test((d.title || '') + (d.body || ''));
-  e.waitUntil(self.registration.showNotification(d.title || 'Farin Spanish', {
+  e.waitUntil(self.registration.showNotification(d.title || 'FEschool', {
     body: d.body || '', icon: d.icon || 'icon-180.png', image: d.image || undefined, tag: d.tag || undefined, renotify: !!d.tag, dir: rtl ? 'rtl' : 'auto',
     data: {go: d.go || '', k: d.k || '', id: d.id || ''}
   }));

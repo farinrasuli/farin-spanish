@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v219">
+<meta name="fe-app-release" content="farin-spanish-v220">
 <title>FEschool</title>
 <style id="fe-step-clay-style">
 /* FEschool practice visual refresh. Strictly scoped to ordinary practice/game shells. */
@@ -387,6 +387,21 @@ button.fe-native-optional-open{display:block;border:1px solid #d8cbe9;border-rad
 .feu-li:nth-child(even) .feu-skip{left:auto;right:5%}
 @media(max-width:350px){.feu-steptext,.feu-li:nth-child(even) .feu-steptext{margin:0;padding:0 4px 5px}.feu-steptext b{font-size:13px}}
 .feu-progress>span{background-color:#ef8c45;box-shadow:inset 0 -2px 2px #a95f3025;border:1px solid #d27b39}
+
+/* Sequential roadmap states. The marker uses the same clay palette and actual icons. */
+.feu-step.feu-future{cursor:default}
+.feu-step.feu-future .feu-circle{border-color:#c5b7cd;background:radial-gradient(circle at 35% 20%,#f0ebf2,#e0d7e5);box-shadow:0 4px 0 #b9acc3,0 6px 6px #674d7c15,inset 0 1px 2px #fff8}
+.feu-step.feu-future .feu-icon{filter:grayscale(.9);opacity:.5}
+.feu-step.feu-future .feu-steptext b{color:#82768e}
+.feu-step.feu-future .feu-plus{opacity:.55}
+.feu-here{grid-column:2;grid-row:2;align-self:center;justify-self:center;position:relative;display:inline-flex;align-items:center;justify-content:center;max-width:95%;padding:7px 12px;border-radius:20px;font:600 clamp(12px,3.8vw,15px)/1.15 Fredoka,Nunito,sans-serif;background:#e98c42;color:#fffaf4;box-shadow:0 2px 0 #c97534,inset 0 1px 2px #fff5;white-space:normal;text-align:center}
+.feu[data-ui-lang=fa] .feu-here,.feu[data-ui-lang=fa] .feu-later{font-family:Vazirmatn,Nunito,sans-serif}
+.feu-here::before{content:"";position:absolute;left:-9px;top:50%;transform:translateY(-50%);border-right:10px solid #e98c42;border-top:7px solid transparent;border-bottom:7px solid transparent}
+.feu-li:nth-child(even) .feu-here{grid-column:1}
+.feu-li:nth-child(even) .feu-here::before{left:auto;right:-9px;border-right:0;border-left:10px solid #e98c42}
+.feu-later{grid-column:1;grid-row:3;align-self:center;justify-self:center;padding:3px 8px;max-width:95%;color:#716179;background:#e0d6e5;border-radius:14px;font:600 10.5px/1.2 Nunito,sans-serif;text-align:center}
+.feu-li:nth-child(even) .feu-later{grid-column:2}
+.feu-step.feu-current.feu-premium .feu-circle{border-color:#f09145;background:radial-gradient(circle at 36% 20%,#fffbef,#edc9a7)}
 </style>
 <style id="fe-original-roadmap-visual">
 /* Only the Home roadmap uses the original clay route and seasonal background. */
@@ -15348,8 +15363,12 @@ function feUnitRoadmapModel(p,roadmap,currentIndex=roadmap.findIndex(n=>rmRequir
     if(!g.steps.some(s=>s.type==='game'))g.steps.splice(beforeCoach(),0,{id:'unit-games:'+anchor,sourceId:anchor,action:'game-choice',sourceIndex:g.sourceStart,title:CL('Choose a game','Bir oyun seç','یک بازی انتخاب کن','Elige un juego'),type:'game',gameKind:'choice',premium:false,paid:feRoadGamePaid(),optional:true,status:'open',subtitle:CL('General practice · optional','Genel pratik · isteğe bağlı','تمرین عمومی · اختیاری','Práctica general · opcional')});
   }
   const active=groups.find(g=>g.steps.some(s=>s.status==='current'))||null;
+  // Sequential presentation/access: retain actual saved achievements, but never
+  // color or open a card beyond the active roadmap frontier. This does not write
+  // progress, recalculate scores, or change the native completion predicate.
+  if(active){let passed=false,markedNext=false;for(const g of groups){for(const s of g.steps){if(passed){s.status='locked';s.afterCurrent=!markedNext;markedNext=true;}else if(s.status==='current'){passed=true;}}}}
   for(const g of groups){g.id='unit:'+roadmapNodeId(roadmap[g.sourceStart]);g.number=g.index;g.vocab=g.vocabulary;g.state=g===active?'current':g.steps.filter(s=>s.type!=='coach'&&!s.optional).every(s=>s.status==='done'||s.status==='skipped')?'finished':'future';
-    for(const s of g.steps){s.state=s.status==='locked'?'future':s.status==='premium'?'open':s.status;s.plus=s.premium===true;s.canOpen=s.status!=='locked'||(s.action==='plus-game'&&!s.paid);s.subtitle=s.subtitle||(s.type==='unit-story'?CL('Story lesson','Hikâye dersi','درس داستانی','Lección con historia'):s.type==='grammar'?CL('Practice','Pratik','تمرین','Práctica'):s.type==='coach'?'Plus · Guided':'');s.icon=s.type==='unit-story'?'house':s.type==='grammar'?'book':s.type==='coach'?'coach':s.type==='game'?(s.gameKind==='radio'?'radio':s.gameKind==='path'?'suitcase':s.gameKind==='order'?'coffee':'puzzle'):s.type==='media'?'radio':'book';}}
+    for(const s of g.steps){s.state=s.status==='locked'?'future':s.status==='premium'?'open':s.status;s.plus=s.premium===true;s.canOpen=s.status!=='locked';s.subtitle=s.subtitle||(s.type==='unit-story'?CL('Story lesson','Hikâye dersi','درس داستانی','Lección con historia'):s.type==='grammar'?CL('Practice','Pratik','تمرین','Práctica'):s.type==='coach'?'Plus · Guided':'');s.icon=s.type==='unit-story'?'house':s.type==='grammar'?'book':s.type==='coach'?'coach':s.type==='game'?(s.gameKind==='radio'?'radio':s.gameKind==='path'?'suitcase':s.gameKind==='order'?'coffee':'puzzle'):s.type==='media'?'radio':'book';}}
   return {current:active,currentUnitId:active?.id||null,units:groups,display:active?[active,...groups.filter(g=>g!==active)]:groups.slice(),progress:pdPageProgress(roadmap)};
 }
 function feUnitOpen(action,id){
@@ -26256,12 +26275,13 @@ function feUnitVisualIcon(step){
   }
   return 'book';
 }
-function feUnitVisualRoad(count,key){
+function feUnitVisualRoad(count,key,frontier=count-1){
   const n=Math.max(1,count),rowHeight=132,w=300,h=n*rowHeight+24;
   let path='M75 78';
   for(let i=1;i<n;i++){const px=i%2===0?75:225,prev=i%2===0?225:75,y=78+i*rowHeight;path+=' C150 '+(y-rowHeight)+' 150 '+y+' '+px+' '+y;}
-  const id='feu'+key;
-  return '<svg class="feu-road" aria-hidden="true" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs><linearGradient id="'+id+'-surface" x1="0" x2="1" y1="0" y2=".9"><stop stop-color="#bca9ce"/><stop offset=".45" stop-color="#a98cbe"/><stop offset="1" stop-color="#9273ad"/></linearGradient><pattern id="'+id+'-grain" width="17" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".55" fill="#654979" opacity=".17"/><circle cx="11" cy="5" r=".65" fill="#f3e7fb" opacity=".30"/><circle cx="6" cy="10" r=".4" fill="#f3e7fb" opacity=".44"/><circle cx="15" cy="11" r=".5" fill="#654979" opacity=".13"/></pattern></defs><path class="feu-rim" d="'+path+'"/><path class="feu-surface" d="'+path+'" style="stroke:url(#'+id+'-surface)"/><path class="feu-grain" d="'+path+'" style="stroke:url(#'+id+'-grain)"/><path class="feu-lane" d="'+path+'"/></svg>';
+  const id='feu'+key,cut=frontier<0?0:Math.min(1,(78+frontier*rowHeight)/h),muted=frontier<0;
+  const split=(name,live,future)=>'<linearGradient id="'+id+'-'+name+'" x1="0" y1="0" x2="0" y2="'+h+'" gradientUnits="userSpaceOnUse"><stop offset="'+cut+'" stop-color="'+live+'"/><stop offset="'+cut+'" stop-color="'+future+'"/></linearGradient>';
+  return '<svg class="feu-road" aria-hidden="true" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none"><defs>'+split('state-rim','#8d72a8','#b9a8c9')+split('state-surface','#a98cbe','#d2c2dd')+split('state-lane','#f6ecfa','#eee6f3')+'<linearGradient id="'+id+'-surface" x1="0" x2="1" y1="0" y2=".9"><stop stop-color="#bca9ce"/><stop offset=".45" stop-color="#a98cbe"/><stop offset="1" stop-color="#9273ad"/></linearGradient><pattern id="'+id+'-grain" width="17" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="3" r=".55" fill="#654979" opacity=".17"/><circle cx="11" cy="5" r=".65" fill="#f3e7fb" opacity=".30"/><circle cx="6" cy="10" r=".4" fill="#f3e7fb" opacity=".44"/><circle cx="15" cy="11" r=".5" fill="#654979" opacity=".13"/></pattern></defs><path class="feu-rim" d="'+path+'" style="stroke:url(#'+id+'-state-rim)"/><path class="feu-surface" d="'+path+'" style="stroke:url(#'+id+'-state-surface)"/><path class="feu-grain" d="'+path+'" style="stroke:url(#'+id+'-grain);opacity:'+(muted?.3:.65)+'"/><path class="feu-lane" d="'+path+'" style="stroke:url(#'+id+'-state-lane)"/></svg>';
 }
 function feUnitVisualText(value){
   if(typeof value==='string')return value;
@@ -26286,19 +26306,22 @@ function feUnitVisualStep(p,roadmap,step){
   const status=step.state||step.status, current=status==='current'||status==='premium-current',done=status==='done'||status==='finished';
   const plus=!!(step.plus||step.premium||step.action==='coach'), enabled=typeof step.canOpen==='boolean'?step.canOpen:(!['future','locked'].includes(status)||plus);
   const title=feUnitVisualText(step.title),node=Number.isInteger(step.sourceIndex)?roadmap[step.sourceIndex]:null,short=feUnitVisualShortLabel(step,node);
-  const label=(title===short?title:short+' — '+title)+' — '+(status==='skipped'?CL('Skipped','Atlandı','رد شد','Omitido')+(plus?' · Plus':''):plus?'Plus':done?CL('Completed','Tamamlandı','انجام شد','Completado'):current?CL('Current activity','Şu anki etkinlik','فعالیت فعلی','Actividad actual'):enabled?CL('Activity','Etkinlik','فعالیت','Actividad'):CL('Available after preceding activity','Önceki etkinlikten sonra açılır','پس از فعالیت قبلی در دسترس است','Disponible tras la actividad anterior'));
+  const here=CL('You are here','Buradasın','اینجا هستی','Estás aquí');
+  const later=CL('Opens later','Daha sonra açılır','بعداً باز می‌شود','Se abre después');
+  const label=(title===short?title:short+' — '+title)+' — '+(status==='skipped'?CL('Skipped','Atlandı','رد شد','Omitido'):done?CL('Completed','Tamamlandı','انجام شد','Completado'):current?here:enabled?CL('Activity','Etkinlik','فعالیت','Actividad'):CL('Available after preceding activity','Önceki etkinlikten sonra açılır','پس از فعالیت قبلی در دسترس است','Disponible tras la actividad anterior'))+(plus?' · Plus':'');
   const accessibleLabel=label+((step.action==='unit-radio'||step.action==='game-choice')&&step.subtitle?' — '+feUnitVisualText(step.subtitle):'');
-  const badge=plus?'<span class="feu-badge feu-plus" aria-hidden="true"><img src="art/brand-clay-v1/fe-unit-star-v1.svg" alt=""></span>':done?'<span class="feu-badge feu-done" aria-hidden="true">✓</span>':'';
+  const badge=(done?'<span class="feu-badge feu-done" aria-hidden="true">✓</span>':'')+(plus?'<span class="feu-badge feu-plus" aria-hidden="true"><img src="art/brand-clay-v1/fe-unit-star-v1.svg" alt=""></span>':'');
+  const marker=current?'<span class="feu-here" dir="auto" aria-hidden="true">'+esc(here)+'</span>':step.afterCurrent?'<span class="feu-later" dir="auto" aria-hidden="true">'+esc(later)+'</span>':'';
   const attrs=enabled?'data-action="fe-unit-open" data-unit-action="'+esc(String(step.action))+'" data-unit-id="'+esc(String(step.id))+'"':'disabled aria-disabled="true"';
   const skip=current&&enabled&&(!plus||step.paid===true)&&step.action==='native'&&node?.type==='game'&&roadmapNodeId(node)===step.sourceId?'<button type="button" class="feu-skip" data-action="game-mark-done" data-ref-id="'+esc(node.refId)+'">'+esc(CL('Mark done','Tamamlandı say','انجام شد','Marcar como hecho'))+'</button>':'';
-  return '<li class="feu-li'+(skip?' feu-has-skip':'')+'"><button type="button" class="feu-step'+(current?' feu-current':'')+(done?' feu-completed':'')+(plus?' feu-premium':'')+(!enabled?' feu-future':'')+'" '+attrs+' aria-label="'+esc(accessibleLabel)+'" '+(current?'aria-current="step"':'')+'><span class="feu-circle"><span class="feu-icon feu-'+feUnitVisualIcon(step)+'" aria-hidden="true"></span></span><span class="feu-steptext" dir="auto"><b>'+esc(short)+'</b>'+badge+'</span></button>'+skip+'</li>';
+  return '<li class="feu-li'+(skip?' feu-has-skip':'')+'"><button type="button" class="feu-step'+(current?' feu-current':'')+(done?' feu-completed':'')+(plus?' feu-premium':'')+(!enabled?' feu-future':'')+'" '+attrs+' aria-label="'+esc(accessibleLabel)+'" '+(current?'aria-current="step"':'')+'><span class="feu-circle"><span class="feu-icon feu-'+feUnitVisualIcon(step)+'" aria-hidden="true"></span></span><span class="feu-steptext" dir="auto"><b>'+esc(short)+'</b>'+badge+'</span>'+marker+'</button>'+skip+'</li>';
 }
 function feUnitVisualEnd(p,roadmap,currentIndex){
   const stOn=typeof starterOn==='function'&&starterOn(p);
   const reportDone=stOn||rrPageReportSeen(),allDone=roadmap.every(n=>!rmRequired(n)||isRoadmapNodeDone(n));
   const pageNext=allDone&&feCoachStopCurrent(p,roadmap,currentIndex)<0;
   let controls='';
-  if(!stOn){controls+='<button type="button" class="feu-report" '+(pageNext?'data-action="open-page-report"':'disabled aria-disabled="true"')+'><span class="feu-circle"><span class="feu-icon feu-book" aria-hidden="true"></span></span><b>'+esc(CL('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página'))+(reportDone?' · ✓':'')+'</b></button>';}
+  if(!stOn){controls+='<button type="button" class="feu-report" '+(pageNext?'data-action="open-page-report"':'disabled aria-disabled="true"')+'><span class="feu-circle"><span class="feu-icon feu-book" aria-hidden="true"></span></span><b>'+esc(CL('Page report','Sayfa karnesi','کارنامهٔ صفحه','Informe de la página'))+(pageNext&&reportDone?' · ✓':'')+'</b></button>';}
   if(pageNext&&!stOn)controls+='<button class="btn btn-primary" data-action="open-page-complete">'+esc(CL('Page complete','Sayfa tamam','صفحه کامل شد','Página completa'))+'</button>';
   if(pageNext)controls+=p.pathDone?'<button class="btn btn-primary" data-action="start-shuffle" data-mode="due" data-else="warm">'+esc(CL('Review mix','Tekrar','مرور','Repaso'))+'</button>':'<button class="btn btn-primary" data-action="advance-roadmap-level">'+esc(stOn?CL('Start A1','A1’e başla','A1 را شروع کن','Empezar A1'):continueLabel(p))+'</button>';
   controls+='<button class="btn btn-ghost" data-action="retake-diagnostic">'+esc(CL('Redo my diagnostic','Testimi yeniden yap','دوباره انجام‌دادن آزمون','Repetir mi diagnóstico'))+'</button>';
@@ -26328,7 +26351,7 @@ function feUnitRoadmapHtml(p,roadmap,currentIndex){
     const row=unit.steps.map(step=>feUnitVisualStep(p,roadmap,step)).join('');
     const optional=stateName==='current'&&currentIndex>=0&&typeof fePriorVocabPreview==='function'?fePriorVocabPreview(p,roadmap,currentIndex):'';
     const target='<div id="'+targetId+'" class="feu-target" aria-hidden="true"><div class="feu-targetinner">'+goals+'</div></div>';
-    return '<section class="feu-unit feu-'+(stateName==='current'?'active':stateName==='finished'||stateName==='done'?'past':'next')+parity+'" data-unit-id="'+esc(id)+'">'+header+target+'<div class="feu-map">'+feUnitVisualRoad(unit.steps.length,idx)+'<ol class="feu-cards">'+row+'</ol></div>'+optional+'</section>';
+    return '<section class="feu-unit feu-'+(stateName==='current'?'active':stateName==='finished'||stateName==='done'?'past':'next')+parity+'" data-unit-id="'+esc(id)+'">'+header+target+'<div class="feu-map">'+feUnitVisualRoad(unit.steps.length,idx,stateName==='future'?-1:stateName==='current'?unit.steps.findIndex(s=>s.status==='current'):unit.steps.length-1)+'<ol class="feu-cards">'+row+'</ol></div>'+optional+'</section>';
   }).join('');
   return '<img class="map-banner feu-town" src="art/fetown/hero-wide.webp" alt=""><section class="feu" data-ui-lang="'+esc(LANG)+'" dir="'+(LANG==='fa'?'rtl':'ltr')+'"><section class="feu-level"><div class="feu-levelrow"><div><div class="feu-eyebrow">'+esc(levelLabel)+'</div><h2><bdi>'+esc(stage)+'</bdi> <small dir="auto">'+esc(theme)+'</small></h2></div><strong>'+pct+'%</strong></div><div class="feu-progress" role="progressbar" aria-label="'+esc(CL('Roadmap progress','Yol haritası ilerlemesi','پیشرفت نقشهٔ راه','Progreso de la ruta')+' · '+stage)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%" aria-hidden="true"></span></div></section>'+panels+feUnitVisualEnd(p,roadmap,currentIndex)+'</section>';
 }

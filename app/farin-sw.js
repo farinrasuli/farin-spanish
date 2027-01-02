@@ -1,4 +1,4 @@
-const CACHE = 'farin-spanish-v223';   // Private lessons, memberships and learner review
+const CACHE = 'farin-spanish-v224';   // Private lessons, memberships and learner review
 const CACHE_PREFIX = CACHE.replace(/\d+$/, '');   // 'farin-english-v' / 'farin-spanish-v'
 const PAGE_URL = self.registration.scope;
 /* Cozy Chores painted art (Trello 1m2Y0zdU, 8JAiLuV7): the game's plates and cut-outs are sibling files
@@ -223,8 +223,8 @@ const REQUIRED_RELEASE_ART = [
   }
 ];
 const EXPECTED_TITLE = '<title>FEschool</title>';
-const REQUIRED_SHELL_SIZE = 9378318;
-const REQUIRED_SHELL_SHA256 = '001ef361e0fd733b8eed45bea77c4b2f74b9fc29dfd6bc05e0e8e810eef2dca1';
+const REQUIRED_SHELL_SIZE = 9379248;
+const REQUIRED_SHELL_SHA256 = 'b2ddbdbe19c8be78f879aebedec4d41101920c093183b8fb2f32b49d65e627d8';
 const REQUIRED_MARKER = '<meta name="fe-app-release" content="' + CACHE + '">';
 function isCanonicalPage(value) {
   try {

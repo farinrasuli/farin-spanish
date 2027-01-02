@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v223">
+<meta name="fe-app-release" content="farin-spanish-v224">
 <title>FEschool</title>
 <style id="fe-step-clay-style">
 /* FEschool practice visual refresh. Strictly scoped to ordinary practice/game shells. */
@@ -25296,7 +25296,7 @@ function personalPairBind(root){
       model = gap ? gap.answerText : lesson.right;
       target = gap ? (gap.accept?.[0] || gap.options?.[gap.correct] || '') : '';
     }
-    pair = {title,reason,questions,reserve,baseLength:questions.length, rule,example,model,target,key:personalPairKey(topics[selected])};
+    pair = {title,reason,questions,reserve,baseLength:questions.length, rule,example,model,target:card?target:"",key:personalPairKey(topics[selected])};
     draft = '';
     completed = false;
     outcomes = new Map();
@@ -25422,7 +25422,7 @@ function personalPairBind(root){
     }else if(target && !(' '+answer+' ').includes(' '+target+' ')){
       feedback = CL('Try using the highlighted expression from the model.','Örnekte vurgulanan ifadeyi kullanmayı dene.','عبارت پررنگ مثال رو توی جمله‌ات به کار ببر.','Prueba a usar la expresión destacada del ejemplo.')+' '+pair.target;
     }else{
-      feedback = CL('Compare your word order with the model. Would the reader understand what changed?','Sözcük sırasını örnekle karşılaştır. Okuyan kişi neyin değiştiğini anlar mı?','ترتیب کلمه‌ها رو با مثال مقایسه کن. کسی که می‌خونه می‌فهمه چی عوض شده؟','Compara el orden de las palabras con el ejemplo. ¿Se entiende qué ha cambiado?');
+      feedback = pair.target ? CL('Compare your word order with the model. Would the reader understand what changed?','Sözcük sırasını örnekle karşılaştır. Okuyan kişi neyin değiştiğini anlar mı?','ترتیب کلمه‌ها رو با مثال مقایسه کن. کسی که می‌خونه می‌فهمه چی عوض شده؟','Compara el orden de las palabras con el ejemplo. ¿Se entiende qué ha cambiado?') : CL('Check how you used the rule in your own sentence. Adapt the form to your meaning; you do not have to copy the model. This is self-review, not automatic correction.','Kuralı kendi cümlende nasıl kullandığını kontrol et. Yapıyı kendi anlatmak istediğine göre değiştir; örneği kopyalaman gerekmiyor. Bu, otomatik düzeltme değil, kendi kendini değerlendirme.','ببین در جملهٔ خودت چقدر درست از این قاعده استفاده کرده‌ای. ساختار جمله را متناسب با منظورت تغییر بده؛ لازم نیست عین مثال را تکرار کنی. این مرحله برای بازبینی شخصی است، نه تصحیح خودکار.','Comprueba cómo aplicaste la regla en tu propia frase. Adapta la forma a lo que quieres decir; no tienes que copiar el modelo. Es una autoevaluación, no una corrección automática.');
     }
     body.querySelector('[role=status]').innerHTML = `<p>${bdi(feedback)}</p><p>${bdi(pair.rule)}</p>`;
     body.querySelector('[data-fp="finish"]').hidden = !answer;

@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v222">
+<meta name="fe-app-release" content="farin-spanish-v223">
 <title>FEschool</title>
 <style id="fe-step-clay-style">
 /* FEschool practice visual refresh. Strictly scoped to ordinary practice/game shells. */
@@ -25107,7 +25107,9 @@ function personalPairTopics(goal){
       entry.reason=CL('Retry a point from your last round','Son turdaki bir noktayı tekrar dene','یه نکته از تمرین قبلی رو دوباره امتحان کن','Reintenta un punto de tu última ronda');
     }
   }
-  return Array.from(topics.values()).sort((a,b)=>Number(b.inStage)-Number(a.inStage) || b.priority-a.priority || b.date.localeCompare(a.date));
+  const levels=['A1','A2','B1','B2','C1','C2'],rank=levels.indexOf(level);
+  const knownNeed=t=>t.priority>=2&&levels.indexOf(t.item.level)>=0&&levels.indexOf(t.item.level)<=rank;
+  return Array.from(topics.values()).sort((a,b)=>Number(knownNeed(b))-Number(knownNeed(a)) || Number(b.inStage)-Number(a.inStage) || b.priority-a.priority || b.date.localeCompare(a.date));
 }
 
 function personalPairBind(root){

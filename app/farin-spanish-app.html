@@ -1,7 +1,7 @@
 <html lang="tr" translate="no">
 <meta charset="UTF-8">
 <meta name="google" content="notranslate">
-<meta name="fe-app-release" content="farin-spanish-v224">
+<meta name="fe-app-release" content="farin-spanish-v225">
 <title>FEschool</title>
 <style id="fe-step-clay-style">
 /* FEschool practice visual refresh. Strictly scoped to ordinary practice/game shells. */
@@ -25292,6 +25292,19 @@ function personalPairBind(root){
       if(recognize.length) questions.push(recognize.shift());
       if(questions.length<2 && recall.length) questions.push(recall.shift());
       reserve.push(...recognize,...recall);
+      // Coach-only retrieval for the audited one-question C1 rounds.
+      if(item.id==="g-C1-7" && questions.length===1 && !reserve.length){
+        rule = CL(...["When the obstacle is hypothetical or its degree makes no difference, use por muy + adjective/adverb + que or por mucho/a/os/as + noun + que, followed by the subjunctive: Por muy lejos que vivas… Then state the main result.","Engel varsayımsalsa ya da derecesi sonucu değiştirmiyorsa por muy + sıfat/zarf + que veya por mucho/a/os/as + isim + que kalıbından sonra subjuntivo kullan: Por muy lejos que vivas… Ardından ana sonucu belirt.","وقتی مانع فرضی است یا شدتِ آن تأثیری بر نتیجه ندارد، بعد از por muy + صفت/قید + que یا por mucho/a/os/as + اسم + que از وجه التزامی استفاده کن: Por muy lejos que vivas… سپس نتیجهٔ اصلی را بیان کن.","Cuando el obstáculo es hipotético o su grado no cambia el resultado, usa por muy + adjetivo/adverbio + que o por mucho/a/os/as + sustantivo + que, seguido del subjuntivo: Por muy lejos que vivas… Después expresa el resultado principal."]);
+        const examples={"everyday":[["Por muy difícil que ___ (parecer) esta decisión mañana, la tomaré con calma.","parezca"],["Por mucho tiempo que ___ (llevar) el arreglo, no pienso abandonarlo.","lleve"]],"career":[["Por muy urgente que ___ (ser) el encargo de mañana, revisaremos los datos antes de enviarlos.","sea"],["Por mucha presión que ___ (recibir) el equipo durante la negociación, mantendremos el acuerdo.","reciba"]],"travel":[["Por muy lejos que ___ (estar) el próximo alojamiento, iremos a pie si es seguro.","esté"],["Por muchos retrasos que ___ (haber) mañana, intentaré llegar antes del cierre.","haya"]],"exam":[["Por muy complejo que ___ (resultar) el texto del próximo examen, identificaré primero su tesis.","resulte"],["Por muchas objeciones que ___ (plantear) el tribunal, defenderé mi argumento con pruebas.","plantee"]],"immigration":[["Por muy lento que ___ (ser) el trámite, guardaré todos los justificantes.","sea"],["Por muchas dificultades que ___ (surgir) durante la mudanza, pediré ayuda cuando la necesite.","surjan"]]}[goal] || [];
+        for(const [prompt,answer] of examples){
+          const answerText=prompt.replace(/___ \(.*?\)/,answer);
+          const key=typedNorm(answerText);
+          if(!key || seen.has(key)) continue;
+          seen.add(key);
+          const q={prompt,accept:[answer],answerText};
+          (questions.length<2?questions:reserve).push(q);
+        }
+      }
       const gap = questions.find(q=>/_{2,}/.test(q.prompt) && typedNorm(q.accept?.[0] || q.options?.[q.correct] || ''));
       model = gap ? gap.answerText : lesson.right;
       target = gap ? (gap.accept?.[0] || gap.options?.[gap.correct] || '') : '';
